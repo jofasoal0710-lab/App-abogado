@@ -98,9 +98,9 @@ async function main() {
   const [c1, c2, c3] = await db
     .insert(clients)
     .values([
-      { type: "empresa", name: "Construcciones Ribera S.A.", idType: "cedula_juridica", taxId: "3101123456", email: "administracion@ribera.example", phone: "910 000 111", address: "Pol. Ind. Norte, nave 4, Alcobendas" },
-      { type: "persona", name: "Elena Marín Soto", idType: "cedula_fisica", taxId: "112340567", birthDate: "1984-03-12", maritalStatus: "casado", email: "elena.marin@example.com", phone: "600 123 456", address: "C/ Alcalá 120, 4ºB, Madrid" },
-      { type: "persona", name: "Javier Prieto Luna", idType: "cedula_fisica", taxId: "204560789", birthDate: "1979-09-30", maritalStatus: "soltero", email: "jprieto@example.com", phone: "611 222 333" },
+      { type: "empresa", name: "Construcciones Ribera S.A.", idType: "cedula_juridica", taxId: "3101123456", email: "administracion@ribera.example", phone: "2222-0111", address: "Zona Industrial de Pavas, bodega 4, San José" },
+      { type: "persona", name: "Elena Marín Soto", idType: "cedula_fisica", taxId: "112340567", birthDate: "1984-03-12", maritalStatus: "casado", email: "elena.marin@example.com", phone: "8812-3456", address: "Barrio Escalante, avenida 7, casa 120, San José" },
+      { type: "persona", name: "Javier Prieto Luna", idType: "cedula_fisica", taxId: "204560789", birthDate: "1979-09-30", maritalStatus: "soltero", email: "jprieto@example.com", phone: "8722-2333" },
     ])
     .returning({ id: clients.id });
 
@@ -110,18 +110,18 @@ async function main() {
     .values([
       {
         number: `EXP-${year}-0001`, title: "Reclamación de cantidad por impago de certificaciones", clientId: c1.id, area: "mercantil",
-        status: "en_curso", responsibleId: lucia.id, court: "Juzgado de Primera Instancia nº 12 de Madrid", courtCaseNumber: "Ord. 345/2026",
-        opposingParty: "Promociones Delta S.A.", description: "Reclamación de 84.200 € por certificaciones de obra impagadas.",
+        status: "en_curso", responsibleId: lucia.id, court: "Juzgado Civil del Primer Circuito Judicial de San José", courtCaseNumber: "26-000345-0180-CI",
+        opposingParty: "Promociones Delta S.A.", description: "Cobro de ₡42 100 000 por certificaciones de obra impagadas.",
         billingType: "por_horas", openedAt: isoDaysFromNow(-60),
       },
       {
         number: `EXP-${year}-0002`, title: "Divorcio de mutuo acuerdo", clientId: c2.id, area: "familia", status: "abierto",
         responsibleId: lucia.id, billingType: "tarifa_fija", fixedFeeCents: 120000, openedAt: isoDaysFromNow(-20),
-        description: "Convenio regulador y tramitación ante el juzgado de familia.",
+        description: "Convenio de divorcio y trámite ante el Juzgado de Familia.",
       },
       {
         number: `EXP-${year}-0003`, title: "Despido improcedente", clientId: c3.id, area: "laboral", status: "en_espera",
-        responsibleId: adminId, court: "Juzgado de lo Social nº 5", opposingParty: "Logística Sur S.L.", billingType: "por_horas", openedAt: isoDaysFromNow(-35),
+        responsibleId: adminId, court: "Juzgado de Trabajo del Primer Circuito Judicial de San José", opposingParty: "Logística del Sur S.R.L.", billingType: "por_horas", openedAt: isoDaysFromNow(-35),
       },
     ])
     .returning({ id: matters.id });
@@ -129,11 +129,11 @@ async function main() {
   await db.insert(matterNotes).values([
     { matterId: m1.id, authorId: lucia.id, body: "Reunión con el cliente: aportará las certificaciones firmadas y los correos de reclamación previa." },
     { matterId: m1.id, authorId: marcos.id, body: "Documentación recibida y escaneada. Pendiente de numerar los anexos." },
-    { matterId: m3.id, authorId: adminId, body: "Conciliación celebrada sin avenencia. Se presentará demanda en plazo." },
+    { matterId: m3.id, authorId: adminId, body: "Conciliación celebrada sin acuerdo. Se presentará demanda en plazo." },
   ]);
 
   await db.insert(events).values([
-    { matterId: m1.id, kind: "audiencia", title: "Audiencia previa", startsAt: daysFromNow(9, 11), endsAt: daysFromNow(9, 12), location: "Juzgado nº 12, sala 3", assignedId: lucia.id },
+    { matterId: m1.id, kind: "audiencia", title: "Audiencia previa", startsAt: daysFromNow(9, 11), endsAt: daysFromNow(9, 12), location: "Juzgado Civil de San José, sala 3", assignedId: lucia.id },
     { matterId: m1.id, kind: "plazo", title: "Presentar proposición de prueba", startsAt: daysFromNow(3, 14), assignedId: lucia.id },
     { matterId: m2.id, kind: "reunion", title: "Firma del convenio regulador", startsAt: daysFromNow(5, 17), location: "Despacho", assignedId: lucia.id },
     { matterId: m3.id, kind: "plazo", title: "Plazo para demanda por despido", startsAt: daysFromNow(-1, 14), assignedId: adminId },

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { EmptyState, Field, PageHeader } from "@/components/ui";
 import { db } from "@/db";

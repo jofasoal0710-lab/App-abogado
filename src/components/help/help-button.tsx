@@ -24,7 +24,12 @@ export function HelpButton({ className = "" }: { className?: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-  useEffect(() => setOpen(false), [pathname]);
+  // Al cambiar de página se cierra (ajuste durante el renderizado, sin efecto: patrón recomendado por React).
+  const [shownFor, setShownFor] = useState(pathname);
+  if (pathname !== shownFor) {
+    setShownFor(pathname);
+    setOpen(false);
+  }
 
   if (!guide) return null;
   return (

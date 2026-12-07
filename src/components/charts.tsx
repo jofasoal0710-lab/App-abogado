@@ -18,13 +18,15 @@ export function Donut({ data, centerLabel, emptyText }: { data: Slice[]; centerL
 
   const r = 42;
   const c = 2 * Math.PI * r;
-  let offset = 0;
+  // Desplazamiento de cada porción: la suma de las anteriores (calculado antes de dibujar).
+  const offsets = items.map((_, i) => items.slice(0, i).reduce((s, d) => s + (d.value / total) * c, 0));
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
       <svg viewBox="0 0 120 120" className="h-36 w-36 shrink-0 -rotate-90" role="img" aria-label={`${centerLabel}: ${total}`}>
         <circle cx="60" cy="60" r={r} fill="none" stroke="var(--color-ink-100)" strokeWidth="16" />
-        {items.map((d) => {
+        {items.map((d, i) => {
           const len = (d.value / total) * c;
+          const offset = offsets[i];
           const el = (
             <circle
               key={d.key}
@@ -38,7 +40,6 @@ export function Donut({ data, centerLabel, emptyText }: { data: Slice[]; centerL
               strokeDashoffset={-offset}
             />
           );
-          offset += len;
           return el;
         })}
         <g className="rotate-90" style={{ transformOrigin: "60px 60px" }}>

@@ -73,7 +73,7 @@ export default async function DocumentsPage({
         }
       />
       <form className="mb-4 flex gap-2" role="search">
-        <input className="input max-w-sm" type="search" name="q" defaultValue={q} placeholder="Buscar por nombre, categoría o expediente" />
+        <input className="input max-w-sm" type="search" name="q" aria-label="Buscar documentos" defaultValue={q} placeholder="Buscar por nombre, categoría o expediente" />
         <button className="btn-secondary">Buscar</button>
         {q && (
           <Link href="/documentos" className="btn-ghost">

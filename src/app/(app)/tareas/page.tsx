@@ -8,7 +8,7 @@ import { events, matters, users } from "@/db/schema";
 import { matterAccessSql } from "@/lib/access";
 import { eventFormOptions } from "@/lib/agenda-data";
 import { requireUser } from "@/lib/auth";
-import { addDaysISO, formatDate, relativeDays, todayISO } from "@/lib/dates";
+import { addDaysISO, formatDate, msAgo, relativeDays, todayISO } from "@/lib/dates";
 import { TASK_PRIORITIES, dueState, sortTasks } from "@/lib/tasks";
 import { quickTaskAction } from "./actions";
 import { TaskBoard, type BoardTask } from "./board";
@@ -26,7 +26,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const matterId = Number(sp.expediente) || null;
   const personId = Number(sp.persona) || null;
   const today = todayISO();
-  const since = new Date(Date.now() - 14 * 86_400_000);
+  const since = msAgo(14 * 86_400_000);
   const creator = aliasedTable(users, "creator");
 
   const rows = await db

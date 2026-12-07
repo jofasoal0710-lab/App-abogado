@@ -184,7 +184,7 @@ export default async function IntakeDetailPage({ params }: { params: Promise<{ i
               <h2 id="descartar" className="font-semibold">Descartar</h2>
               <p className="mt-1 text-sm text-ink-600">Si no vas a llevar el caso. Se guarda la constancia de la revisión y la solicitud se borra sola a los 6 meses.</p>
               <ActionForm action={discardIntakeAction.bind(null, id)} className="mt-3 space-y-2">
-                <textarea className="input min-h-20" name="note" maxLength={2000} placeholder="Motivo (interno): conflicto de interés, fuera de nuestras áreas, no respondió…" />
+                <textarea className="input min-h-20" name="note" aria-label="Motivo del descarte (interno)" maxLength={2000} placeholder="Motivo (interno): conflicto de interés, fuera de nuestras áreas, no respondió…" />
                 <SubmitButton className="btn-secondary" pendingText="Descartando…">
                   Descartar solicitud
                 </SubmitButton>

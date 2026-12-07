@@ -102,3 +102,13 @@ export function buildMonthGrid(month: string): string[][] {
 export function dayKey(d: Date): string {
   return todayISO(d);
 }
+
+/** Momento de hace `ms` milisegundos (fuera de los componentes, que deben ser puros al renderizar). */
+export function msAgo(ms: number): Date {
+  return new Date(Date.now() - ms);
+}
+
+/** ¿Pasó más de `ms` desde `date`? */
+export function olderThan(date: Date, ms: number): boolean {
+  return Date.now() - date.getTime() > ms;
+}

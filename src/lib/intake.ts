@@ -53,7 +53,7 @@ export type IntakeInput = {
 type Raw = Record<string, string | undefined>;
 const clean = (v: string | undefined, max: number) => {
   // Sin caracteres de control (salvo saltos de línea en textos largos).
-  // eslint-disable-next-line no-control-regex
+   
   const t = (v ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim();
   return t ? t.slice(0, max) : null;
 };

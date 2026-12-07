@@ -15,7 +15,10 @@
     "build:deploy": "node scripts/deploy-build.mjs",
     "start:render": "next start -H 0.0.0.0 -p ${PORT:-10000}",
     "db:restore": "tsx --env-file-if-exists=.env scripts/restaurar-respaldo.ts",
-    "db:backup": "tsx --env-file-if-exists=.env scripts/crear-respaldo.ts"
+    "db:backup": "tsx --env-file-if-exists=.env scripts/crear-respaldo.ts",
+    "lint": "eslint src tests",
+    "db:laws": "tsx --env-file-if-exists=.env scripts/leyes.ts",
+    "db:laws:export": "tsx --env-file-if-exists=.env scripts/leyes.ts --exportar"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",
@@ -53,9 +56,12 @@
     "@types/react-dom": "^19.3.0",
     "@types/sanitize-html": "2.16.0",
     "drizzle-kit": "^0.31.11",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
+    "typescript6": "npm:typescript@6.0.3",
     "vitest": "^5.1.0"
   },
   "type": "module",

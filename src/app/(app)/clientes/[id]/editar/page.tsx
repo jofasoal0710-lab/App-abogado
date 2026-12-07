@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { eq } from "drizzle-orm";
+
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
-import { db } from "@/db";
-import { clients } from "@/db/schema";
+
 import { requireClientPage } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { updateClientAction } from "../../actions";

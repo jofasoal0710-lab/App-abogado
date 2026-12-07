@@ -27,6 +27,8 @@ export function SelectionBar({ formId, cancelHref, storageKey }: { formId: strin
     const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[form="${formId}"][name="sel"]`)];
     const set = read();
     for (const b of boxes()) b.checked = set.has(b.value);
+    // Sincroniza con lo guardado en el navegador y con las casillas del DOM (sistema externo).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelected([...set]);
     const onChange = (e: Event) => {
       const t = e.target as HTMLInputElement;

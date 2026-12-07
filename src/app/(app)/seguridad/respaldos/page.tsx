@@ -1,3 +1,4 @@
+import { olderThan } from "@/lib/dates";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { desc } from "drizzle-orm";
@@ -18,7 +19,7 @@ export default async function BackupsPage() {
   const runs = await db.select().from(backupRuns).orderBy(desc(backupRuns.at)).limit(20);
   const keys = (await listBackupObjects().catch(() => [] as string[])).reverse();
   const lastOk = runs.find((r) => r.ok);
-  const stale = !lastOk || Date.now() - lastOk.at.getTime() > 48 * 3600_000;
+  const stale = !lastOk || olderThan(lastOk.at, 48 * 3600_000);
   const fmt = (d: Date) => d.toLocaleString(appLocale(), { dateStyle: "medium", timeStyle: "short" });
 
   return (

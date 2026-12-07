@@ -9,7 +9,7 @@ import { getAccessibleClient } from "@/lib/access";
 import { reassignLostAccessEvents } from "@/lib/access-effects";
 import { logAccessChange, logClientAccessChange } from "@/lib/access-log";
 import { CLIENT_ACCESS_DENIED, describeVisibility } from "@/lib/access-rules";
-import { firstZodError, optStr, str, type ActionState } from "@/lib/actions";
+import { firstZodError, str, type ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";

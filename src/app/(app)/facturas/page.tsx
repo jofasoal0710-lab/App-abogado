@@ -91,7 +91,7 @@ export default async function InvoicesPage({
         }
       />
       <form className="mb-4 flex flex-wrap gap-2" role="search">
-        <input className="input max-w-xs" type="search" name="q" defaultValue={q} placeholder="Nº de factura o cliente" />
+        <input className="input max-w-xs" type="search" name="q" aria-label="Buscar facturas" defaultValue={q} placeholder="Nº de factura o cliente" />
         <select className="input w-auto" name="estado" defaultValue={estado} aria-label="Estado">
           <option value="">Todos los estados</option>
           {entries(invoiceStatusLabels).map(([value, label]) => (

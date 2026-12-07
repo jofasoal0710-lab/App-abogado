@@ -284,7 +284,7 @@ function takeTime(m: Marked): string | null {
     x = m.take(new RegExp(whole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     if (!x) continue;
     let h = Number(mm[1]);
-    let min = mm[2] === "media" ? 30 : mm[2] === "cuarto" ? 15 : mm[2] ? Number(mm[2]) : 0;
+    const min = mm[2] === "media" ? 30 : mm[2] === "cuarto" ? 15 : mm[2] ? Number(mm[2]) : 0;
     const mer = mm[3] ?? "";
     if (h > 23 || min > 59) return null;
     if (/pm|tarde|noche/.test(mer) && h < 12) h += 12;
@@ -337,8 +337,7 @@ function takeMatter(m: Marked, opts: { allowText?: boolean } = {}): MatterRef | 
 const NAME = String.raw`([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)`;
 /** «asignada a Lucía», «para Marcos», «que la haga Ana», «a mí», «para mí». Los nombres se reconocen por la mayúscula. */
 function takeAssignee(m: Marked, raw: string): string | null {
-  let x: RegExpExecArray | null;
-  if ((x = m.take(/\b(?:asignad[ao]s? |asigna(?:la|lo|sela|selo)? |asignar(?:la|lo|sela)? )?(?:a|para) mi\b(?! \w)|\bpara mi\b/))) return "@yo";
+  if ((m.take(/\b(?:asignad[ao]s? |asigna(?:la|lo|sela|selo)? |asignar(?:la|lo|sela)? )?(?:a|para) mi\b(?! \w)|\bpara mi\b/))) return "@yo";
   const names: string[] = [];
   for (const mm of raw.matchAll(new RegExp(String.raw`(?:[Aa]signad[ao]s? a|[Aa]s[ií]gn[aá](?:la|lo|sela|selo)? a|[Aa]signar(?:la|lo|sela)? a|que (?:la|lo) haga|[Ee]ncarg[aá](?:sela|selo|le)? a|para) ${NAME}`, "g"))) names.push(mm[1]);
   for (const name of names) {
@@ -352,11 +351,10 @@ function takeAssignee(m: Marked, raw: string): string | null {
 }
 
 function takePriority(m: Marked): Priority | null {
-  let x: RegExpExecArray | null;
-  if ((x = m.take(/\b(?:con |de )?(?:prioridad )?(urgente|urgentisim[oa])\b|\bes urgente\b|\bya mismo\b/))) return "urgente";
-  if ((x = m.take(/\b(?:con |de )?(?:prioridad alta|alta prioridad|muy importante|importante)\b/))) return "alta";
-  if ((x = m.take(/\b(?:con |de )?(?:prioridad baja|baja prioridad|sin prisa|cuando se pueda|no es urgente)\b/))) return "baja";
-  if ((x = m.take(/\b(?:con |de )?prioridad normal\b/))) return "normal";
+  if ((m.take(/\b(?:con |de )?(?:prioridad )?(urgente|urgentisim[oa])\b|\bes urgente\b|\bya mismo\b/))) return "urgente";
+  if ((m.take(/\b(?:con |de )?(?:prioridad alta|alta prioridad|muy importante|importante)\b/))) return "alta";
+  if ((m.take(/\b(?:con |de )?(?:prioridad baja|baja prioridad|sin prisa|cuando se pueda|no es urgente)\b/))) return "baja";
+  if ((m.take(/\b(?:con |de )?prioridad normal\b/))) return "normal";
   return null;
 }
 
@@ -364,6 +362,14 @@ function takePriority(m: Marked): Priority | null {
 
 const HOWTO = /^(?:como|donde|se puede|puedo|es posible|como se|como puedo|como hago|ayuda con|explica|que es)\b/;
 const CREATE = String.raw`(?:crea|crear|creame|creeme|crealo|haz|hazme|hacer|anade|anadir|anademe|agrega|agregar|agregame|pon|ponme|poner|anota|anotar|anotame|apunta|apuntar|apuntame|registra|registrar|registrame|programa|programar|programame|agenda|agendar|agendame|genera|generar|nueva|nuevo|mete|meter|guarda|guardar|deja|dejame|necesito|quiero)`;
+
+/** Fórmulas de cortesía o de deseo que preceden a la orden («quiero…», «me gustaría…», «puedes…»): no son parte del título. */
+const POLITE = /\b(?:me gustaria|me encantaria|quisiera|quiero|necesito|deseo|podrias|puedes|puede|podria|por favor|favor de|ayudame a|me ayudas a|seria posible|me haces el favor de)\b/;
+
+/** Quita todas las coincidencias (no solo la primera): «quiero agregar una audiencia» lleva dos verbos de orden. */
+function takeAll(m: { take(re: RegExp): unknown }, re: RegExp) {
+  for (let i = 0; i < 6 && m.take(re); i++);
+}
 
 export function parseCommand(text: string, today: string, opts: { isWord?: WordCheck } = {}): ParsedCommand | null {
   const raw = text.slice(0, 500).trim();
@@ -395,6 +401,7 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
     m.take(/\b(?:el |un |mi )?(?:cronometro|temporizador|reloj|contador de tiempo)\b/);
     m.take(/\b(?:inicia\w*|arranca\w*|empieza|empezar|empiezo|comienza\w*|comienzo|activa\w*|pon|ponme|poner|enciende|start|abre|me pongo|arranco|deten\w*|para|paralo|parar|termina\w*|finaliza\w*|apaga\w*|corta\w*|cierra\w*|guarda\w*|registra\w*|acaba\w*|stop|pausa\w*|reanuda\w*|continua\w*|sigue|retoma\w*|descarta\w*|cancela\w*|borra\w*)\b/);
     m.take(/\b(?:empece|comienzo|empiezo|arranco|me pongo) a trabajar\b|\ba trabajar\b/);
+    takeAll(m, POLITE);
     const matter = takeMatter(m, { allowText: true });
     const colon = raw.indexOf(":");
     const description = colon >= 0 && !/\d:\d/.test(raw.slice(colon - 1, colon + 2)) ? tidy(raw.slice(colon + 1)) : m.rest();
@@ -408,7 +415,8 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
     const date = takeDate(m, today, { past: true });
     const matter = takeMatter(m, { allowText: true });
     const billable = m.take(/\b(?:no facturables?|sin facturar|sin cobrar|gratis|no cobrable)\b/) ? false : m.take(/\bfacturables?\b/) ? true : null;
-    m.take(hoursVerb);
+    takeAll(m, hoursVerb);
+    takeAll(m, POLITE);
     m.take(/\b(?:de trabajo|trabajadas?|de tiempo)\b/);
     const colon = raw.indexOf(":");
     const description = colon >= 0 && !/\d:\d/.test(raw.slice(Math.max(0, colon - 1), colon + 2)) ? cleanDesc(tidy(stripRecognized(raw.slice(colon + 1)))) : cleanDesc(m.rest());
@@ -417,7 +425,8 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
 
   // --- Notas («añade una nota al EXP…: llamó el cliente») ---
   if (/\b(nota|apunte|comentario)\b/.test(head) && new RegExp(String.raw`\b${CREATE}\b|\bescribe\w*\b`).test(head) && !/\bnotari/.test(head)) {
-    m.take(new RegExp(String.raw`\b${CREATE}\b|\bescribe\w*\b`));
+    takeAll(m, new RegExp(String.raw`\b${CREATE}\b|\bescribe\w*\b`));
+    takeAll(m, POLITE);
     m.take(/\b(?:una |la |otra )?(?:nota|apunte|comentario)\b/);
     const matter = takeMatter(m, { allowText: false });
     const colon = raw.indexOf(":");
@@ -462,9 +471,10 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
     const time = takeTime(m);
     const matter = takeMatter(m, { allowText: true });
     const assignee = takeAssignee(m, raw);
-    m.take(evCreate);
+    takeAll(m, evCreate);
+    takeAll(m, POLITE);
     const anchor = m.firstIndex(evWord);
-    m.take(/\b(?:una |un |la |el |nueva |nuevo )?(?:audiencia|reunion|cita|junta|plazo|vencimiento)\b/) ?? m.take(/\b(?:audiencia|reunion|cita|junta|plazo|vencimiento)\b/);
+    if (!m.take(/\b(?:una |un |la |el |nueva |nuevo )?(?:audiencia|reunion|cita|junta|plazo|vencimiento)\b/)) m.take(/\b(?:audiencia|reunion|cita|junta|plazo|vencimiento)\b/);
     m.take(/\b(?:que )?vence\b/);
     const colon = raw.indexOf(":");
     let title = colon >= 0 && !/\d:\d/.test(raw.slice(Math.max(0, colon - 1), colon + 2)) ? tidy(stripRecognized(raw.slice(colon + 1))) : m.rest(anchor, true);
@@ -481,10 +491,11 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
     const matter = takeMatter(m, { allowText: true });
     const assignee = takeAssignee(m, raw);
     const priority = takePriority(m);
-    m.take(new RegExp(String.raw`\b${CREATE}\b|\basigna\w*|\bencarga\w*`));
+    takeAll(m, new RegExp(String.raw`\b${CREATE}\b|\basigna\w*|\bencarga\w*`));
+    takeAll(m, POLITE);
     m.take(remind);
     const anchor = Math.max(m.firstIndex(taskWord), m.firstIndex(remind));
-    m.take(/\b(?:una |un |la |el |nueva |nuevo |otra |otro )?(?:tarea|pendiente|recordatorio|to ?do)\b/) ?? m.take(/\b(?:tarea|pendiente|recordatorio|to ?do)\b/);
+    if (!m.take(/\b(?:una |un |la |el |nueva |nuevo |otra |otro )?(?:tarea|pendiente|recordatorio|to ?do)\b/)) m.take(/\b(?:tarea|pendiente|recordatorio|to ?do)\b/);
     m.take(/\b(?:que tengo que|que debo|tengo que|hay que|debo)\b/);
     const colon = raw.indexOf(":");
     let title = colon >= 0 && !/\d:\d/.test(raw.slice(Math.max(0, colon - 1), colon + 2)) ? tidy(stripRecognized(raw.slice(colon + 1))) : m.rest(anchor);

@@ -41,12 +41,13 @@ export function WritingHelp({ open, onClose, fields, target, female, onInsert, o
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  // El grupo de frases sigue al campo donde se escribe.
-  useEffect(() => {
-    if (!target) return;
+  // El grupo de frases sigue al campo donde se escribe (se ajusta al cambiar de campo, sin efecto).
+  const [groupFor, setGroupFor] = useState<string | null>(null);
+  if (target && target.id !== groupFor) {
+    setGroupFor(target.id);
     const g = target.id.startsWith("fact:") ? "hechos" : target.id.startsWith("claim:") || target.id === "estimate" ? "pretensiones" : target.id.startsWith("evidence:") || target.id === "own" ? "prueba" : null;
     if (g) setGroup(g);
-  }, [target]);
+  }
 
   if (!open) return null;
   const current = groups.find((g) => g.key === group) ?? groups[0];

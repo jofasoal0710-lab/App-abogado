@@ -360,3 +360,30 @@ describe("preguntas que no son órdenes", () => {
     expect(parseIntent("¿cuánto tengo para apelar una sentencia?").kind).toBe("consulta");
   });
 });
+
+describe("fórmulas de cortesía y verbos dobles no entran en el título (auditoría F-01)", () => {
+  const T = "2026-12-07";
+  const cases: [string, string, string][] = [
+    ["quiero agregar una audiencia", "evento", "Audiencia"],
+    ["necesito crear un plazo", "evento", "Plazo"],
+    ["quiero registrar una reunión mañana", "evento", "Reunión"],
+    ["puedes crear una audiencia el lunes", "evento", "Audiencia"],
+    ["quisiera programar una reunión", "evento", "Reunión"],
+    ["deseo agregar un plazo para el viernes", "evento", "Plazo"],
+    ["necesito que agendes una audiencia de conciliación el martes", "evento", "Audiencia de conciliación"],
+    ["me gustaría añadir una tarea: llamar al perito", "tarea", "Llamar al perito"],
+    ["puedes recordarme pagar timbres el lunes", "tarea", "Pagar timbres"],
+  ];
+  for (const [text, type, title] of cases) {
+    it(`«${text}» → ${title}`, () => {
+      const r = parseCommand(text, T, {}) as { type: string; title: string };
+      expect(r.type).toBe(type);
+      expect(r.title).toBe(title);
+    });
+  }
+  it("tampoco en la descripción de horas, notas y cronómetro", () => {
+    expect((parseCommand("quiero registrar 2 horas en EXP-2026-0001", T, {}) as { description: string }).description).toBe("");
+    expect((parseCommand("necesito anotar 1 hora en EXP-2026-0001 por revisión de prueba", T, {}) as { description: string }).description).toBe("Revisión de prueba");
+    expect((parseCommand("quiero añadir una nota al EXP-2026-0001: llamó el cliente", T, {}) as { body: string }).body).toBe("Llamó el cliente");
+  });
+});

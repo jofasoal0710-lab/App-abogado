@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { ActionForm, SubmitButton } from "@/components/form";
-import { Badge, EmptyState, PageHeader } from "@/components/ui";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/db";
 import { events, matters, reminderLog } from "@/db/schema";
 import { matterAccessSql } from "@/lib/access";

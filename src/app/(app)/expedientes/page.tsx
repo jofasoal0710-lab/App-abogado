@@ -89,6 +89,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
           className="input max-w-xs"
           type="search"
           name="q"
+          aria-label="Buscar expedientes"
           defaultValue={q}
           placeholder="Nº, título, cliente, procedimiento…"
         />

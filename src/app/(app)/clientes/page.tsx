@@ -58,6 +58,7 @@ export default async function ClientsPage({
           className="input max-w-sm"
           type="search"
           name="q"
+          aria-label="Buscar clientes"
           defaultValue={q}
           placeholder="Buscar por nombre, cédula, correo o teléfono"
         />

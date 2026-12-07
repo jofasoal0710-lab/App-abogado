@@ -85,7 +85,7 @@ export default async function AnswerDemandStartPage({ params }: { params: Promis
           )}
           <details>
             <summary className="cursor-pointer text-sm font-medium text-brand-700">O pegar el texto de la demanda (por ejemplo, si es un escaneo)</summary>
-            <textarea className="input mt-2 min-h-48 font-mono text-xs" name="text" placeholder="Pega aquí el texto completo de la demanda. Si pegas texto, se usa en lugar del documento." />
+            <textarea className="input mt-2 min-h-48 font-mono text-xs" name="text" aria-label="Texto de la demanda" placeholder="Pega aquí el texto completo de la demanda. Si pegas texto, se usa en lugar del documento." />
           </details>
           <SubmitButton pendingText="Leyendo la demanda…">Analizar la demanda</SubmitButton>
         </ActionForm>

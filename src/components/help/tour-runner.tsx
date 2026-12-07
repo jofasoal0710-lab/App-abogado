@@ -80,6 +80,8 @@ export function TourRunner({ autoStart }: { autoStart: string | null }) {
     if (!step) return;
     const el = findTarget(step.target);
     if (!el) {
+      // Medida del DOM en un efecto de diseño: es el uso previsto.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setRect(null);
       return;
     }

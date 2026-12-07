@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, desc, eq, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { invoices } from "@/db/schema";
+
 import { config } from "./config";
 import { DOC_TYPES, type DocType } from "./einvoice/build";
 import { haciendaEnv } from "./einvoice/hacienda";

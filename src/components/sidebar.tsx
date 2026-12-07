@@ -38,12 +38,19 @@ export function Sidebar({
 
   useEffect(() => {
     try {
+      // Sincroniza con el almacenamiento del navegador tras hidratar (en el servidor no existe).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCollapsed(new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")));
     } catch {
       /* sin almacenamiento: todo abierto */
     }
   }, []);
-  useEffect(() => setOpen(false), [pathname]);
+  // Al cambiar de página se cierra (ajuste durante el renderizado, sin efecto: patrón recomendado por React).
+  const [shownFor, setShownFor] = useState(pathname);
+  if (pathname !== shownFor) {
+    setShownFor(pathname);
+    setOpen(false);
+  }
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);

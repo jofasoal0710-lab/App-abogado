@@ -42,7 +42,7 @@ export function formatBytes(bytes: number): string {
 /** Nombre de fichero seguro para mostrar y para Content-Disposition. */
 export function sanitizeFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "documento";
-  // eslint-disable-next-line no-control-regex
+   
   const cleaned = base.replace(/[\u0000-\u001f\u007f"<>:|?*]/g, "_").trim().slice(0, 200);
   return cleaned || "documento";
 }

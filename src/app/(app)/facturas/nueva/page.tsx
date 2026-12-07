@@ -42,7 +42,7 @@ export default async function NewInvoicePage({
           <form className="card card-pad space-y-3">
             <h2 className="font-serif text-lg font-semibold">Desde un expediente</h2>
             <p className="text-sm text-ink-500">Se propondrán las horas facturables pendientes y los honorarios fijos.</p>
-            <select className="input" name="expediente" required defaultValue="">
+            <select className="input" name="expediente" aria-label="Expediente a facturar" required defaultValue="">
               <option value="" disabled>
                 Selecciona un expediente…
               </option>
@@ -57,7 +57,7 @@ export default async function NewInvoicePage({
           <form className="card card-pad space-y-3">
             <h2 className="font-serif text-lg font-semibold">Factura libre a un cliente</h2>
             <p className="text-sm text-ink-500">Para conceptos que no proceden de horas (suplidos, provisiones de fondos…).</p>
-            <select className="input" name="cliente" required defaultValue="">
+            <select className="input" name="cliente" aria-label="Cliente de la factura libre" required defaultValue="">
               <option value="" disabled>
                 Selecciona un cliente…
               </option>

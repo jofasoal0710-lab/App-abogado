@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, desc, eq, like, sql } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,10 +8,10 @@ import { db } from "@/db";
 import { documents, feeServices, invoices, matterFeeStages, matterMembers, matterNotes, matters, users } from "@/db/schema";
 import { replaceMatterStages } from "@/lib/tariff";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
-import { canAccessNote, getAccessibleClient, getAccessibleMatter, getHolders } from "@/lib/access";
+import { canAccessNote, getAccessibleClient, getAccessibleMatter } from "@/lib/access";
 import { reassignLostAccessEvents } from "@/lib/access-effects";
 import { logAccessChange } from "@/lib/access-log";
-import { ACCESS_DENIED, CLIENT_ACCESS_DENIED, activeHolderIds, canManageMatterAccess, describeVisibility, minimumMatterVisibility } from "@/lib/access-rules";
+import { ACCESS_DENIED, CLIENT_ACCESS_DENIED, canManageMatterAccess, describeVisibility, minimumMatterVisibility } from "@/lib/access-rules";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import { parseMoneyToCents } from "@/lib/money";

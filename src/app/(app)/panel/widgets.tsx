@@ -334,8 +334,6 @@ async function Audiencias({ user }: { user: CurrentUser }) {
 
 /* ---------------- Mis horas ---------------- */
 
-/** «12 h 45» (compacto para las cajitas del widget). */
-const hm = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`);
 
 async function MisHoras({ user }: { user: CurrentUser }) {
   const today = todayISO();

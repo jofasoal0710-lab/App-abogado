@@ -225,6 +225,11 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
 .fade-enter { animation: fade-in 200ms ease-out both; }
 .grow-x { transform-origin: left center; animation: grow-x 800ms var(--ease-out-soft) 200ms both; }
 
+/* Cifras animadas (CountUp): llegan ocultas solo si hay JavaScript, para no mostrar el valor y luego saltar a 0. */
+@media (scripting: enabled) {
+  [data-countup-pending] { opacity: 0; }
+}
+
 /* Tarjetas que se elevan al pasar el ratón (solo con ratón: en táctil no hay «hover»). */
 .lift { transition: transform 240ms var(--ease-out-soft), box-shadow 240ms var(--ease-out-soft), border-color 240ms; }
 @media (hover: hover) {

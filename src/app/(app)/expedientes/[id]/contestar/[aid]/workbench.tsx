@@ -71,7 +71,9 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
   const [generating, setGenerating] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(ans);
-  latest.current = ans;
+  useEffect(() => {
+    latest.current = ans;
+  }, [ans]);
 
   const kind: ProcessKind = ans.process ?? analysis.process;
   const proc = PROCESSES[kind];
@@ -523,7 +525,7 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
                           <span className="block text-xs text-ink-500">{d.hint}</span>
                         </span>
                       </label>
-                      {cur.on && <textarea {...fieldProps(`defense:${d.key}`)} className="input mt-2 min-h-14" value={cur.why ?? ""} onChange={(e) => update((a) => ({ ...a, defenses: { ...a.defenses, [d.key]: { ...a.defenses[d.key], why: e.target.value } } }))} placeholder="Razona la excepción: hechos en que se funda y prueba." />}
+                      {cur.on && <textarea {...fieldProps(`defense:${d.key}`)} aria-label={`Razones de la excepción: ${d.label}`} className="input mt-2 min-h-14" value={cur.why ?? ""} onChange={(e) => update((a) => ({ ...a, defenses: { ...a.defenses, [d.key]: { ...a.defenses[d.key], why: e.target.value } } }))} placeholder="Razona la excepción: hechos en que se funda y prueba." />}
                     </li>
                   );
                 })}
@@ -556,7 +558,7 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
                 </button>
               </div>
             ))}
-            <textarea {...fieldProps(`evidence:${e.n}`)} className="input mt-2 min-h-12" value={ans.evidence[String(e.n)]?.objection ?? ""} onChange={(ev) => update((a) => ({ ...a, evidence: { ...a.evidence, [e.n]: { objection: ev.target.value } } }))} placeholder="Opcional: objeción (impertinente, innecesaria, copia sin certificar…)" />
+            <textarea {...fieldProps(`evidence:${e.n}`)} aria-label={`Objeción a la prueba ${e.n} de la parte actora`} className="input mt-2 min-h-12" value={ans.evidence[String(e.n)]?.objection ?? ""} onChange={(ev) => update((a) => ({ ...a, evidence: { ...a.evidence, [e.n]: { objection: ev.target.value } } }))} placeholder="Opcional: objeción (impertinente, innecesaria, copia sin certificar…)" />
           </div>
         ))}
       </section>

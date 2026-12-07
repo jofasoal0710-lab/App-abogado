@@ -172,6 +172,7 @@ export function IntakeForm({ firmName, today, siteKey, nonce }: { firmName: stri
           className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-medium file:text-brand-700"
           type="file"
           name="files"
+          aria-label="Documentos adjuntos (opcional)"
           multiple
           accept=".pdf,.jpg,.jpeg,.png,.webp,.docx"
           onChange={(e) => {
