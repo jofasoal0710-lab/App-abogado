@@ -24,11 +24,13 @@ function isActive(pathname: string, item: NavItem) {
 export function Sidebar({
   groups,
   firmName,
+  firmShortName,
   user,
   darkMode,
 }: {
   groups: NavGroup[];
   firmName: string;
+  firmShortName?: string;
   user: { name: string; roleName: string; initials: string };
   darkMode: boolean;
 }) {
@@ -178,8 +180,8 @@ export function Sidebar({
         <button type="button" onClick={() => setOpen(true)} className="btn-ghost" aria-label="Abrir el menú" aria-expanded={open}>
           <Icon name="menu" className="h-6 w-6" />
         </button>
-        <Link href="/" className="min-w-0 flex-1 truncate font-serif text-base font-semibold text-ink-900">
-          {firmName}
+        <Link href="/" className="min-w-0 flex-1 truncate font-serif text-base font-semibold text-ink-900" title={firmName} aria-label={`${firmName}: ir al panel`}>
+          {firmShortName ?? firmName}
         </Link>
         <button type="button" onClick={openCommandPalette} className="btn-ghost" aria-label="Buscar" data-tour="buscar">
           <Icon name="buscar" className="h-5 w-5" />

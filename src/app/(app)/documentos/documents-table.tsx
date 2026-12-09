@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MoreMenu } from "@/components/more-menu";
 import { ConfirmButton } from "@/components/form";
 import { EmptyState } from "@/components/ui";
 import type { CurrentUser } from "@/lib/auth";
@@ -67,11 +68,13 @@ export function DocumentsTable({
                   Descargar
                 </a>
                 {can(user, "documentos.borrar") && (
-                  <form action={deleteDocumentAction.bind(null, d.id)}>
-                    <ConfirmButton message={`¿Eliminar «${d.name}»? El archivo se borrará definitivamente.`} className="btn-ghost btn-sm text-red-700">
-                      Borrar
-                    </ConfirmButton>
-                  </form>
+                  <MoreMenu label={`Más acciones de «${d.name}»`}>
+                    <form action={deleteDocumentAction.bind(null, d.id)}>
+                      <ConfirmButton message={`¿Eliminar «${d.name}»? El archivo se borrará definitivamente.`} className="btn-ghost btn-sm text-red-700">
+                        Borrar documento
+                      </ConfirmButton>
+                    </form>
+                  </MoreMenu>
                 )}
                 </div>
               </td>

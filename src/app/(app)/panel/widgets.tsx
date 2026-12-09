@@ -218,11 +218,11 @@ async function Proximos({ user }: { user: CurrentUser }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-sm font-medium text-ink-900">
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${URGENCY[urgencyOf(daysUntil(e.startsAt), false)].dot}`} aria-hidden="true" />
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${URGENCY[urgencyOf(daysUntil(e.startsAt), false, e.kind)].dot}`} aria-hidden="true" />
                       <span className="truncate">{e.title}</span>
                     </span>
                     <span className="block truncate text-xs text-ink-500">
-                      {eventKindLabels[e.kind]} · {isToday ? "hoy" : d.toLocaleDateString(appLocale(), { weekday: "long" })} {formatTime(e.startsAt)} · {countdown(dayKey(e.startsAt), today, daysUntil(e.startsAt), false)}
+                      {eventKindLabels[e.kind]} · {isToday ? "hoy" : d.toLocaleDateString(appLocale(), { weekday: "long" })} {formatTime(e.startsAt)} · {countdown(dayKey(e.startsAt), today, daysUntil(e.startsAt), false, e.kind)}
                       {e.matterNumber ? ` · ${e.matterNumber}` : ""}
                     </span>
                   </span>
@@ -393,7 +393,7 @@ async function Calendario({ user, month }: { user: CurrentUser; month: string })
   const byDay = new Map<string, typeof rows>();
   for (const e of rows) byDay.set(dayKey(e.startsAt), [...(byDay.get(dayKey(e.startsAt)) ?? []), e]);
   const today = todayISO();
-  const kindDot: Record<string, string> = { audiencia: "bg-red-500", plazo: "bg-amber-500", reunion: "bg-brand-500", tarea: "bg-ink-400" };
+  const kindDot: Record<string, string> = { audiencia: "bg-violet-500", plazo: "bg-amber-500", reunion: "bg-brand-500", tarea: "bg-ink-400" };
   return (
     <section className="card h-full">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-5 py-3">

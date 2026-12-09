@@ -9,7 +9,7 @@ import { matterAccessSql } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { buildMonthGrid, currentMonth, dayKey, daysUntil, formatTime, monthLabel, monthRange, shiftMonth, todayISO } from "@/lib/dates";
 import { holidayName } from "@/lib/cr-holidays";
-import { URGENCY, urgencyOf } from "@/lib/deadlines";
+import { EXPIRING_KINDS, URGENCY, urgencyOf } from "@/lib/deadlines";
 import { qs } from "@/lib/search";
 import { EventsList } from "./events-list";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Control de plazos" };
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const kindDot: Record<string, string> = {
-  audiencia: "bg-red-500",
+  audiencia: "bg-violet-500",
   plazo: "bg-amber-500",
   reunion: "bg-brand-500",
   tarea: "bg-ink-400",
@@ -88,7 +88,7 @@ export default async function AgendaPage({
         and(
           eq(events.completed, false),
           lt(events.startsAt, new Date(new Date().setHours(0, 0, 0, 0))),
-          inArray(events.kind, ["plazo", "tarea"]),
+          inArray(events.kind, [...EXPIRING_KINDS]),
           mineFilter,
           accessFilter,
         ),
@@ -203,7 +203,7 @@ export default async function AgendaPage({
                   </p>
                   <ul className="space-y-1.5">
                     {evs.map((e) => {
-                      const u = URGENCY[urgencyOf(daysUntil(e.startsAt), e.completed)];
+                      const u = URGENCY[urgencyOf(daysUntil(e.startsAt), e.completed, e.kind)];
                       return (
                         <li key={e.id}>
                           <Link

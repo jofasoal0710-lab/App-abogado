@@ -22,7 +22,7 @@ import { COMMERCIAL_CLAIMS, commercialPrescription, parseOtherPrescriptionQuesti
 import { getFeeSettings, listServices, toGuideService } from "./tariff";
 import type { CurrentUser } from "./auth";
 import { formatId } from "./cr-id";
-import { formatDate, formatDateTime, todayISO } from "./dates";
+import { daysUntil, formatDate, formatDateTime, todayISO } from "./dates";
 import { loadAdjustments } from "./invoice-queries";
 import { summarizeInvoice } from "./invoices";
 import { areaLabels, eventKindLabels, matterStatusLabels } from "./labels";
@@ -33,8 +33,9 @@ import { likePattern } from "./search";
 import { parseCommand } from "./assistant-commands";
 import { commandAnswer, type ChatContext, type Proposal } from "./assistant-exec";
 import { spanishWordCheck } from "./spellcheck";
+import { urgencyOf, type Urgency } from "./deadlines";
 
-export type AssistantItem = { label: string; detail?: string; href?: string };
+export type AssistantItem = { label: string; detail?: string; href?: string; urgency?: Urgency };
 export type AssistantAnswer = { text: string; items?: AssistantItem[]; suggestions?: string[]; proposal?: Proposal; context?: ChatContext };
 
 const ACTIVE = ["abierto", "en_curso", "en_espera"] as const;
@@ -332,6 +333,7 @@ async function deadlines(user: CurrentUser, days: number): Promise<AssistantAnsw
       label: `${eventKindLabels[e.kind]}: ${e.title}`,
       detail: [formatDateTime(e.startsAt), e.number, e.assigned].filter(Boolean).join(" · "),
       href: e.matterId ? `/expedientes/${e.matterId}?tab=agenda` : "/agenda",
+      urgency: urgencyOf(daysUntil(e.startsAt), false, e.kind),
     })),
   };
 }

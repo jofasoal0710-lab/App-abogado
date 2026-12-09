@@ -85,10 +85,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Saltar al contenido
       </a>
-      <Sidebar groups={groups} firmName={config.firmName} user={{ name: user.name, roleName: user.roleName, initials }} darkMode={theme.mode === "dark"} />
+      <Sidebar groups={groups} firmName={config.firmName} firmShortName={config.firmShortName} user={{ name: user.name, roleName: user.roleName, initials }} darkMode={theme.mode === "dark"} />
       <div className="min-w-0 flex-1">
         <TimerBar user={user} />
-        <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-24 pt-6 outline-none sm:px-8 sm:py-8">{children}</main>
+        <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">{children}</main>
         <AssistantChat />
         <Suspense fallback={null}>
           <TourRunner autoStart={autoTour} />

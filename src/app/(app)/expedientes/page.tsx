@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Badge, EmptyState, PageHeader, Pagination } from "@/components/ui";
 import { db } from "@/db";
-import { clients, matters, users } from "@/db/schema";
+import { clients, events, matters, users } from "@/db/schema";
 import { matterAccessSql } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
+import { dayKey, daysUntil, formatDate, todayISO } from "@/lib/dates";
+import { countdown, EXPIRING_KINDS, URGENCY, urgencyOf } from "@/lib/deadlines";
 import { areaLabels, entries, matterStatusLabels } from "@/lib/labels";
 import { likePattern, pageParam, qs } from "@/lib/search";
 
@@ -69,6 +70,27 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
     .orderBy(desc(matters.openedAt), desc(matters.id))
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE);
+
+  // Próximo plazo de cada expediente de la página: lo primero pendiente (plazos y tareas vencidos incluidos,
+  // que son lo más urgente; audiencias y reuniones solo si aún no pasaron).
+  const startOfToday = new Date(new Date().setHours(0, 0, 0, 0));
+  const ids = rows.map((r) => r.id);
+  const pendingEvents = ids.length
+    ? await db
+        .select({ matterId: events.matterId, title: events.title, kind: events.kind, startsAt: events.startsAt })
+        .from(events)
+        .where(
+          and(
+            inArray(events.matterId, ids),
+            eq(events.completed, false),
+            or(inArray(events.kind, [...EXPIRING_KINDS]), gte(events.startsAt, startOfToday)),
+          ),
+        )
+        .orderBy(asc(events.startsAt))
+    : [];
+  const nextByMatter = new Map<number, (typeof pendingEvents)[number]>();
+  for (const e of pendingEvents) if (e.matterId && !nextByMatter.has(e.matterId)) nextByMatter.set(e.matterId, e);
+  const today = todayISO();
 
   const filterParams = { q, estado, area, mios: mine ? "1" : "" };
 
@@ -137,7 +159,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
                 <th>Cliente</th>
                 <th>Área</th>
                 <th>Responsable</th>
-                <th>Apertura</th>
+                <th>Próximo plazo</th>
                 <th>Estado</th>
               </tr>
             </thead>
@@ -159,9 +181,28 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
                   </td>
                   <td>{areaLabels[m.area]}</td>
                   <td>{m.responsible ?? "—"}</td>
-                  <td>{formatDate(m.openedAt)}</td>
+                  <td>
+                    {(() => {
+                      const e = nextByMatter.get(m.id);
+                      if (!e) return <span className="text-ink-500">—</span>;
+                      const days = daysUntil(e.startsAt);
+                      const u = urgencyOf(days, false, e.kind);
+                      return (
+                        <span className="flex min-w-40 items-start gap-2">
+                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${URGENCY[u].dot}`} aria-hidden="true" />
+                          <span>
+                            <span className="block max-w-56 truncate text-ink-800" title={e.title}>{e.title}</span>
+                            <span className={`block text-xs ${u === "vencido" || u === "hoy" ? "font-semibold text-red-700" : u === "pronto" ? "font-medium text-amber-800" : "text-ink-500"}`}>
+                              {formatDate(e.startsAt)} · {countdown(dayKey(e.startsAt), today, days, false, e.kind)}
+                            </span>
+                          </span>
+                        </span>
+                      );
+                    })()}
+                  </td>
                   <td>
                     <Badge kind="matter" value={m.status} label={matterStatusLabels[m.status]} />
+                    <span className="mt-1 block text-xs text-ink-500">desde {formatDate(m.openedAt)}</span>
                   </td>
                 </tr>
               ))}

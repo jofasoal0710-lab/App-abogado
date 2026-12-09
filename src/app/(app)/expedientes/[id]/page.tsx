@@ -9,6 +9,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { notFound } from "next/navigation";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
 import { ReadBeacon } from "@/components/read-beacon";
+import { MoreMenu } from "@/components/more-menu";
 import { Badge, EmptyState, Field, PageHeader, Stat } from "@/components/ui";
 import { db } from "@/db";
 import { documents, events, invoices, matterAccessLog, matterMembers, readAudit, matterNotes, matters, clients, roles, timeEntries, users } from "@/db/schema";
@@ -134,6 +135,29 @@ export default async function MatterPage({
         title={matter.title}
         subtitle={
           <>
+            <span className="mr-2 inline-flex align-middle">
+              <MoreMenu
+                align="left"
+                label={`Estado: ${matterStatusLabels[matter.status]}. Cambiar estado`}
+                triggerClassName="touch-44 inline-flex items-center gap-1 rounded-full py-0.5 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-brand-500"
+                trigger={
+                  <>
+                    <Badge kind="matter" value={matter.status} label={matterStatusLabels[matter.status]} />
+                    <span aria-hidden="true" className="text-xs text-ink-500">▾</span>
+                  </>
+                }
+              >
+                <form action={changeStatusAction.bind(null, id)}>
+                  <p className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-ink-500">Cambiar estado a…</p>
+                  {entries(matterStatusLabels).map(([value, label]) => (
+                    <button key={value} name="status" value={value} disabled={value === matter.status} className="btn-ghost btn-sm">
+                      {label}
+                      {value === matter.status && <span className="ml-auto text-ink-400">actual</span>}
+                    </button>
+                  ))}
+                </form>
+              </MoreMenu>
+            </span>
             {matter.number} · <Link className="link" href={`/clientes/${client.id}`}>{client.name}</Link> · {areaLabels[matter.area]}
             {matter.visibility === "restringido" && <span className="badge-amber ml-2">Restringido</span>}
             {matter.visibility === "confidencial" && <span className="badge-red ml-2">Confidencial</span>}
@@ -146,11 +170,16 @@ export default async function MatterPage({
               Editar
             </Link>
             {can(user, "expedientes.borrar") && (
-              <form action={deleteMatterAction.bind(null, id)}>
-                <ConfirmButton message="¿Eliminar el expediente con sus notas, horas, eventos y documentos? No se puede deshacer.">
-                  Eliminar
-                </ConfirmButton>
-              </form>
+              <MoreMenu label="Más acciones del expediente">
+                <form action={deleteMatterAction.bind(null, id)}>
+                  <ConfirmButton
+                    className="btn-ghost btn-sm text-red-700"
+                    message="¿Eliminar el expediente con sus notas, horas, eventos y documentos? No se puede deshacer."
+                  >
+                    Eliminar expediente
+                  </ConfirmButton>
+                </form>
+              </MoreMenu>
             )}
           </>
         }
@@ -180,23 +209,7 @@ export default async function MatterPage({
         </p>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card card-pad">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Estado</p>
-          <div className="mt-2 flex items-center gap-2">
-            <Badge kind="matter" value={matter.status} label={matterStatusLabels[matter.status]} />
-          </div>
-          <form action={changeStatusAction.bind(null, id)} className="mt-3 flex gap-2">
-            <select className="input py-1.5" name="status" defaultValue={matter.status} aria-label="Cambiar estado">
-              {entries(matterStatusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <button className="btn-secondary btn-sm">Cambiar</button>
-          </form>
-        </div>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <Stat
           label="Pendiente de facturar"
           value={formatMoney(toInvoiceCents)}
@@ -210,6 +223,7 @@ export default async function MatterPage({
               value={formatMoney(Math.max(0, invoicedCents - paidCents))}
               tone={invoicedCents - paidCents > 0 ? "warn" : "default"}
               hint={`Cobrado: ${formatMoney(paidCents)}`}
+              className="col-span-2 lg:col-span-1"
             />
           </>
         )}

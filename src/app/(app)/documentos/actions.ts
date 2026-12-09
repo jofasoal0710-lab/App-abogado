@@ -59,7 +59,7 @@ export async function uploadDocumentAction(
   }
 
   revalidatePath("/documentos");
-  revalidatePath(`/expedientes/${matterId}`);
+  revalidatePath(`/expedientes/${matterId}`, "layout");
   return { ok: `«${name}» subido correctamente.` };
 }
 
@@ -156,6 +156,6 @@ export async function finalizeUploadAction(token: string): Promise<ActionState> 
     .onConflictDoNothing(); // finalizar dos veces el mismo token no duplica el documento
 
   revalidatePath("/documentos");
-  revalidatePath(`/expedientes/${claim.matterId}`);
+  revalidatePath(`/expedientes/${claim.matterId}`, "layout");
   return { ok: `«${claim.name}» subido correctamente.` };
 }

@@ -41,7 +41,7 @@ export function HelpButton({ className = "" }: { className?: string }) {
         data-tour="ayuda"
         aria-label={`Ayuda: ${guide.title}`}
         title="Ayuda de esta pantalla"
-        className={`no-print inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-surface text-sm font-semibold text-brand-700 shadow-sm hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500 ${className}`}
+        className={`touch-44 no-print inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-surface text-sm font-semibold text-brand-700 shadow-sm hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500 ${className}`}
       >
         ?
       </button>

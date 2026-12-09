@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MoreMenu } from "@/components/more-menu";
 import { ConfirmButton } from "@/components/form";
 import { EmptyState } from "@/components/ui";
 import type { CurrentUser } from "@/lib/auth";
@@ -105,11 +106,13 @@ export function TimeEntriesTable({
                       <Link href={`/horas/${r.id}/editar?volver=${encodeURIComponent(returnTo)}`} className="btn-ghost btn-sm">
                         Corregir
                       </Link>
-                      <form action={deleteTimeEntryAction.bind(null, r.id)}>
-                        <ConfirmButton message="¿Eliminar esta entrada de horas?" className="btn-ghost btn-sm text-red-700">
-                          Borrar
-                        </ConfirmButton>
-                      </form>
+                      <MoreMenu label="Más acciones de esta entrada">
+                        <form action={deleteTimeEntryAction.bind(null, r.id)}>
+                          <ConfirmButton message="¿Eliminar esta entrada de horas?" className="btn-ghost btn-sm text-red-700">
+                            Borrar entrada
+                          </ConfirmButton>
+                        </form>
+                      </MoreMenu>
                     </span>
                   )}
                 </td>

@@ -55,22 +55,21 @@ export const SIZE_LABELS: Record<WidgetSize, string> = { s: "Pequeño (1/3)", m:
 
 export type LayoutItem = { id: WidgetId; size: WidgetSize };
 
-/** Disposición de partida (la del panel de siempre, más los widgets nuevos más útiles). */
+/**
+ * Disposición de partida: lo que hay que atender (cifras, plazos, tareas, audiencias y lo último que pasó).
+ * Los gráficos y resúmenes de consulta (calendario, áreas, estados, horas, mis expedientes) no vienen por
+ * defecto para que el panel quepa casi en una pantalla; se añaden con «Personalizar panel».
+ */
 export const DEFAULT_LAYOUT: LayoutItem[] = [
   { id: "cifras", size: "l" },
   { id: "proximos", size: "m" },
   { id: "mis_tareas", size: "s" },
-  { id: "calendario", size: "m" },
-  { id: "audiencias", size: "s" },
-  { id: "mis_horas", size: "s" },
-  { id: "areas", size: "s" },
-  { id: "estados", size: "s" },
-  { id: "mis_expedientes", size: "s" },
   { id: "actividad", size: "m" },
+  { id: "audiencias", size: "s" },
   // Facturación (solo con permiso): una fila completa, así el panel encaja con y sin ella.
-  { id: "cobros", size: "s" },
   { id: "facturas_vencidas", size: "s" },
   { id: "provisiones", size: "s" },
+  { id: "cobros", size: "s" },
 ];
 
 /**

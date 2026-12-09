@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MoreMenu } from "@/components/more-menu";
 import { RegistryPanel } from "../../registros/registry-panel";
 import { ageOn, formatId, ID_TYPES, MARITAL_STATUS, type IdType, type MaritalStatus } from "@/lib/cr-id";
 import { can } from "@/lib/permissions";
@@ -89,11 +90,13 @@ export default async function ClientPage({
               Editar
             </Link>
             {can(user, "clientes.gestionar") && (
-              <form action={deleteClientAction.bind(null, client.id)}>
-                <ConfirmButton message="¿Eliminar este cliente? Esta acción no se puede deshacer.">
-                  Eliminar
-                </ConfirmButton>
-              </form>
+              <MoreMenu label="Más acciones del cliente">
+                <form action={deleteClientAction.bind(null, client.id)}>
+                  <ConfirmButton className="btn-ghost btn-sm text-red-700" message="¿Eliminar este cliente? Esta acción no se puede deshacer.">
+                    Eliminar cliente
+                  </ConfirmButton>
+                </form>
+              </MoreMenu>
             )}
           </>
         }

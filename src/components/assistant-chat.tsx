@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { askAssistantAction, executeAssistantAction } from "@/app/(app)/asistente/actions";
 import type { AssistantAnswer } from "@/lib/assistant";
 import type { ChatContext, Proposal } from "@/lib/assistant-exec";
+import { URGENCY } from "@/lib/deadlines";
 
 type Message = ({ from: "yo" } & { text: string }) | ({ from: "asistente"; done?: boolean } & AssistantAnswer);
 
@@ -178,6 +179,9 @@ export function AssistantChat() {
                       <ul className="mt-2 divide-y divide-ink-100">
                         {m.items.map((it, j) => (
                           <li key={j} className="py-1.5">
+                            {it.urgency && (
+                              <span className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${URGENCY[it.urgency].dot}`} aria-hidden="true" />
+                            )}
                             {it.href ? (
                               <Link href={it.href} className="link" onClick={() => setOpen(false)}>
                                 {it.label}
@@ -185,7 +189,12 @@ export function AssistantChat() {
                             ) : (
                               <span className="font-medium text-ink-700">{it.label}</span>
                             )}
-                            {it.detail && <span className="block text-xs text-ink-500">{it.detail}</span>}
+                            {it.detail && (
+                              <span className={`block text-xs ${it.urgency === "vencido" || it.urgency === "hoy" ? "font-medium text-red-700" : "text-ink-500"}`}>
+                                {it.urgency === "vencido" || it.urgency === "hoy" ? `${URGENCY[it.urgency].label} · ` : ""}
+                                {it.detail}
+                              </span>
+                            )}
                           </li>
                         ))}
                       </ul>

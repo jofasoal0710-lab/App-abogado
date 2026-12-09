@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { ActionForm, SubmitButton } from "@/components/form";
-import { Breadcrumbs, EmptyState } from "@/components/ui";
+import { Breadcrumbs } from "@/components/ui";
 import { db } from "@/db";
 import { demandAnalyses, documents } from "@/db/schema";
 import { requireMatterPage } from "@/lib/access";
@@ -13,6 +13,7 @@ import { requireUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import { PROCESSES, progress, sanitizeAnswers, type DemandAnalysis } from "@/lib/demand-analysis";
 import { startDemandAnalysisAction } from "../../contestar-actions";
+import { UploadForm } from "../../../documentos/upload-form";
 
 export const metadata: Metadata = { title: "Contestar una demanda" };
 
@@ -64,30 +65,41 @@ export default async function AnswerDemandStartPage({ params }: { params: Promis
         </section>
       )}
 
+      {docs.length === 0 && (
+        <section className="mt-6" aria-labelledby="subir">
+          <h2 id="subir" className="font-semibold">1. Sube la demanda</h2>
+          <p className="mb-3 mt-1 text-sm text-ink-600">Este expediente aún no tiene la demanda en PDF, Word o texto. Súbela aquí y quedará guardada en sus documentos; luego podrás analizarla.</p>
+          <UploadForm matterId={matterId} />
+        </section>
+      )}
+
       <section className="card card-pad mt-6" aria-labelledby="nueva">
-        <h2 id="nueva" className="font-semibold">Analizar una demanda</h2>
+        <h2 id="nueva" className="font-semibold">{docs.length ? "Analizar una demanda" : "¿No tienes el archivo? Pega su texto"}</h2>
         <ActionForm action={startDemandAnalysisAction.bind(null, matterId)} className="mt-3 space-y-4">
           {docs.length ? (
-            <label className="block max-w-xl">
-              <span className="label">Documento del expediente (PDF, Word o texto)</span>
-              <select className="input" name="documentId" defaultValue={docs[0].id}>
-                {docs.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <>
+              <label className="block max-w-xl">
+                <span className="label">Documento del expediente (PDF, Word o texto)</span>
+                <select className="input" name="documentId" defaultValue={docs[0].id}>
+                  {docs.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <details>
+                <summary className="cursor-pointer text-sm font-medium text-brand-700">O pegar el texto de la demanda (por ejemplo, si es un escaneo)</summary>
+                <textarea className="input mt-2 min-h-48 font-mono text-xs" name="text" aria-label="Texto de la demanda" placeholder="Pega aquí el texto completo de la demanda. Si pegas texto, se usa en lugar del documento." />
+              </details>
+              <SubmitButton pendingText="Leyendo la demanda…">Analizar la demanda</SubmitButton>
+            </>
           ) : (
-            <EmptyState title="Este expediente aún no tiene documentos en PDF o Word">
-              Sube la demanda en la pestaña <Link className="link" href={`/expedientes/${matterId}?tab=documentos`}>Documentos</Link> y vuelve aquí, o pega su texto abajo.
-            </EmptyState>
+            <>
+              <textarea className="input min-h-40 font-mono text-xs" name="text" required minLength={40} aria-label="Texto de la demanda" placeholder="Si la demanda es un escaneo o no tienes el archivo, pega aquí su texto completo." />
+              <SubmitButton pendingText="Leyendo la demanda…" className="btn-secondary">Analizar el texto pegado</SubmitButton>
+            </>
           )}
-          <details>
-            <summary className="cursor-pointer text-sm font-medium text-brand-700">O pegar el texto de la demanda (por ejemplo, si es un escaneo)</summary>
-            <textarea className="input mt-2 min-h-48 font-mono text-xs" name="text" aria-label="Texto de la demanda" placeholder="Pega aquí el texto completo de la demanda. Si pegas texto, se usa en lugar del documento." />
-          </details>
-          <SubmitButton pendingText="Leyendo la demanda…">Analizar la demanda</SubmitButton>
         </ActionForm>
       </section>
     </>

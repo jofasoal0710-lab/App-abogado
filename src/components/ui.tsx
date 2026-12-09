@@ -18,7 +18,7 @@ export function PageHeader({
           <h1 className="font-serif text-2xl font-semibold text-ink-900">{title}</h1>
           <HelpButton />
         </div>
-        {subtitle && <p className="mt-1 text-sm text-ink-500">{subtitle}</p>}
+        {subtitle && <div className="mt-1 text-sm text-ink-500">{subtitle}</div>}
       </div>
       {actions && (
         <div className="no-print flex flex-wrap items-center gap-2" data-tour="acciones">
@@ -71,6 +71,7 @@ export function Stat({
   href,
   icon,
   tone = "default",
+  className = "",
 }: {
   label: string;
   value: React.ReactNode;
@@ -78,11 +79,12 @@ export function Stat({
   href?: string;
   icon?: IconName;
   tone?: "default" | "warn" | "danger";
+  className?: string;
 }) {
   const color = tone === "danger" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-ink-900";
   const chip = tone === "danger" ? "bg-red-50 text-red-600" : tone === "warn" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-600";
   const body = (
-    <div className={`card card-pad h-full ${href ? "lift hover:border-brand-300" : ""}`}>
+    <div className={`card h-full p-4 sm:p-5 ${href ? "lift hover:border-brand-300" : ""} ${href ? "" : className}`}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-ink-600">{label}</p>
         {icon && (
@@ -91,12 +93,12 @@ export function Stat({
           </span>
         )}
       </div>
-      <p className={`mt-1 font-serif text-3xl font-semibold tabular-nums ${color}`}>{value}</p>
+      <p className={`mt-1 font-serif text-2xl font-semibold tabular-nums sm:text-3xl ${color}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
     </div>
   );
   return href ? (
-    <Link href={href} className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+    <Link href={href} className={`block rounded-xl ${className} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500`}>
       {body}
     </Link>
   ) : (
@@ -118,7 +120,7 @@ const invoiceStatusTone: Record<string, string> = {
   anulada: "badge-red",
 };
 const eventKindTone: Record<string, string> = {
-  audiencia: "badge-red",
+  audiencia: "badge-violet",
   plazo: "badge-amber",
   reunion: "badge-blue",
   tarea: "badge-gray",

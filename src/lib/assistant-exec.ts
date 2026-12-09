@@ -27,7 +27,7 @@ export type ProposalField = {
 };
 /** Una orden lista para confirmar: qué se va a hacer, con los datos editables. */
 export type Proposal = { summary: string; cmd: Record<string, string>; fields: ProposalField[]; confirmLabel: string; understood: string[] };
-export type ExecAnswer = { text: string; items?: { label: string; detail?: string; href?: string }[]; suggestions?: string[]; proposal?: Proposal; context?: ChatContext };
+export type ExecAnswer = { text: string; items?: { label: string; detail?: string; href?: string; urgency?: import("./deadlines").Urgency }[]; suggestions?: string[]; proposal?: Proposal; context?: ChatContext };
 
 const PRIORITY_OPTIONS = Object.entries(TASK_PRIORITIES).map(([value, label]) => ({ value, label }));
 const KIND_OPTIONS = [

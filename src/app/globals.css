@@ -94,6 +94,7 @@
   --color-red-600: #f87171; --color-red-700: #fca5a5; --color-red-800: #fecaca;
   --color-emerald-50: #0f261e; --color-emerald-200: #1f4a3a; --color-emerald-700: #6ee7b7; --color-emerald-800: #a7f3d0;
   --color-amber-50: #2a210d; --color-amber-100: #3a2c10; --color-amber-200: #5a4416; --color-amber-700: #fbbf24; --color-amber-800: #fcd34d; --color-amber-900: #fde68a;
+  --color-violet-50: #221a36; --color-violet-200: #3f3366; --color-violet-700: #c4b5fd;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
@@ -110,6 +111,7 @@
     --color-red-600: #f87171; --color-red-700: #fca5a5; --color-red-800: #fecaca;
     --color-emerald-50: #0f261e; --color-emerald-200: #1f4a3a; --color-emerald-700: #6ee7b7; --color-emerald-800: #a7f3d0;
     --color-amber-50: #2a210d; --color-amber-100: #3a2c10; --color-amber-200: #5a4416; --color-amber-700: #fbbf24; --color-amber-800: #fcd34d; --color-amber-900: #fde68a;
+    --color-violet-50: #221a36; --color-violet-200: #3f3366; --color-violet-700: #c4b5fd;
   }
 }
 
@@ -185,14 +187,18 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
   .badge-green { @apply badge bg-emerald-50 text-emerald-700 ring-emerald-200; }
   .badge-amber { @apply badge bg-amber-50 text-amber-800 ring-amber-200; }
   .badge-red { @apply badge bg-red-50 text-red-700 ring-red-200; }
+  .badge-violet { @apply badge bg-violet-50 text-violet-700 ring-violet-200; }
 
   .link { @apply font-medium text-brand-600 hover:text-brand-700 hover:underline; }
 }
 
 /* Pantallas táctiles: objetivos de al menos 44 px (botones y campos). */
-@media (pointer: coarse) {
-  .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost, .input { min-height: 44px; }
-  .btn-sm { min-height: 40px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost, .input, .btn-sm { min-height: 44px; }
+  .btn-ghost, .btn-sm { min-width: 44px; }
+  /* Botones de icono que no usan .btn (p. ej. «?» de ayuda): el área táctil crece aunque el círculo se vea igual. */
+  .touch-44 { position: relative; }
+  .touch-44::after { content: ""; position: absolute; inset: -10px -6px; }
 }
 
 /*

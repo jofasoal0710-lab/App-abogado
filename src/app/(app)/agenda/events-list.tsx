@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConfirmButton } from "@/components/form";
+import { MoreMenu } from "@/components/more-menu";
 import { Badge, EmptyState } from "@/components/ui";
 import type { eventKindEnum } from "@/db/schema";
 import { dayKey, daysUntil, formatDate, formatTime, todayISO } from "@/lib/dates";
@@ -41,7 +42,7 @@ export function EventsList({
     <ul className="divide-y divide-ink-100">
       {rows.map((e) => {
         const days = daysUntil(e.startsAt);
-        const urgency = urgencyOf(days, e.completed);
+        const urgency = urgencyOf(days, e.completed, e.kind);
         const u = URGENCY[urgency];
         return (
           <li key={e.id} className="relative flex flex-wrap items-start gap-3 py-3 pl-6 pr-5">
@@ -68,7 +69,7 @@ export function EventsList({
                 {e.endsAt && `–${formatTime(e.endsAt)}`}
                 {!e.completed && (
                   <span className={`ml-1 ${urgency === "vencido" || urgency === "hoy" ? "font-semibold text-red-700" : urgency === "pronto" ? "font-medium text-amber-800" : ""}`}>
-                    · {countdown(dayKey(e.startsAt), today, days, e.completed)}
+                    · {countdown(dayKey(e.startsAt), today, days, e.completed, e.kind)}
                   </span>
                 )}
                 {e.location && ` · ${e.location}`}
@@ -90,17 +91,19 @@ export function EventsList({
                 </a>
               )}
               <Badge kind="event" value={e.kind} label={eventKindLabels[e.kind]} />
-              <a className="btn-ghost btn-sm" href={`/api/agenda/${e.id}/ics`} title="Añadir a mi calendario (.ics)" aria-label={`Añadir «${e.title}» a mi calendario`}>
-                .ics
-              </a>
               <Link className="btn-ghost btn-sm" href={`/agenda/${e.id}/editar?returnTo=${encodeURIComponent(returnTo)}`}>
                 Editar
               </Link>
-              <form action={deleteEventAction.bind(null, e.id)}>
-                <ConfirmButton message="¿Eliminar este evento?" className="btn-ghost btn-sm text-red-700">
-                  Borrar
-                </ConfirmButton>
-              </form>
+              <MoreMenu label={`Más acciones de «${e.title}»`}>
+                <a className="btn-ghost btn-sm" href={`/api/agenda/${e.id}/ics`} aria-label={`Añadir «${e.title}» a mi calendario`}>
+                  Añadir a mi calendario (.ics)
+                </a>
+                <form action={deleteEventAction.bind(null, e.id)}>
+                  <ConfirmButton message="¿Eliminar este evento?" className="btn-ghost btn-sm text-red-700">
+                    Borrar evento
+                  </ConfirmButton>
+                </form>
+              </MoreMenu>
             </div>
           </li>
         );
