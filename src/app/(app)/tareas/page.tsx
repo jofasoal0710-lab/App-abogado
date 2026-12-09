@@ -85,7 +85,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="grid w-full grid-cols-3 rounded-lg border border-ink-200 bg-white p-0.5 sm:inline-flex sm:w-auto" role="group" aria-label="Qué tareas ver">
+        <div className="grid w-full grid-cols-3 rounded-lg border border-ink-200 bg-surface p-0.5 sm:inline-flex sm:w-auto" role="group" aria-label="Qué tareas ver">
           {(Object.keys(SCOPES) as Scope[]).map((k) => (
             <Link key={k} href={qs({ ambito: k, persona: k === "equipo" ? personId : null })} aria-current={scope === k ? "page" : undefined} className={`rounded-md px-2 py-1.5 text-center text-xs font-medium sm:px-3 sm:text-sm ${scope === k ? "bg-brand-600 text-white" : "text-ink-600 hover:bg-ink-100"}`}>
               {SCOPES[k]}

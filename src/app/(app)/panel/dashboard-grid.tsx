@@ -99,7 +99,7 @@ export function DashboardGrid({ widgets, catalog }: { widgets: GridWidget[]; cat
             }}
           >
             {editing && (
-              <div className="no-print absolute -top-3 right-3 z-10 flex items-center gap-1 rounded-full border border-ink-200 bg-white px-1.5 py-1 shadow-md">
+              <div className="no-print absolute -top-3 right-3 z-10 flex items-center gap-1 rounded-full border border-ink-200 bg-surface px-1.5 py-1 shadow-md">
                 <span className="cursor-grab px-1 text-ink-400" title="Arrastrar" aria-hidden>
                   ⠿
                 </span>
@@ -144,7 +144,7 @@ export function DashboardGrid({ widgets, catalog }: { widgets: GridWidget[]; cat
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {available.map((w) => (
-                <li key={w.id} className="flex gap-3 rounded-xl border border-dashed border-ink-300 bg-white p-4">
+                <li key={w.id} className="flex gap-3 rounded-xl border border-dashed border-ink-300 bg-surface p-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                     <Icon name={w.icon} className="h-5 w-5" />
                   </span>

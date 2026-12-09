@@ -87,7 +87,7 @@ export function MatterTabs({ tabs, active, base }: { tabs: MatterTab[]; active: 
       </label>
 
       {/* Escritorio: grupos de píldoras + «Más». */}
-      <div className="hidden items-center gap-0.5 rounded-xl border border-ink-200 bg-white p-1 shadow-sm md:flex">
+      <div className="hidden items-center gap-0.5 rounded-xl border border-ink-200 bg-surface p-1 shadow-sm md:flex">
         {groups.map((g, gi) => (
           <div key={g} className="flex shrink-0 items-center gap-0.5" role="group" aria-label={g}>
             {gi > 0 && <span className="mx-1 h-5 w-px bg-ink-200 opacity-60" aria-hidden />}
@@ -108,7 +108,7 @@ export function MatterTabs({ tabs, active, base }: { tabs: MatterTab[]; active: 
                 {moreActive ? pill(moreActive, true) : "Más"}
                 <span aria-hidden className="text-xs">▾</span>
               </summary>
-              <div className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-ink-200 bg-white p-1 shadow-lg">
+              <div className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-ink-200 bg-surface p-1 shadow-lg">
                 {more.map((t) => (
                   <Link
                     key={t.key}

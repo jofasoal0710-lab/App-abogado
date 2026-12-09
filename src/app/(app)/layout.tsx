@@ -81,7 +81,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen lg:flex">
       <a
         href="#contenido"
-        className="sr-only z-50 rounded-md bg-white px-4 py-2 text-sm font-medium text-brand-700 shadow-lg focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-md bg-surface px-4 py-2 text-sm font-medium text-brand-700 shadow-lg focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Saltar al contenido
       </a>

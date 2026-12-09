@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Solicitud enviada" };
 export default function IntakeSentPage() {
   return (
     <div className="min-h-screen bg-ink-50">
-      <header className="border-b border-ink-200 bg-white">
+      <header className="border-b border-ink-200 bg-surface">
         <div className="mx-auto max-w-3xl px-4 py-5">
           <p className="font-serif text-xl font-semibold">{config.firmName}</p>
           <p className="text-sm text-ink-500">Solicitud de consulta</p>

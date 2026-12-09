@@ -88,7 +88,7 @@ export function Sidebar({
         <span className="font-serif text-base font-semibold leading-tight">{firmName}</span>
       </Link>
       <div className="mx-3 mb-3" data-tour="buscar">
-        <SearchButton className="flex w-full items-center gap-2 rounded-lg bg-side-hover px-3 py-2 text-sm text-side-muted ring-1 ring-inset ring-current/15 hover:text-side-fg" />
+        <SearchButton className="flex w-full items-center gap-2 rounded-lg bg-side-hover px-3 py-2 text-sm text-side-fg ring-1 ring-inset ring-current/15 hover:text-side-fg" />
       </div>
       <nav
         aria-label="Principal"

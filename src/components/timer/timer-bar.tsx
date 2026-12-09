@@ -36,7 +36,7 @@ export async function TimerBar({ user }: { user: CurrentUser }) {
         </form>
         <details className="relative">
           <summary className="btn-primary btn-sm cursor-pointer list-none">Detener y registrar</summary>
-          <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-ink-200 bg-white p-4 shadow-lg">
+          <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-ink-200 bg-surface p-4 shadow-lg">
             {forgotten && <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">Lleva más de 12 horas: ¿se quedó encendido? Revisa antes de registrar.</p>}
             <ActionForm action={stopTimerAction} className="space-y-3">
               <label className="block text-sm">
@@ -68,7 +68,7 @@ export async function StartTimer({ user, matterId }: { user: CurrentUser; matter
   return (
     <details className="relative">
       <summary className="btn-secondary cursor-pointer list-none">Iniciar cronómetro</summary>
-      <div className="absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-ink-200 bg-white p-4 shadow-lg">
+      <div className="absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-ink-200 bg-surface p-4 shadow-lg">
         <ActionForm action={startTimerAction.bind(null, matterId)} className="space-y-3">
           <label className="block text-sm">
             <span className="label">¿En qué vas a trabajar? (opcional)</span>

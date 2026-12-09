@@ -21,7 +21,7 @@ export default async function PortalPage() {
 
   return (
     <div className="min-h-screen bg-ink-50">
-      <header className="border-b border-ink-200 bg-white">
+      <header className="border-b border-ink-200 bg-surface">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4">
           <div>
             <p className="font-serif text-lg font-semibold">{config.firmName}</p>

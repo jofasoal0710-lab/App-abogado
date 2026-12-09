@@ -84,7 +84,7 @@
   color-scheme: dark;
   --t-ink-50: color-mix(in oklab, var(--p-900) 22%, #0b0f17);
   --t-ink-100: color-mix(in oklab, var(--p-900) 18%, #161c28);
-  --t-ink-200: #2a3345; --t-ink-300: #3a4458; --t-ink-400: #6b778d; --t-ink-500: #8f9ab0;
+  --t-ink-200: #2a3345; --t-ink-300: #3a4458; --t-ink-400: #7d899f; --t-ink-500: #8f9ab0;
   --t-ink-600: #adb6c7; --t-ink-700: #c7cfdb; --t-ink-800: #dfe5ee; --t-ink-900: #f0f3f8;
   --t-brand-50: color-mix(in oklab, var(--p-500) 16%, #131a26);
   --t-brand-100: color-mix(in oklab, var(--p-500) 26%, #131a26);
@@ -101,7 +101,7 @@
     color-scheme: dark;
     --t-ink-50: color-mix(in oklab, var(--p-900) 22%, #0b0f17);
     --t-ink-100: color-mix(in oklab, var(--p-900) 18%, #161c28);
-    --t-ink-200: #2a3345; --t-ink-300: #3a4458; --t-ink-400: #6b778d; --t-ink-500: #8f9ab0;
+    --t-ink-200: #2a3345; --t-ink-300: #3a4458; --t-ink-400: #7d899f; --t-ink-500: #8f9ab0;
     --t-ink-600: #adb6c7; --t-ink-700: #c7cfdb; --t-ink-800: #dfe5ee; --t-ink-900: #f0f3f8;
     --t-brand-50: color-mix(in oklab, var(--p-500) 16%, #131a26);
     --t-brand-100: color-mix(in oklab, var(--p-500) 26%, #131a26);

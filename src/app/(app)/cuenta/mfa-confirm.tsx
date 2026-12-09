@@ -13,7 +13,7 @@ export function MfaConfirm() {
         <p className="mt-1">Guarda estos códigos de recuperación en un lugar seguro (no en el móvil). Cada uno sirve una sola vez si pierdes el móvil. No se volverán a mostrar.</p>
         <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-base sm:grid-cols-4" aria-label="Códigos de recuperación">
           {state.codes.map((c) => (
-            <li key={c} className="rounded bg-white px-2 py-1 text-center ring-1 ring-emerald-200">{c}</li>
+            <li key={c} className="rounded bg-surface px-2 py-1 text-center ring-1 ring-emerald-200">{c}</li>
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">

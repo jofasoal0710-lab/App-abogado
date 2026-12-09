@@ -53,10 +53,10 @@ export function TaskBoard({ tasks }: { tasks: BoardTask[] }) {
           >
             <h2 className="flex items-center justify-between px-3 py-2.5 text-sm font-semibold text-ink-700">
               {TASK_STATUSES[col]}
-              <span className="rounded-full bg-white px-2 text-xs tabular-nums text-ink-500 ring-1 ring-ink-200">{items.length}</span>
+              <span className="rounded-full bg-surface px-2 text-xs tabular-nums text-ink-500 ring-1 ring-ink-200">{items.length}</span>
             </h2>
             <ul className="flex flex-1 flex-col gap-2 px-2 pb-2" data-column={col}>
-              {items.length === 0 && <li className="rounded-lg border border-dashed border-ink-200 px-3 py-6 text-center text-xs text-ink-400">{col === "hecha" ? "Nada terminado en las últimas dos semanas" : "Sin tareas"}</li>}
+              {items.length === 0 && <li className="rounded-lg border border-dashed border-ink-200 px-3 py-6 text-center text-xs text-ink-500">{col === "hecha" ? "Nada terminado en las últimas dos semanas" : "Sin tareas"}</li>}
               {items.map((t) => {
                 const prev = stepStatus(t.status, -1);
                 const next = stepStatus(t.status, 1);
@@ -65,7 +65,7 @@ export function TaskBoard({ tasks }: { tasks: BoardTask[] }) {
                     key={t.id}
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData("text/task", String(t.id))}
-                    className={`group cursor-grab rounded-lg border border-ink-200 bg-white p-3 shadow-sm active:cursor-grabbing ${t.status === "hecha" ? "opacity-70" : ""}`}
+                    className={`group cursor-grab rounded-lg border border-ink-200 bg-surface p-3 shadow-sm active:cursor-grabbing ${t.status === "hecha" ? "opacity-70" : ""}`}
                     data-task={t.id}
                   >
                     <div className="flex items-start justify-between gap-2">

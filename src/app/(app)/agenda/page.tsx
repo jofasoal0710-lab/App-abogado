@@ -243,7 +243,7 @@ export default async function AgendaPage({
                 <div key={day} className={`min-h-24 border-r border-ink-100 p-1.5 last:border-r-0 ${inMonth ? "" : "bg-ink-50/70"}`}>
                   <p
                     className={`mb-1 text-right text-xs ${
-                      day === today ? "ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 font-semibold text-white" : inMonth ? "text-ink-600" : "text-ink-400"
+                      day === today ? "ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 font-semibold text-white" : inMonth ? "text-ink-600" : "text-ink-500"
                     }`}
                   >
                     {Number(day.slice(8))}
