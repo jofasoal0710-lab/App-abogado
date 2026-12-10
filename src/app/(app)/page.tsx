@@ -69,7 +69,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               {overdue.n > 0 && (
                 <>
                   {" "}
-                  <Link href="/agenda?mios=1" className="font-semibold text-amber-200 underline-offset-2 hover:underline">
+                  <Link href="/agenda?mios=1" className="font-semibold text-amber-300 underline underline-offset-2 hover:text-white">
                     {overdue.n} {overdue.n === 1 ? "plazo vencido" : "plazos vencidos"} sin completar.
                   </Link>
                 </>
