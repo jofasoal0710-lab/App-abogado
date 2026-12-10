@@ -309,7 +309,7 @@ export const GUIDES: Guide[] = [
     tour: "formularios",
     howTo: [
       { title: "Generar un escrito", steps: ["Abre el formulario que necesitas.", "Elige el expediente: los datos se rellenan solos.", "Completa el resto, revisa la vista previa y pulsa «Generar».", "Desde el escrito puedes «Corregir», revisar la ortografía, imprimir o descargar en Word o PDF."] },
-      { title: "Citar leyes en el fundamento de derecho", steps: ["En el campo de fundamento, busca un artículo e insértalo.", "Las leyes citadas en el expediente (pestaña «Normativa») se añaden solas."] },
+      { title: "Citar leyes en el fundamento de derecho", steps: ["En el campo de fundamento, pulsa «+ Buscar y agregar artículos de ley».", "Busca o recorre las leyes y pulsa «+ Agregar» en cada artículo: se juntan en la bandeja.", "En la bandeja, «Insertar en el escrito» (marca «Con el texto de cada artículo» si quieres citarlos completos).", "Las leyes citadas en el expediente (pestaña «Normativa») se añaden solas."] },
     ],
     keywords: "formulario escrito modelo demanda contestacion recurso redactar generar word pdf ortografia",
   },
@@ -349,7 +349,7 @@ export const GUIDES: Guide[] = [
     summary: "Las leyes de Costa Rica cargadas en la app (texto vigente de SINALEVI), con buscador por artículo o tema.",
     howTo: [
       { title: "Buscar un artículo", steps: ["Escribe el tema o «artículo 29 código de trabajo» y pulsa «Buscar».", "Abre la ley para leerla completa, por títulos y capítulos."] },
-      { title: "Citar en un expediente", steps: ["Desde el artículo, usa «Citar» y elige el expediente: queda en su pestaña «Normativa» y en el fundamento de los escritos."] },
+      { title: "Citar en un expediente", steps: ["Pulsa «+ Agregar» en los artículos que quieras (de una o de varias leyes): se juntan en tu bandeja, que no se pierde al cambiar de pantalla.", "Abre la bandeja: añade una nota a cada artículo, ordénalos o quita los que sobren.", "Elige el expediente y pulsa «Citar»: quedan en su pestaña «Normativa» y en el fundamento de los escritos. También puedes copiarlos."] },
       { title: "Cargar otra ley", steps: ["En «Cargar», pega el texto de SINALEVI: se separa en artículos solo."] },
     ],
     keywords: "ley leyes codigo articulo normativa sinalevi citar fundamento",
