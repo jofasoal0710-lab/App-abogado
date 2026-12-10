@@ -69,6 +69,12 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
   const [favs, setFavs] = useState(favorites);
   const [q, setQ] = useState("");
   const [area, setArea] = useState<ToolArea | "">("");
+  // Si se marcan favoritas en esta visita, las demás siguen a la vista para poder marcar otra.
+  const [restOpen, setRestOpen] = useState(false);
+  const onFav = (f: string[]) => {
+    setFavs(f);
+    setRestOpen(true);
+  };
   const filtering = q.trim() !== "" || area !== "";
   const found = useMemo(() => filterTools(q, area), [q, area]);
   const favTools = favs.map(getTool).filter((t): t is Tool => !!t);
@@ -98,7 +104,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
       {filtering ? (
         <section aria-label="Resultados">
           {found.length ? (
-            <Grid tools={found} favs={favs} onFav={setFavs} />
+            <Grid tools={found} favs={favs} onFav={onFav} />
           ) : (
             <p className="text-sm text-ink-600">Ninguna herramienta coincide. Prueba con otra palabra o elige «Todas».</p>
           )}
@@ -125,16 +131,16 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
                 <h2 id="h-favoritas" className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">
                   Mis favoritas
                 </h2>
-                <Grid tools={favTools} favs={favs} onFav={setFavs} />
+                <Grid tools={favTools} favs={favs} onFav={onFav} />
               </section>
               {rest.length > 0 && (
-                <details className="group" data-testid="mas-herramientas">
+                <details className="group" data-testid="mas-herramientas" open={restOpen} onToggle={(e) => setRestOpen(e.currentTarget.open)}>
                   <summary className="cursor-pointer list-none text-sm font-medium text-brand-700 hover:underline">
                     <span className="group-open:hidden">▸ Más herramientas ({rest.length})</span>
                     <span className="hidden group-open:inline">▾ Ocultar las demás herramientas</span>
                   </summary>
                   <div className="mt-3">
-                    <Grid tools={rest} favs={favs} onFav={setFavs} />
+                    <Grid tools={rest} favs={favs} onFav={onFav} />
                   </div>
                 </details>
               )}
@@ -145,7 +151,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
                 Todas las herramientas
               </h2>
               <p className="mb-3 text-sm text-ink-600">Marca con ☆ las que más uses: quedarán arriba y el resto, plegado.</p>
-              <Grid tools={TOOLS} favs={favs} onFav={setFavs} />
+              <Grid tools={TOOLS} favs={favs} onFav={onFav} />
             </section>
           )}
         </>
