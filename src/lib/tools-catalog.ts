@@ -84,3 +84,30 @@ export function pushRecent(recent: readonly string[], id: string): string[] {
   if (!BY_ID.has(id)) return cleanToolIds(recent, RECENT_MAX);
   return cleanToolIds([id, ...recent.filter((r) => r !== id)], RECENT_MAX);
 }
+
+/** La calculadora que se sugiere desde un expediente, según su materia. */
+const AREA_TO_TOOL: Record<string, string> = {
+  laboral: "liquidacion",
+  civil: "civil",
+  familia: "familia",
+  penal: "prescripcion",
+  administrativo: "administrativo",
+  mercantil: "comercial",
+  fiscal: "tributario",
+  inmobiliario: "alquileres",
+};
+export function toolForArea(area: string): Tool {
+  return getTool(AREA_TO_TOOL[area]) ?? getTool("plazo")!;
+}
+
+/** Texto que se guarda en el expediente: encabezado con la calculadora y la fecha, y el resultado sin líneas vacías repetidas. */
+export function resultNote(toolTitle: string, calculatedOn: string, resultText: string): string {
+  const body = resultText
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+/g, " ").trim())
+    .filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== ""))
+    .join("\n")
+    .trim();
+  return `Cálculo «${toolTitle}» (${calculatedOn}), orientativo: revisar en cada caso.\n\n${body}`.slice(0, 10000);
+}

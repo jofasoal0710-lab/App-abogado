@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanToolIds, filterTools, getTool, pushRecent, toggleFavorite, toolFromParams, TOOLS } from "../src/lib/tools-catalog";
+import { cleanToolIds, filterTools, getTool, pushRecent, resultNote, toggleFavorite, toolForArea, toolFromParams, TOOLS } from "../src/lib/tools-catalog";
 
 describe("catálogo de herramientas", () => {
   it("ids únicos", () => {
@@ -37,5 +37,20 @@ describe("catálogo de herramientas", () => {
     expect(pushRecent(["plazo", "familia"], "familia")).toEqual(["familia", "plazo"]);
     expect(pushRecent(["plazo"], "x")).toEqual(["plazo"]);
     expect(getTool("tributario")?.title).toMatch(/tributaria/);
+  });
+});
+
+describe("conexión con el expediente", () => {
+  it("sugiere la calculadora según la materia, y plazos si no hay una propia", () => {
+    expect(toolForArea("laboral").id).toBe("liquidacion");
+    expect(toolForArea("fiscal").id).toBe("tributario");
+    expect(toolForArea("inmobiliario").id).toBe("alquileres");
+    expect(toolForArea("otros").id).toBe("plazo");
+    expect(toolForArea("inventada").id).toBe("plazo");
+  });
+  it("arma la nota con encabezado y sin espacios de más", () => {
+    const n = resultNote("Vencimiento de un plazo procesal", "10/12/2026", "Vence el  15/12/2026\n\n\n\nCPC art. 30.5  \n");
+    expect(n).toBe("Cálculo «Vencimiento de un plazo procesal» (10/12/2026), orientativo: revisar en cada caso.\n\nVence el 15/12/2026\n\nCPC art. 30.5");
+    expect(resultNote("x", "y", "a".repeat(20000)).length).toBe(10000);
   });
 });

@@ -378,6 +378,7 @@ export const GUIDES: Guide[] = [
       { title: "Abrir solo la calculadora que necesitas", steps: ["Escribe en «¿Qué necesitas calcular?» (por ejemplo «cesantía» o «boleta») o filtra por materia.", "Pulsa la tarjeta: la calculadora se abre sola. «← Todas las herramientas» te devuelve a las tarjetas.", "También puedes abrirla desde Ctrl+K escribiendo su nombre."] },
       { title: "Favoritas y recientes", steps: ["Marca con ☆ las que más usas: quedan arriba en «Mis favoritas» y las demás se pliegan en «Más herramientas».", "«Usadas recientemente» muestra las tres últimas que abriste."] },
       { title: "Calcular un vencimiento", steps: ["En «Plazos procesales», indica la fecha de notificación y el plazo.", "El resultado explica cómo se contó (día hábil siguiente, feriados que se saltaron)."] },
+      { title: "Llevar el resultado al expediente", steps: ["Desde el expediente, «Calcular» abre la calculadora de su materia (o «Calcular un plazo» en la pestaña Agenda) con el expediente ya elegido.", "Bajo el resultado: «Agregar a Control de plazos» crea el plazo ese día a las 16:00, a tu nombre; «Guardar como nota» lo guarda en las notas del expediente; «Copiar resultado» lo copia para un escrito o un correo.", "Si abriste la calculadora sin expediente, elige uno en la lista antes de guardar."] },
     ],
     keywords: "calculadora liquidacion prescripcion pension plazo vencimiento amparo favorita tarjeta",
   },

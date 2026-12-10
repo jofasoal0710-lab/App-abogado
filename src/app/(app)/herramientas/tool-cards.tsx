@@ -34,7 +34,7 @@ export function FavoriteStar({ id, on, onChange, size = "md" }: { id: string; on
   );
 }
 
-function ToolCard({ tool, fav, onFav }: { tool: Tool; fav: boolean; onFav: (favs: string[]) => void }) {
+function ToolCard({ tool, fav, onFav, q }: { tool: Tool; fav: boolean; onFav: (favs: string[]) => void; q: string }) {
   return (
     <li className="card relative flex flex-col p-4 transition hover:border-brand-300 hover:shadow-md" data-testid="tarjeta-herramienta" data-tool={tool.id}>
       <div className="flex items-start justify-between gap-2">
@@ -45,7 +45,7 @@ function ToolCard({ tool, fav, onFav }: { tool: Tool; fav: boolean; onFav: (favs
       </div>
       <h3 className="mt-2 font-serif text-base font-semibold text-ink-900">
         {/* El enlace cubre toda la tarjeta (la estrella queda por encima). */}
-        <Link href={`/herramientas?h=${tool.id}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+        <Link href={`/herramientas?h=${tool.id}${q}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
           {tool.title}
         </Link>
       </h3>
@@ -54,18 +54,19 @@ function ToolCard({ tool, fav, onFav }: { tool: Tool; fav: boolean; onFav: (favs
   );
 }
 
-function Grid({ tools, favs, onFav }: { tools: Tool[]; favs: string[]; onFav: (f: string[]) => void }) {
+function Grid({ tools, favs, onFav, q = "" }: { tools: Tool[]; favs: string[]; onFav: (f: string[]) => void; q?: string }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {tools.map((t) => (
-        <ToolCard key={t.id} tool={t} fav={favs.includes(t.id)} onFav={onFav} />
+        <ToolCard key={t.id} tool={t} fav={favs.includes(t.id)} onFav={onFav} q={q} />
       ))}
     </ul>
   );
 }
 
 /** Portada de Herramientas: buscador, materias, recientes, favoritas y el resto plegado. */
-export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: string[] }) {
+export function ToolsHome({ favorites, recent, matterId }: { favorites: string[]; recent: string[]; matterId?: number }) {
+  const qs = matterId ? `&expediente=${matterId}` : "";
   const [favs, setFavs] = useState(favorites);
   const [q, setQ] = useState("");
   const [area, setArea] = useState<ToolArea | "">("");
@@ -104,7 +105,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
       {filtering ? (
         <section aria-label="Resultados">
           {found.length ? (
-            <Grid tools={found} favs={favs} onFav={onFav} />
+            <Grid tools={found} favs={favs} onFav={onFav} q={qs} />
           ) : (
             <p className="text-sm text-ink-600">Ninguna herramienta coincide. Prueba con otra palabra o elige «Todas».</p>
           )}
@@ -118,7 +119,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
               </h2>
               <div className="flex flex-wrap gap-2">
                 {recentTools.map((t) => (
-                  <Link key={t.id} href={`/herramientas?h=${t.id}`} className="btn-secondary btn-sm" data-testid="reciente">
+                  <Link key={t.id} href={`/herramientas?h=${t.id}${qs}`} className="btn-secondary btn-sm" data-testid="reciente">
                     {t.title}
                   </Link>
                 ))}
@@ -131,7 +132,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
                 <h2 id="h-favoritas" className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">
                   Mis favoritas
                 </h2>
-                <Grid tools={favTools} favs={favs} onFav={onFav} />
+                <Grid tools={favTools} favs={favs} onFav={onFav} q={qs} />
               </section>
               {rest.length > 0 && (
                 <details className="group" data-testid="mas-herramientas" open={restOpen} onToggle={(e) => setRestOpen(e.currentTarget.open)}>
@@ -140,7 +141,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
                     <span className="hidden group-open:inline">▾ Ocultar las demás herramientas</span>
                   </summary>
                   <div className="mt-3">
-                    <Grid tools={rest} favs={favs} onFav={onFav} />
+                    <Grid tools={rest} favs={favs} onFav={onFav} q={qs} />
                   </div>
                 </details>
               )}
@@ -151,7 +152,7 @@ export function ToolsHome({ favorites, recent }: { favorites: string[]; recent: 
                 Todas las herramientas
               </h2>
               <p className="mb-3 text-sm text-ink-600">Marca con ☆ las que más uses: quedarán arriba y el resto, plegado.</p>
-              <Grid tools={TOOLS} favs={favs} onFav={onFav} />
+              <Grid tools={TOOLS} favs={favs} onFav={onFav} q={qs} />
             </section>
           )}
         </>

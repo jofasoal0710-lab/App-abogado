@@ -8,9 +8,11 @@ import { formatDate, todayISO } from "@/lib/dates";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { OtherAreaTools } from "./otras-materias";
 import { FavoriteStar, ToolsHome } from "./tool-cards";
+import { ResultBox, type ResultContext } from "./result-box";
 import { db } from "@/db";
-import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { matters, users } from "@/db/schema";
+import { getAccessibleMatter, matterAccessSql } from "@/lib/access";
+import { and, desc, eq, notInArray } from "drizzle-orm";
 import { cleanToolIds, pushRecent, RECENT_MAX, toolFromParams } from "@/lib/tools-catalog";
 import { amparoDeadline, CIVIL_CLAIMS, civilPrescription, type CivilClaim } from "@/lib/civil";
 import { alimonyArrears, divorceAgreementDeadline, pensionYear, unionCaducity } from "@/lib/familia";
@@ -30,15 +32,38 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
   const [row] = await db.select({ favs: users.toolFavorites, recent: users.toolRecent }).from(users).where(eq(users.id, user.id));
   const favorites = cleanToolIds(row?.favs ?? []);
   const tool = toolFromParams(sp);
+  // Abierta desde un expediente: se recuerda en los formularios y el resultado se guarda allí.
+  const expMatter = /^\d{1,9}$/.test(sp.expediente ?? "") ? await getAccessibleMatter(user, Number(sp.expediente)) : null;
+  const exp = expMatter ? { id: expMatter.id, label: `${expMatter.number} · ${expMatter.title}` } : null;
+  const expBanner = exp && (
+    <p className="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-sm text-ink-800" data-testid="desde-expediente">
+      Calculando para el expediente <strong>{exp.label}</strong>.{" "}
+      <Link href={`/expedientes/${exp.id}`} className="font-medium text-brand-700 underline">
+        Volver al expediente
+      </Link>
+    </p>
+  );
   if (!tool) {
     return (
       <>
         <PageHeader title="Herramientas" subtitle="Calculadoras con la ley costarricense. Abre solo la que necesitas." />
-        <ToolsHome favorites={favorites} recent={cleanToolIds(row?.recent ?? [], RECENT_MAX)} />
+        {expBanner}
+        <ToolsHome favorites={favorites} recent={cleanToolIds(row?.recent ?? [], RECENT_MAX)} matterId={exp?.id} />
       </>
     );
   }
   const only = tool.id;
+  const matterOptions = exp
+    ? []
+    : (
+        await db
+          .select({ id: matters.id, number: matters.number, title: matters.title })
+          .from(matters)
+          .where(and(matterAccessSql(user, matters.id), notInArray(matters.status, ["cerrado", "archivado"])))
+          .orderBy(desc(matters.id))
+          .limit(300)
+      ).map((m) => ({ id: m.id, label: `${m.number} · ${m.title}` }));
+  const rctx: ResultContext = { toolId: tool.id, matter: exp, matters: matterOptions };
   const recent = pushRecent(cleanToolIds(row?.recent ?? []), tool.id);
   if (recent.join() !== (row?.recent ?? []).join()) {
     await db.update(users).set({ toolRecent: recent }).where(eq(users.id, user.id));
@@ -156,10 +181,11 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
         actions={<FavoriteStar id={tool.id} on={favorites.includes(tool.id)} size="lg" />}
       />
       <p className="-mt-3 mb-5 text-sm">
-        <Link href="/herramientas" className="font-medium text-brand-700 hover:underline">
+        <Link href={exp ? `/herramientas?expediente=${exp.id}` : "/herramientas"} className="font-medium text-brand-700 hover:underline">
           ← Todas las herramientas
         </Link>
       </p>
+      {expBanner}
       <div className="grid gap-6">
         {only === "liquidacion" && (
         <section id="liquidacion" className="card card-pad">
@@ -167,6 +193,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           <p className="mb-4 text-sm text-ink-600">Preaviso (art. 28), cesantía (art. 29), vacaciones (arts. 153 y 156) y aguinaldo (Ley 2412). Salario diario = promedio de 6 meses ÷ 30 (art. 30).</p>
           <form className="grid gap-3 sm:grid-cols-2" action="/herramientas">
             <input type="hidden" name="calc" value="liquidacion" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
             <Field label="Fecha de ingreso">
               <input className="input" type="date" name="ingreso" defaultValue={sp.ingreso ?? ""} required />
             </Field>
@@ -199,7 +226,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </div>
           </form>
           {settlementError && <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{settlementError}</p>}
-          {settlement && (
+          {settlement && (<ResultBox ctx={rctx} title="Liquidación laboral">
             <div className="mt-5" aria-live="polite">
               <p className="text-sm text-ink-700">
                 Antigüedad: <strong>{settlement.years} años, {settlement.months} meses y {settlement.days} días</strong> · Salario diario: <strong>{colones(settlement.dailySalary)}</strong>
@@ -233,7 +260,8 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 </Link>
               </p>
             </div>
-          )}
+          </ResultBox>
+)}
         </section>
         )}
 
@@ -243,6 +271,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           <p className="mb-4 text-sm text-ink-600">Según el art. 30.5 del Código Procesal Civil: corre desde el día hábil siguiente a la notificación; por días, solo hábiles; por meses o años, de fecha a fecha; si vence en día inhábil, pasa al siguiente hábil. Con los feriados de Costa Rica.</p>
           <form className="grid gap-3 sm:grid-cols-3" action="/herramientas">
             <input type="hidden" name="calc" value="plazo" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
             <Field label="Notificado el">
               <input className="input" type="date" name="notificado" defaultValue={sp.notificado ?? today} required />
             </Field>
@@ -269,7 +298,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           </p>
           <p className="mt-2 text-xs text-ink-500">Plazos frecuentes (CPC): revocatoria 3 días (art. 66.1) · apelación de autos 3 y de sentencias 5 (art. 67) · casación 15 (art. 69.3) · contestar ordinario 30 (art. 102.1) · sumario 5 (art. 103.2) · monitorio 5 (art. 110.2).</p>
           {deadlineError && <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{deadlineError}</p>}
-          {deadline && (
+          {deadline && (<ResultBox ctx={rctx} due={deadline.due ?? undefined} title="Vencimiento del plazo">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 Vence el <strong>{formatDate(deadline.due)}</strong>
@@ -289,7 +318,8 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 </p>
               )}
             </div>
-          )}
+          </ResultBox>
+)}
         </section>
         )}
 
@@ -300,6 +330,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           <div className="grid gap-6 lg:grid-cols-2">
             <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="prescripcion_civil" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
               <p className="label sm:col-span-2">Prescripción civil</p>
               <Field label="Tipo de crédito o acción" className="sm:col-span-2">
                 <select className="input" name="credito" defaultValue={sp.credito ?? "general"}>
@@ -322,6 +353,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </form>
             <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="amparo" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
               <p className="label sm:col-span-2">Recurso de amparo</p>
               <Field label="Cese de los efectos de la violación" hint="O fecha de la noticia, si el derecho es patrimonial" className="sm:col-span-2">
                 <input className="input" type="date" name="desde_amparo" defaultValue={sp.desde_amparo ?? ""} required />
@@ -336,7 +368,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </form>
           </div>
           {civilError && <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{civilError}</p>}
-          {civil && (
+          {civil && (<ResultBox ctx={rctx} due={civil.due ?? undefined} title="Prescripción civil">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 Prescribe el <strong>{formatDate(civil.due)}</strong> ({civil.years} {civil.years === 1 ? "año" : "años"} desde el {formatDate(civil.start)})
@@ -347,15 +379,17 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 ))}
               </ul>
             </div>
-          )}
-          {amparoRes && (
+          </ResultBox>
+)}
+          {amparoRes && (<ResultBox ctx={rctx} due={amparoRes.due ?? undefined} title="Último día para el recurso de amparo">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 Último día: <strong>{formatDate(amparoRes.due)}</strong>
               </p>
               <p className="mt-1 text-sm text-ink-600">{amparoRes.rule}</p>
             </div>
-          )}
+          </ResultBox>
+)}
         </section>
         )}
 
@@ -368,6 +402,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           <div className="grid gap-6 lg:grid-cols-2">
             <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="pension" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
               <p className="label sm:col-span-2">Pensión alimentaria</p>
               <Field label="Cuota mensual (₡)">
                 <input className="input" name="cuota" inputMode="decimal" defaultValue={sp.cuota ?? ""} required />
@@ -388,6 +423,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </form>
             <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="familia_plazo" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
               <p className="label sm:col-span-2">Plazos de familia</p>
               <Field label="Plazo">
                 <select className="input" name="tipo" defaultValue={sp.tipo === "convenio" ? "convenio" : "union"}>
@@ -404,7 +440,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </form>
           </div>
           {familyError && <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{familyError}</p>}
-          {pension && (
+          {pension && (<ResultBox ctx={rctx} title="Pensión alimentaria">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 En un año: <strong>{formatMoney(pension.totalCents)}</strong>
@@ -432,15 +468,17 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 </div>
               )}
             </div>
-          )}
-          {famDeadline && (
+          </ResultBox>
+)}
+          {famDeadline && (<ResultBox ctx={rctx} due={famDeadline.due ?? undefined} title="Plazo de familia">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 Vence el <strong>{formatDate(famDeadline.due)}</strong>
               </p>
               <p className="mt-1 text-sm text-ink-600">{famDeadline.rule}</p>
             </div>
-          )}
+          </ResultBox>
+)}
           <p className="mt-4 text-xs text-ink-500">
             Plazos procesales (CPF, días hábiles desde el día siguiente a la notificación a todas las partes, art. 73): revocatoria y apelación 3 días (arts. 99 y 100) · contestar la demanda del proceso resolutivo familiar 8 (art. 223) · oponerse a la sentencia anticipada de alimentos 5 (art. 271) · casación 10 (art. 107).
           </p>
@@ -456,6 +494,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           <div className="grid gap-6 lg:grid-cols-2">
             <form className="grid gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="prescripcion" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
               <p className="label sm:col-span-2">De la acción penal</p>
               <Field label="Tipo de delito" className="sm:col-span-2">
                 <select className="input" name="tipo" defaultValue={sp.tipo ?? "prision"}>
@@ -484,6 +523,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </form>
             <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="pena" />
+            {exp && <input type="hidden" name="expediente" value={exp.id} />}
               <p className="label sm:col-span-2">De la pena impuesta</p>
               <Field label="Clase de pena">
                 <select className="input" name="clase" defaultValue={sp.clase ?? "prision"}>
@@ -504,7 +544,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </form>
           </div>
           {prescriptionError && <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{prescriptionError}</p>}
-          {prescription && (
+          {prescription && (<ResultBox ctx={rctx} due={prescription.dueAfterInterruption ?? prescription.due ?? undefined} title="Prescripción de la acción penal">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 {prescription.dueAfterInterruption ? (
@@ -524,8 +564,9 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 ))}
               </ul>
             </div>
-          )}
-          {penalty && (
+          </ResultBox>
+)}
+          {penalty && (<ResultBox ctx={rctx} due={penalty.due ?? undefined} title="Prescripción de la pena">
             <div className="mt-5" aria-live="polite">
               <p className="text-lg">
                 La pena prescribe el <strong>{formatDate(penalty.due)}</strong>
@@ -535,11 +576,12 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 <li>{penalty.from}</li>
               </ul>
             </div>
-          )}
+          </ResultBox>
+)}
         </section>
         )}
 
-        <OtherAreaTools sp={sp} today={today} only={only} />
+        <OtherAreaTools sp={sp} today={today} only={only} rctx={rctx} expId={exp?.id} />
       </div>
     </>
   );

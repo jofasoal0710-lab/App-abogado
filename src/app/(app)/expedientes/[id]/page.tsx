@@ -11,6 +11,7 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
 import { ReadBeacon } from "@/components/read-beacon";
 import { MoreMenu } from "@/components/more-menu";
 import { Badge, EmptyState, Field, PageHeader, Stat } from "@/components/ui";
+import { toolForArea } from "@/lib/tools-catalog";
 import { db } from "@/db";
 import { documents, events, invoices, matterAccessLog, matterMembers, readAudit, matterNotes, matters, clients, roles, timeEntries, users } from "@/db/schema";
 import { eventSelect } from "@/lib/agenda-data";
@@ -166,6 +167,14 @@ export default async function MatterPage({
         actions={
           <>
             <StartTimer user={user} matterId={id} />
+            <Link
+              href={`/herramientas?h=${toolForArea(matter.area).id}&expediente=${id}`}
+              className="btn-secondary"
+              title={`Abre «${toolForArea(matter.area).title}» con este expediente elegido`}
+              data-testid="calcular-expediente"
+            >
+              Calcular
+            </Link>
             <Link href={`${base}/editar`} className="btn-secondary">
               Editar
             </Link>
@@ -482,11 +491,14 @@ async function AgendaTab({ matterId, base }: { matterId: number; base: string })
 
   return (
     <section className="card">
-      <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-5 py-3">
         <h2 className="font-serif text-lg font-semibold">Plazos y eventos</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href={`/tareas?expediente=${matterId}`} className="btn-secondary btn-sm">
             Tablero de tareas
+          </Link>
+          <Link href={`/herramientas?h=plazo&expediente=${matterId}`} className="btn-secondary btn-sm" data-testid="calcular-plazo">
+            Calcular un plazo
           </Link>
           <Link href={`${base}/plantilla`} className="btn-secondary btn-sm">
             Aplicar plantilla de proceso

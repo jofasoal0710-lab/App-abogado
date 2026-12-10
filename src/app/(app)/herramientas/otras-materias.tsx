@@ -13,19 +13,22 @@ import {
   trafficTicketAppeal,
   type CommercialClaim,
 } from "@/lib/otras-materias";
+import { ResultBox, type ResultContext } from "./result-box";
 
 type SP = Record<string, string | undefined>;
 const isoOk = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
-function Result({ label, date, rule, extra }: { label: string; date: string; rule: string; extra?: React.ReactNode }) {
+function Result({ ctx, title, label, date, rule, extra }: { ctx: ResultContext; title: string; label: string; date: string; rule: string; extra?: React.ReactNode }) {
   return (
-    <div className="mt-5" aria-live="polite">
-      <p className="text-lg">
-        {label}: <strong>{formatDate(date)}</strong>
-      </p>
-      {extra}
-      <p className="mt-1 text-sm text-ink-600">{rule}</p>
-    </div>
+    <ResultBox ctx={ctx} due={date} title={title}>
+      <div className="mt-5" aria-live="polite">
+        <p className="text-lg">
+          {label}: <strong>{formatDate(date)}</strong>
+        </p>
+        {extra}
+        <p className="mt-1 text-sm text-ink-600">{rule}</p>
+      </div>
+    </ResultBox>
   );
 }
 
@@ -34,7 +37,7 @@ function Err({ children }: { children: React.ReactNode }) {
 }
 
 /** Administrativo y tránsito, comercial, alquileres y tributario (secciones de la página de herramientas). */
-export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; only: string }) {
+export function OtherAreaTools({ sp, today, only, rctx, expId }: { sp: SP; today: string; only: string; rctx: ResultContext; expId?: number }) {
   const bad = (k: string) => sp[k] !== undefined && !isoOk(sp[k]);
 
   // Administrativo
@@ -46,6 +49,8 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
       const r = contentiousDeadline(sp.fecha_adm!);
       adm = (
         <Result
+          ctx={rctx}
+          title="Demanda contencioso-administrativa"
           label="Último día para demandar"
           date={r.due}
           rule={r.rule}
@@ -54,13 +59,13 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
       );
     } else if (tipo === "silencio") {
       const r = positiveSilence(sp.fecha_adm!);
-      adm = <Result label="El silencio positivo surge el" date={r.due} rule={r.rule} />;
+      adm = <Result ctx={rctx} title="Silencio positivo" label="El silencio positivo surge el" date={r.due} rule={r.rule} />;
     } else if (tipo === "boleta") {
       const r = trafficTicketAppeal(sp.fecha_adm!);
-      adm = <Result label="Último día para impugnar la boleta" date={r.due} rule={r.rule} extra={<p className="mt-1 text-sm">La acción por la multa prescribe el {formatDate(r.actionPrescribes)}.</p>} />;
+      adm = <Result ctx={rctx} title="Impugnar boleta de tránsito" label="Último día para impugnar la boleta" date={r.due} rule={r.rule} extra={<p className="mt-1 text-sm">La acción por la multa prescribe el {formatDate(r.actionPrescribes)}.</p>} />;
     } else {
       const r = administrativeAppeal(sp.fecha_adm!);
-      adm = <Result label="Último día para la revocatoria o apelación" date={r.due} rule={r.rule} />;
+      adm = <Result ctx={rctx} title="Revocatoria o apelación administrativa" label="Último día para la revocatoria o apelación" date={r.due} rule={r.rule} />;
     }
   }
 
@@ -71,7 +76,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
     if (!isoOk(sp.vence_com) || bad("interrupcion_com")) com = <Err>Indica fechas válidas.</Err>;
     else {
       const r = commercialPrescription({ claim, dueOn: sp.vence_com!, interruptedOn: sp.interrupcion_com || undefined });
-      com = <Result label="Prescribe el" date={r.due} rule={r.rule} />;
+      com = <Result ctx={rctx} title="Prescripción mercantil" label="Prescribe el" date={r.due} rule={r.rule} />;
     }
   }
 
@@ -83,6 +88,8 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
       const r = leaseTerm(sp.entrega!, today);
       alq = (
         <Result
+          ctx={rctx}
+          title="Vencimiento del contrato de alquiler"
           label="El período actual vence el"
           date={r.end}
           rule={r.rule}
@@ -103,6 +110,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
     else {
       const r = housingRentIncrease(rent, Math.round(inf * 100));
       reaj = (
+        <ResultBox ctx={rctx} title="Reajuste del alquiler">
         <div className="mt-5" aria-live="polite">
           {r.capped ? (
             <p className="text-lg">
@@ -115,6 +123,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
           )}
           <p className="mt-1 text-sm text-ink-600">{r.rule}</p>
         </div>
+        </ResultBox>
       );
     }
   }
@@ -125,7 +134,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
     if (!isoOk(sp.pago_trib)) trib = <Err>Indica la fecha en que debía pagarse el tributo.</Err>;
     else {
       const r = taxPrescription({ paymentDueOn: sp.pago_trib!, tenYears: sp.diez === "si" });
-      trib = <Result label="Prescribe el" date={r.due} rule={r.rule} />;
+      trib = <Result ctx={rctx} title="Prescripción tributaria" label="Prescribe el" date={r.due} rule={r.rule} />;
     }
   }
 
@@ -137,6 +146,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
         <p className="mb-4 text-sm text-ink-600">Recursos de la Ley General de la Administración Pública, plazo para demandar en lo contencioso (CPCA), silencio positivo e impugnación de boletas de tránsito.</p>
         <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas">
           <input type="hidden" name="calc" value="administrativo" />
+          {expId && <input type="hidden" name="expediente" value={expId} />}
           <Field label="¿Qué plazo?" className="sm:col-span-2">
             <select className="input" name="tipo_adm" defaultValue={tipo}>
               <option value="recurso">Revocatoria o apelación contra el acto final (3 días hábiles)</option>
@@ -162,6 +172,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
         <p className="mb-4 text-sm text-ink-600">Código de Comercio, arts. 968 a 986: cuatro años en general y uno en los casos del art. 984.</p>
         <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas">
           <input type="hidden" name="calc" value="mercantil" />
+          {expId && <input type="hidden" name="expediente" value={expId} />}
           <Field label="Tipo de obligación" className="sm:col-span-3">
             <select className="input" name="credito_com" defaultValue={sp.credito_com ?? "general"}>
               {Object.entries(COMMERCIAL_CLAIMS).map(([k, c]) => (
@@ -192,6 +203,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
         <div className="grid gap-6 lg:grid-cols-2">
           <form className="grid content-start gap-3" action="/herramientas">
             <input type="hidden" name="calc" value="alquiler" />
+          {expId && <input type="hidden" name="expediente" value={expId} />}
             <p className="label">Vencimiento y aviso de no renovación</p>
             <Field label="El inquilino recibió el inmueble el">
               <input className="input" type="date" name="entrega" defaultValue={sp.entrega ?? ""} required />
@@ -203,6 +215,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
           </form>
           <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
             <input type="hidden" name="calc" value="reajuste" />
+          {expId && <input type="hidden" name="expediente" value={expId} />}
             <p className="label sm:col-span-2">Aumento anual del alquiler de vivienda</p>
             <Field label="Alquiler actual (₡)">
               <input className="input" name="renta" inputMode="decimal" defaultValue={sp.renta ?? ""} required />
@@ -225,6 +238,7 @@ export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; onl
         <p className="mb-4 text-sm text-ink-600">Código de Normas y Procedimientos Tributarios, arts. 51 a 54.</p>
         <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas">
           <input type="hidden" name="calc" value="tributaria" />
+          {expId && <input type="hidden" name="expediente" value={expId} />}
           <Field label="El tributo debía pagarse el">
             <input className="input" type="date" name="pago_trib" defaultValue={sp.pago_trib ?? ""} required />
           </Field>
