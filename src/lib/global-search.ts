@@ -1,4 +1,5 @@
 import "server-only";
+import { TOOLS } from "@/lib/tools-catalog";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, documents, invoices, matters, writings } from "@/db/schema";
@@ -25,12 +26,7 @@ export function commandsFor(user: CurrentUser): SearchHit[] {
     { group: "Acciones", label: "Subir documento", href: "/documentos/subir" },
     can(user, "facturacion.ver") && { group: "Acciones", label: "Nueva factura", href: "/facturas/nueva" },
     can(user, "notaria.usar") && { group: "Acciones", label: "Registrar escritura", href: "/notaria/escrituras/nueva" },
-    { group: "Acciones", label: "Calcular liquidación laboral", href: "/herramientas#liquidacion" },
-    { group: "Acciones", label: "Calcular vencimiento de un plazo", href: "/herramientas#plazo" },
-    { group: "Acciones", label: "Plazos administrativos, contencioso y boletas de tránsito", href: "/herramientas#administrativo" },
-    { group: "Acciones", label: "Calcular prescripción mercantil", href: "/herramientas#comercial" },
-    { group: "Acciones", label: "Alquileres: vencimiento y aumento anual", href: "/herramientas#alquileres" },
-    { group: "Acciones", label: "Calcular prescripción tributaria", href: "/herramientas#tributario" },
+    ...TOOLS.map((t) => ({ group: "Herramientas", label: `${t.title}: ${t.summary}`, href: `/herramientas?h=${t.id}` })),
     { group: "Acciones", label: "Reportes: horas, facturación, cartera y rentabilidad", href: "/reportes" },
     { group: "Acciones", label: "Nueva entrada de conocimiento", href: "/conocimiento/nueva" },
     { group: "Acciones", label: "Cambiar apariencia (colores, modo oscuro)", href: "/cuenta#apariencia" },

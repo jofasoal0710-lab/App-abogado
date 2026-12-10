@@ -374,8 +374,12 @@ export const GUIDES: Guide[] = [
     match: /^\/herramientas/,
     href: "/herramientas",
     summary: "Calculadoras: liquidación laboral, vencimiento de plazos procesales, prescripción (civil, penal y de la pena), pensión alimentaria y plazo del amparo.",
-    howTo: [{ title: "Calcular un vencimiento", steps: ["En «Vencimiento de un plazo procesal», indica la fecha de notificación y el plazo.", "El resultado explica cómo se contó (día hábil siguiente, feriados que se saltaron)."] }],
-    keywords: "calculadora liquidacion prescripcion pension plazo vencimiento amparo",
+    howTo: [
+      { title: "Abrir solo la calculadora que necesitas", steps: ["Escribe en «¿Qué necesitas calcular?» (por ejemplo «cesantía» o «boleta») o filtra por materia.", "Pulsa la tarjeta: la calculadora se abre sola. «← Todas las herramientas» te devuelve a las tarjetas.", "También puedes abrirla desde Ctrl+K escribiendo su nombre."] },
+      { title: "Favoritas y recientes", steps: ["Marca con ☆ las que más usas: quedan arriba en «Mis favoritas» y las demás se pliegan en «Más herramientas».", "«Usadas recientemente» muestra las tres últimas que abriste."] },
+      { title: "Calcular un vencimiento", steps: ["En «Plazos procesales», indica la fecha de notificación y el plazo.", "El resultado explica cómo se contó (día hábil siguiente, feriados que se saltaron)."] },
+    ],
+    keywords: "calculadora liquidacion prescripcion pension plazo vencimiento amparo favorita tarjeta",
   },
   {
     key: "reportes",

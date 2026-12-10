@@ -34,7 +34,7 @@ function Err({ children }: { children: React.ReactNode }) {
 }
 
 /** Administrativo y tránsito, comercial, alquileres y tributario (secciones de la página de herramientas). */
-export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
+export function OtherAreaTools({ sp, today, only }: { sp: SP; today: string; only: string }) {
   const bad = (k: string) => sp[k] !== undefined && !isoOk(sp[k]);
 
   // Administrativo
@@ -131,10 +131,11 @@ export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
 
   return (
     <>
-      <section id="administrativo" className="card card-pad xl:col-span-2">
+      {only === "administrativo" && (
+      <section id="administrativo" className="card card-pad">
         <h2 className="mb-1 font-serif text-lg font-semibold">Administrativo y tránsito</h2>
         <p className="mb-4 text-sm text-ink-600">Recursos de la Ley General de la Administración Pública, plazo para demandar en lo contencioso (CPCA), silencio positivo e impugnación de boletas de tránsito.</p>
-        <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas#administrativo">
+        <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas">
           <input type="hidden" name="calc" value="administrativo" />
           <Field label="¿Qué plazo?" className="sm:col-span-2">
             <select className="input" name="tipo_adm" defaultValue={tipo}>
@@ -153,11 +154,13 @@ export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
         </form>
         {adm}
       </section>
+      )}
 
-      <section id="comercial" className="card card-pad xl:col-span-2">
+      {only === "comercial" && (
+      <section id="comercial" className="card card-pad">
         <h2 className="mb-1 font-serif text-lg font-semibold">Comercial: prescripción mercantil</h2>
         <p className="mb-4 text-sm text-ink-600">Código de Comercio, arts. 968 a 986: cuatro años en general y uno en los casos del art. 984.</p>
-        <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas#comercial">
+        <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas">
           <input type="hidden" name="calc" value="mercantil" />
           <Field label="Tipo de obligación" className="sm:col-span-3">
             <select className="input" name="credito_com" defaultValue={sp.credito_com ?? "general"}>
@@ -180,12 +183,14 @@ export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
         </form>
         {com}
       </section>
+      )}
 
-      <section id="alquileres" className="card card-pad xl:col-span-2">
+      {only === "alquileres" && (
+      <section id="alquileres" className="card card-pad">
         <h2 className="mb-1 font-serif text-lg font-semibold">Alquileres</h2>
         <p className="mb-4 text-sm text-ink-600">Ley General de Arrendamientos Urbanos y Suburbanos (Ley 7527): plazo de tres años, prórroga tácita y reajuste anual de la vivienda.</p>
         <div className="grid gap-6 lg:grid-cols-2">
-          <form className="grid content-start gap-3" action="/herramientas#alquileres">
+          <form className="grid content-start gap-3" action="/herramientas">
             <input type="hidden" name="calc" value="alquiler" />
             <p className="label">Vencimiento y aviso de no renovación</p>
             <Field label="El inquilino recibió el inmueble el">
@@ -196,7 +201,7 @@ export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
             </div>
             {alq}
           </form>
-          <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas#alquileres">
+          <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
             <input type="hidden" name="calc" value="reajuste" />
             <p className="label sm:col-span-2">Aumento anual del alquiler de vivienda</p>
             <Field label="Alquiler actual (₡)">
@@ -212,11 +217,13 @@ export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
           </form>
         </div>
       </section>
+      )}
 
-      <section id="tributario" className="card card-pad xl:col-span-2">
+      {only === "tributario" && (
+      <section id="tributario" className="card card-pad">
         <h2 className="mb-1 font-serif text-lg font-semibold">Tributario: prescripción</h2>
         <p className="mb-4 text-sm text-ink-600">Código de Normas y Procedimientos Tributarios, arts. 51 a 54.</p>
-        <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas#tributario">
+        <form className="grid content-start gap-3 sm:grid-cols-3" action="/herramientas">
           <input type="hidden" name="calc" value="tributaria" />
           <Field label="El tributo debía pagarse el">
             <input className="input" type="date" name="pago_trib" defaultValue={sp.pago_trib ?? ""} required />
@@ -231,6 +238,7 @@ export function OtherAreaTools({ sp, today }: { sp: SP; today: string }) {
         </form>
         {trib}
       </section>
+      )}
     </>
   );
 }

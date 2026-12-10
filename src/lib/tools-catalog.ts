@@ -1,0 +1,86 @@
+/**
+ * Catálogo de las calculadoras de «Herramientas»: cada una se abre sola (/herramientas?h=<id>),
+ * y la portada las muestra como tarjetas con favoritas, recientes, buscador y filtro por materia. Lógica pura.
+ */
+export type ToolArea = "laboral" | "procesal" | "civil" | "familia" | "penal" | "administrativo" | "comercial";
+
+export const TOOL_AREAS: Record<ToolArea, string> = {
+  laboral: "Laboral",
+  procesal: "Procesal",
+  civil: "Civil",
+  familia: "Familia",
+  penal: "Penal",
+  administrativo: "Administrativo",
+  comercial: "Comercial y tributario",
+};
+
+export type Tool = { id: string; title: string; summary: string; area: ToolArea; keywords: string };
+
+export const TOOLS: Tool[] = [
+  { id: "liquidacion", title: "Liquidación laboral", summary: "Preaviso, cesantía, vacaciones y aguinaldo al terminar la relación laboral.", area: "laboral", keywords: "despido renuncia prestaciones cesantia preaviso vacaciones aguinaldo salario codigo de trabajo" },
+  { id: "plazo", title: "Vencimiento de un plazo procesal", summary: "Días hábiles con feriados de Costa Rica y cierre colectivo del Poder Judicial.", area: "procesal", keywords: "plazo vencimiento notificacion dias habiles feriados cpc 30.5 recurso termino" },
+  { id: "civil", title: "Prescripción civil y amparo", summary: "Prescripción de acciones civiles y plazo para el recurso de amparo.", area: "civil", keywords: "prescripcion civil codigo civil credito deuda amparo sala constitucional" },
+  { id: "familia", title: "Pensión alimentaria y plazos de familia", summary: "Cuota anual con aguinaldo y salario escolar, cuotas adeudadas, convenio de divorcio y unión de hecho.", area: "familia", keywords: "pension alimentaria cuota aguinaldo salario escolar adeudadas apremio divorcio convenio union de hecho" },
+  { id: "prescripcion", title: "Prescripción penal", summary: "Prescripción de la acción penal y de la pena, con interrupciones.", area: "penal", keywords: "penal prescripcion accion pena delito prision multa interrupcion" },
+  { id: "administrativo", title: "Administrativo y tránsito", summary: "Recursos administrativos, plazo para demandar en lo contencioso, silencio positivo y boletas.", area: "administrativo", keywords: "administrativo recurso revocatoria apelacion contencioso cpca silencio positivo boleta transito multa cosevi" },
+  { id: "comercial", title: "Prescripción mercantil", summary: "Código de Comercio: cuatro años en general y uno en los casos del art. 984.", area: "comercial", keywords: "comercial mercantil prescripcion letra pagare cheque codigo de comercio" },
+  { id: "alquileres", title: "Alquileres", summary: "Vencimiento del contrato, prórroga tácita y reajuste anual de la vivienda.", area: "civil", keywords: "alquiler arrendamiento inquilino contrato vencimiento prorroga reajuste aumento ley 7527" },
+  { id: "tributario", title: "Prescripción tributaria", summary: "Código de Normas y Procedimientos Tributarios, arts. 51 a 54.", area: "comercial", keywords: "tributario hacienda impuesto prescripcion fisco tributaria" },
+];
+
+const BY_ID = new Map(TOOLS.map((t) => [t.id, t]));
+export const getTool = (id: string | undefined | null): Tool | undefined => (id ? BY_ID.get(id) : undefined);
+
+/** Qué herramienta corresponde a cada formulario («calc» del envío). */
+const CALC_TO_TOOL: Record<string, string> = {
+  liquidacion: "liquidacion",
+  plazo: "plazo",
+  prescripcion_civil: "civil",
+  amparo: "civil",
+  pension: "familia",
+  familia_plazo: "familia",
+  prescripcion: "prescripcion",
+  pena: "prescripcion",
+  administrativo: "administrativo",
+  mercantil: "comercial",
+  alquiler: "alquileres",
+  reajuste: "alquileres",
+  tributaria: "tributario",
+};
+
+/** La herramienta a mostrar: la pedida (?h=) o la del formulario enviado (?calc=). Sin ninguna, la portada. */
+export function toolFromParams(sp: { h?: string; calc?: string }): Tool | undefined {
+  return getTool(sp.h) ?? getTool(sp.calc ? CALC_TO_TOOL[sp.calc] : undefined);
+}
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Filtra por texto (título, resumen y palabras clave, sin tildes) y por materia. */
+export function filterTools(q: string, area?: ToolArea | ""): Tool[] {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  return TOOLS.filter((t) => {
+    if (area && t.area !== area) return false;
+    const hay = fold(`${t.title} ${t.summary} ${t.keywords} ${TOOL_AREAS[t.area]}`);
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Lista válida y sin repetidos (los ids desconocidos se descartan). */
+export function cleanToolIds(ids: readonly string[] | null | undefined, max = TOOLS.length): string[] {
+  const out: string[] = [];
+  for (const id of ids ?? []) if (BY_ID.has(id) && !out.includes(id)) out.push(id);
+  return out.slice(0, max);
+}
+
+/** Añade o quita una favorita. */
+export function toggleFavorite(favs: readonly string[], id: string): string[] {
+  if (!BY_ID.has(id)) return cleanToolIds(favs);
+  return favs.includes(id) ? favs.filter((f) => f !== id) : cleanToolIds([...favs, id]);
+}
+
+export const RECENT_MAX = 3;
+/** La recién usada pasa al principio; se guardan las 3 últimas. */
+export function pushRecent(recent: readonly string[], id: string): string[] {
+  if (!BY_ID.has(id)) return cleanToolIds(recent, RECENT_MAX);
+  return cleanToolIds([id, ...recent.filter((r) => r !== id)], RECENT_MAX);
+}

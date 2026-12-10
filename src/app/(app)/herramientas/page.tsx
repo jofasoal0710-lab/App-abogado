@@ -7,6 +7,11 @@ import { holidayName } from "@/lib/cr-holidays";
 import { formatDate, todayISO } from "@/lib/dates";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { OtherAreaTools } from "./otras-materias";
+import { FavoriteStar, ToolsHome } from "./tool-cards";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { cleanToolIds, pushRecent, RECENT_MAX, toolFromParams } from "@/lib/tools-catalog";
 import { amparoDeadline, CIVIL_CLAIMS, civilPrescription, type CivilClaim } from "@/lib/civil";
 import { alimonyArrears, divorceAgreementDeadline, pensionYear, unionCaducity } from "@/lib/familia";
 import { actionPrescription, fmtYears, PENALTY_KIND_LABELS, penaltyPrescription, type PenaltyKind } from "@/lib/penal";
@@ -19,9 +24,25 @@ const colones = (n: number) => formatMoney(Math.round(n * 100));
 
 /** Calculadoras: liquidación laboral y vencimiento de plazos procesales. */
 export default async function ToolsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireUser();
+  const user = await requireUser();
   const sp = await searchParams;
   const today = todayISO();
+  const [row] = await db.select({ favs: users.toolFavorites, recent: users.toolRecent }).from(users).where(eq(users.id, user.id));
+  const favorites = cleanToolIds(row?.favs ?? []);
+  const tool = toolFromParams(sp);
+  if (!tool) {
+    return (
+      <>
+        <PageHeader title="Herramientas" subtitle="Calculadoras con la ley costarricense. Abre solo la que necesitas." />
+        <ToolsHome favorites={favorites} recent={cleanToolIds(row?.recent ?? [], RECENT_MAX)} />
+      </>
+    );
+  }
+  const only = tool.id;
+  const recent = pushRecent(cleanToolIds(row?.recent ?? []), tool.id);
+  if (recent.join() !== (row?.recent ?? []).join()) {
+    await db.update(users).set({ toolRecent: recent }).where(eq(users.id, user.id));
+  }
 
   // Liquidación
   let settlement: ReturnType<typeof laborSettlement> | null = null;
@@ -129,29 +150,22 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Herramientas" subtitle="Cálculos con la ley costarricense. Son orientativos: revisa cada caso." />
-      <nav aria-label="Calculadoras" className="mb-6 flex flex-wrap gap-2 text-sm">
-        {[
-          ["liquidacion", "Liquidación laboral"],
-          ["plazo", "Plazos procesales"],
-          ["prescripcion", "Penal"],
-          ["familia", "Familia"],
-          ["civil", "Civil y amparo"],
-          ["administrativo", "Administrativo y tránsito"],
-          ["comercial", "Comercial"],
-          ["alquileres", "Alquileres"],
-          ["tributario", "Tributario"],
-        ].map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="btn-secondary btn-sm">
-            {label}
-          </a>
-        ))}
-      </nav>
-      <div className="grid gap-6 xl:grid-cols-2">
+      <PageHeader
+        title={tool.title}
+        subtitle="Cálculo orientativo con la ley costarricense: revisa cada caso."
+        actions={<FavoriteStar id={tool.id} on={favorites.includes(tool.id)} size="lg" />}
+      />
+      <p className="-mt-3 mb-5 text-sm">
+        <Link href="/herramientas" className="font-medium text-brand-700 hover:underline">
+          ← Todas las herramientas
+        </Link>
+      </p>
+      <div className="grid gap-6">
+        {only === "liquidacion" && (
         <section id="liquidacion" className="card card-pad">
           <h2 className="mb-1 font-serif text-lg font-semibold">Liquidación laboral</h2>
           <p className="mb-4 text-sm text-ink-600">Preaviso (art. 28), cesantía (art. 29), vacaciones (arts. 153 y 156) y aguinaldo (Ley 2412). Salario diario = promedio de 6 meses ÷ 30 (art. 30).</p>
-          <form className="grid gap-3 sm:grid-cols-2" action="/herramientas#liquidacion">
+          <form className="grid gap-3 sm:grid-cols-2" action="/herramientas">
             <input type="hidden" name="calc" value="liquidacion" />
             <Field label="Fecha de ingreso">
               <input className="input" type="date" name="ingreso" defaultValue={sp.ingreso ?? ""} required />
@@ -221,11 +235,13 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </div>
           )}
         </section>
+        )}
 
+        {only === "plazo" && (
         <section id="plazo" className="card card-pad">
           <h2 className="mb-1 font-serif text-lg font-semibold">Vencimiento de un plazo procesal</h2>
           <p className="mb-4 text-sm text-ink-600">Según el art. 30.5 del Código Procesal Civil: corre desde el día hábil siguiente a la notificación; por días, solo hábiles; por meses o años, de fecha a fecha; si vence en día inhábil, pasa al siguiente hábil. Con los feriados de Costa Rica.</p>
-          <form className="grid gap-3 sm:grid-cols-3" action="/herramientas#plazo">
+          <form className="grid gap-3 sm:grid-cols-3" action="/herramientas">
             <input type="hidden" name="calc" value="plazo" />
             <Field label="Notificado el">
               <input className="input" type="date" name="notificado" defaultValue={sp.notificado ?? today} required />
@@ -275,12 +291,14 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </div>
           )}
         </section>
+        )}
 
-        <section id="civil" className="card card-pad xl:col-span-2">
+        {only === "civil" && (
+        <section id="civil" className="card card-pad">
           <h2 className="mb-1 font-serif text-lg font-semibold">Civil y constitucional</h2>
           <p className="mb-4 text-sm text-ink-600">Prescripción de acciones civiles (Código Civil, arts. 868 a 880) y plazo del recurso de amparo (Ley de la Jurisdicción Constitucional, art. 35).</p>
           <div className="grid gap-6 lg:grid-cols-2">
-            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas#civil">
+            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="prescripcion_civil" />
               <p className="label sm:col-span-2">Prescripción civil</p>
               <Field label="Tipo de crédito o acción" className="sm:col-span-2">
@@ -302,7 +320,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 <button className="btn-primary">Calcular prescripción</button>
               </div>
             </form>
-            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas#civil">
+            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="amparo" />
               <p className="label sm:col-span-2">Recurso de amparo</p>
               <Field label="Cese de los efectos de la violación" hint="O fecha de la noticia, si el derecho es patrimonial" className="sm:col-span-2">
@@ -339,14 +357,16 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </div>
           )}
         </section>
+        )}
 
-        <section id="familia" className="card card-pad xl:col-span-2">
+        {only === "familia" && (
+        <section id="familia" className="card card-pad">
           <h2 className="mb-1 font-serif text-lg font-semibold">Familia: pensión alimentaria y plazos</h2>
           <p className="mb-4 text-sm text-ink-600">
             Según el Código de Familia y el Código Procesal de Familia (vigente desde el 1 de octubre de 2024; la Ley de Pensiones Alimentarias 7654 está derogada).
           </p>
           <div className="grid gap-6 lg:grid-cols-2">
-            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas#familia">
+            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="pension" />
               <p className="label sm:col-span-2">Pensión alimentaria</p>
               <Field label="Cuota mensual (₡)">
@@ -366,7 +386,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 <button className="btn-primary">Calcular pensión</button>
               </div>
             </form>
-            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas#familia">
+            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="familia_plazo" />
               <p className="label sm:col-span-2">Plazos de familia</p>
               <Field label="Plazo">
@@ -425,14 +445,16 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             Plazos procesales (CPF, días hábiles desde el día siguiente a la notificación a todas las partes, art. 73): revocatoria y apelación 3 días (arts. 99 y 100) · contestar la demanda del proceso resolutivo familiar 8 (art. 223) · oponerse a la sentencia anticipada de alimentos 5 (art. 271) · casación 10 (art. 107).
           </p>
         </section>
+        )}
 
-        <section id="prescripcion" className="card card-pad xl:col-span-2">
+        {only === "prescripcion" && (
+        <section id="prescripcion" className="card card-pad">
           <h2 className="mb-1 font-serif text-lg font-semibold">Prescripción penal</h2>
           <p className="mb-4 text-sm text-ink-600">
             De la acción penal (Código Procesal Penal, arts. 31 a 34) y de la pena impuesta (Código Penal, arts. 84 a 86), según el texto vigente en SINALEVI. Orientativo: verifica las suspensiones del caso.
           </p>
           <div className="grid gap-6 lg:grid-cols-2">
-            <form className="grid gap-3 sm:grid-cols-2" action="/herramientas#prescripcion">
+            <form className="grid gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="prescripcion" />
               <p className="label sm:col-span-2">De la acción penal</p>
               <Field label="Tipo de delito" className="sm:col-span-2">
@@ -460,7 +482,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
                 <button className="btn-primary">Calcular prescripción</button>
               </div>
             </form>
-            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas#prescripcion">
+            <form className="grid content-start gap-3 sm:grid-cols-2" action="/herramientas">
               <input type="hidden" name="calc" value="pena" />
               <p className="label sm:col-span-2">De la pena impuesta</p>
               <Field label="Clase de pena">
@@ -515,8 +537,9 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
             </div>
           )}
         </section>
+        )}
 
-        <OtherAreaTools sp={sp} today={today} />
+        <OtherAreaTools sp={sp} today={today} only={only} />
       </div>
     </>
   );

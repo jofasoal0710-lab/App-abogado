@@ -122,6 +122,9 @@ export const users = pgTable(
     dashboardLayout: jsonb("dashboard_layout").$type<{ id: string; size: "s" | "m" | "l" }[]>(),
     /** Recorridos guiados que ya vio (para no repetir el de bienvenida). */
     toursSeen: text("tours_seen").array().notNull().default(sql`'{}'::text[]`),
+    /** Herramientas (calculadoras) marcadas con ★ y las 3 últimas usadas, por persona. */
+    toolFavorites: text("tool_favorites").array().notNull().default(sql`'{}'::text[]`),
+    toolRecent: text("tool_recent").array().notNull().default(sql`'{}'::text[]`),
     /**
      * Debe elegir una contraseña nueva antes de usar la aplicación: al crearle la cuenta y cuando un
      * administrador se la restablece. Así el administrador nunca conoce la contraseña definitiva.
