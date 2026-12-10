@@ -9,9 +9,7 @@ import { articlesByNumber, articlesInRange, getLaw, lawOutline, searchArticles }
 import { getNorm, NEXUS_URL, NORM_AREAS, normLabel, normReference, SCIJ_URL } from "@/lib/normativa";
 import { OpenRegistry } from "../../registros/open-registry";
 import { ArticleCard, articleLabel, Snippet } from "../law-text";
-import { SelectBox, SelectionBar } from "../selection";
-
-const SEL_FORM = "seleccion-articulos";
+import { OpenExplorerButton, TrayAddButton, TrayDock } from "../explorador";
 
 /** «Titulo segundo: De los contratos… · Capitulo sexto: De la suspensión…» → migas cortas con el texto completo al pasar el ratón. */
 function headingCrumbs(heading: string | null | undefined): Crumb[] {
@@ -25,7 +23,7 @@ function headingCrumbs(heading: string | null | undefined): Crumb[] {
 export const metadata: Metadata = { title: "Texto de la ley" };
 
 /** Una ley leída dentro de la app: índice por títulos y capítulos, búsqueda y artículos. */
-export default async function LawPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ q?: string; art?: string; desde?: string; hasta?: string; seleccionar?: string }> }) {
+export default async function LawPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ q?: string; art?: string; desde?: string; hasta?: string }> }) {
   await requireUser();
   const { key } = await params;
   const norm = getNorm(key);
@@ -34,25 +32,12 @@ export default async function LawPage({ params, searchParams }: { params: Promis
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 200);
   const art = (sp.art ?? "").trim().slice(0, 60);
-  const cite = (n: string) => `/normativa/citar?norma=${key}&art=${encodeURIComponent(n)}`;
-  // «Seleccionar varios»: casillas en cada artículo; los enlaces conservan el modo.
-  const selecting = sp.seleccionar === "1";
-  const selForm = selecting ? SEL_FORM : undefined;
   const qs = (extra: Record<string, string | number | undefined>) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== "") u.set(k, String(v));
-    if (selecting) u.set("seleccionar", "1");
     const t = u.toString();
     return `/normativa/${key}${t ? `?${t}` : ""}`;
   };
-  const current = { q: q || undefined, art: art || undefined, desde: sp.desde, hasta: sp.hasta };
-  const toggleSelect = (() => {
-    const u = new URLSearchParams();
-    for (const [k, v] of Object.entries(current)) if (v) u.set(k, v);
-    if (!selecting) u.set("seleccionar", "1");
-    const t = u.toString();
-    return `/normativa/${key}${t ? `?${t}` : ""}`;
-  })();
 
   // ¿«29» o «28 y 29» en el buscador? Se muestran esos artículos; si no, búsqueda por palabras.
   const asNumbers = articleNumbersFrom(art || (/^[\d\s,y\-al]+(bis|ter)?$/i.test(q) ? q : ""));
@@ -81,15 +66,12 @@ export default async function LawPage({ params, searchParams }: { params: Promis
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      {selecting && <form id={SEL_FORM} action="/normativa/citar" method="get" hidden><input type="hidden" name="norma" value={key} /></form>}
       <PageHeader
         title={norm.name}
         subtitle={`${norm.number ? `Ley N.° ${norm.number} · ` : ""}${law.articleCount} artículos · ${law.versionLabel ?? "versión cargada"} · copia del ${formatDate(law.retrievedOn)}`}
         actions={
           <>
-            <Link className={selecting ? "btn-primary" : "btn-secondary"} href={toggleSelect} aria-pressed={selecting}>
-              {selecting ? "Terminar selección" : "Seleccionar varios"}
-            </Link>
+            <OpenExplorerButton context={{ kind: "free" }} label="Explorar y agregar" className="btn-secondary" />
             <OpenRegistry url={SCIJ_URL} label="Ver en SCIJ" reference={normReference(norm)} />
             <OpenRegistry url={NEXUS_URL} label="Jurisprudencia" reference={normReference(norm)} />
           </>
@@ -99,7 +81,6 @@ export default async function LawPage({ params, searchParams }: { params: Promis
         Texto copiado del SCIJ (SINALEVI) el {formatDate(law.retrievedOn)}. No se actualiza solo: ante una reforma reciente, confirma en el SCIJ.
       </p>
       <form className="mb-5 flex flex-wrap gap-2" role="search">
-        {selecting && <input type="hidden" name="seleccionar" value="1" />}
         <input className="input max-w-md" type="search" name="q" defaultValue={q || art} placeholder="Número de artículo (29, 28 y 29) o palabras (despido, preaviso…)" aria-label={`Buscar en ${norm.name}`} />
         <button className="btn-primary">Buscar</button>
         {(q || art || range) && (
@@ -117,7 +98,7 @@ export default async function LawPage({ params, searchParams }: { params: Promis
             direct.map((a) => (
               <div key={a.id}>
                 {a.heading && <p className="px-5 pt-4 text-xs text-ink-500">{a.heading}</p>}
-                <ArticleCard a={a} lawTitle={normLabel(norm)} citeHref={cite(a.number)} selectForm={selForm} />
+                <ArticleCard a={a} lawTitle={normLabel(norm)} normKey={key} />
                 <p className="px-5 pb-3 text-xs">
                   <Link className="link" href={`${qs({ desde: Math.max(1, a.ordinal - 2), hasta: a.ordinal + 2 })}#art-${a.number.replace(/\s+/g, "-")}`}>
                     Ver los artículos de alrededor
@@ -137,7 +118,9 @@ export default async function LawPage({ params, searchParams }: { params: Promis
           <ul className="divide-y divide-ink-100">
             {hits.map((h) => (
               <li key={h.ordinal} className="px-5 py-3">
-                {selForm && <SelectBox formId={selForm} number={h.number} label={articleLabel(h.number)} />}
+                <div className="float-right ml-3">
+                  <TrayAddButton normKey={key} article={h.number} />
+                </div>
                 <Link className="font-medium text-brand-700 hover:underline" href={qs({ art: h.number })}>
                   {articleLabel(h.number)}
                 </Link>
@@ -156,7 +139,7 @@ export default async function LawPage({ params, searchParams }: { params: Promis
           {range.map((a, i) => (
             <div key={a.id}>
               {a.heading && a.heading !== range[i - 1]?.heading && <p className="bg-ink-50 px-5 py-2 text-xs font-medium text-ink-600">{a.heading}</p>}
-              <ArticleCard a={a} lawTitle={normLabel(norm)} citeHref={cite(a.number)} selectForm={selForm} />
+              <ArticleCard a={a} lawTitle={normLabel(norm)} normKey={key} />
             </div>
           ))}
         </section>
@@ -180,12 +163,7 @@ export default async function LawPage({ params, searchParams }: { params: Promis
         </section>
       )}
 
-      {selecting && outline && (
-        <p className="no-print mt-4 rounded-md border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-800">
-          Modo «Seleccionar varios»: abre un capítulo o busca para marcar los artículos que quieras añadir al expediente.
-        </p>
-      )}
-      {selecting && <SelectionBar formId={SEL_FORM} cancelHref={toggleSelect} storageKey={`seleccion-${key}`} />}
+      <TrayDock />
     </>
   );
 }

@@ -6,7 +6,8 @@ import type { ActionState } from "@/lib/actions";
 import type { Block, Field, Values } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
 import type { FieldIssues } from "@/lib/spellcheck";
-import { ArticlePicker, PreviewDialog, SpellingPanel } from "./form-tools";
+import { OpenExplorerButton } from "../normativa/explorador";
+import { PreviewDialog, SpellingPanel } from "./form-tools";
 import { checkSpellingAction } from "./tools-actions";
 
 /**
@@ -95,7 +96,9 @@ export function WritingForm({
                 {f.hint && <span className="hint block">{f.hint}</span>}
                 {f.auto && !f.hint && <span className="hint block">Se rellena con los datos del expediente; puedes cambiarlo.</span>}
               </label>
-              {f.name === "derecho" && <ArticlePicker onInsert={(t) => appendTo(f.name, t)} />}
+              {f.name === "derecho" && (
+                <OpenExplorerButton context={{ kind: "writing", onInsert: (t) => appendTo(f.name, t) }} label="+ Buscar y agregar artículos de ley" className="btn-secondary btn-sm mt-2" />
+              )}
             </div>
           );
         })}

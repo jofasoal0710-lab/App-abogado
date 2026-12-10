@@ -760,6 +760,30 @@ export const matterCitations = pgTable(
 ).enableRLS();
 
 /**
+ * Bandeja de citas de cada persona («carrito»): artículos que va reuniendo mientras explora las leyes,
+ * para luego citarlos todos en un expediente, insertarlos en un escrito o copiarlos. Es su mesa de
+ * trabajo personal (no un registro del expediente). normKey null: norma escrita a mano.
+ */
+export const citationTrayItems = pgTable(
+  "citation_tray_items",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    normKey: text("norm_key"),
+    normName: text("norm_name").notNull(),
+    normNumber: text("norm_number"),
+    /** Un artículo («29», «97 bis») o, en normas escritas a mano, lo que se escriba («31 al 35»). */
+    article: text(),
+    note: text(),
+    position: integer().notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("citation_tray_user_idx").on(t.userId, t.position)],
+).enableRLS();
+
+/**
  * Texto de una ley cargado en la aplicación (copiado del SCIJ / SINALEVI), dividido en artículos para
  * leerlo y buscarlo sin salir de la app. normKey enlaza con el catálogo (lib/normativa.ts).
  * No se actualiza solo: versionLabel y retrievedOn dicen de cuándo es la copia.

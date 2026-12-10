@@ -1,86 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LegalDocument } from "@/components/legal-document";
 import type { Block } from "@/lib/forms/engine";
 import type { FieldIssues } from "@/lib/spellcheck";
 import { ISSUE_LABELS } from "@/lib/text-rules";
-import { lawPickerSearchAction, type PickerResult } from "./tools-actions";
-
-/**
- * Buscador de artículos para el «Fundamento de derecho»: «29 código de trabajo», «preaviso»…
- * Añade la cita (y, si se quiere, el texto del artículo) al final del campo.
- */
-export function ArticlePicker({ onInsert }: { onInsert: (text: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<PickerResult[] | null>(null);
-  const [pending, start] = useTransition();
-  const [added, setAdded] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => {
-      if (q.trim().length < 2) return setResults(null);
-      start(async () => setResults(await lawPickerSearchAction(q)));
-    }, 350);
-    return () => clearTimeout(t);
-  }, [q, open]);
-
-  if (!open)
-    return (
-      <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => setOpen(true)}>
-        + Añadir artículo de ley
-      </button>
-    );
-  const insert = (r: PickerResult, withText: boolean) => {
-    onInsert(withText && r.text ? `${r.citation} Dice así: «${r.text.replace(/\s*\n+\s*/g, " ").trim()}»` : r.citation);
-    setAdded(r.key);
-    setTimeout(() => setAdded(null), 2000);
-  };
-  return (
-    <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50/60 p-3">
-      <div className="flex gap-2">
-        <input
-          className="input"
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-          placeholder="«29 código de trabajo», «preaviso», «código notarial»…"
-          aria-label="Buscar artículo de ley"
-        />
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setOpen(false)}>
-          Cerrar
-        </button>
-      </div>
-      {pending && <p className="mt-2 text-xs text-ink-500">Buscando…</p>}
-      {results && results.length === 0 && !pending && <p className="mt-2 text-xs text-ink-500">Sin resultados. Prueba con el número y la ley: «28 trabajo».</p>}
-      {results && results.length > 0 && (
-        <ul className="mt-2 max-h-80 divide-y divide-brand-100 overflow-y-auto rounded-md bg-surface">
-          {results.map((r) => (
-            <li key={r.key} className="px-3 py-2 text-sm">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="font-medium text-ink-900">{r.label}</p>
-                <div className="flex gap-1">
-                  <button type="button" className="btn-primary btn-sm" onClick={() => insert(r, false)}>
-                    {added === r.key ? "Añadido" : "Añadir cita"}
-                  </button>
-                  {r.text && (
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => insert(r, true)}>
-                      Cita + texto
-                    </button>
-                  )}
-                </div>
-              </div>
-              {r.snippet && <p className="mt-1 line-clamp-3 text-xs text-ink-600">{r.snippet.replace(/\[\[|\]\]/g, "")}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /** Vista previa del documento con lo escrito hasta ahora (sin guardar nada). */
 export function PreviewDialog({ blocks, onClose }: { blocks: Block[]; onClose: () => void }) {

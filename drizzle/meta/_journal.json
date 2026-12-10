@@ -239,6 +239,13 @@
       "when": 1795649835512,
       "tag": "0033_recorridos",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796926603918,
+      "tag": "0034_bandeja_citas",
+      "breakpoints": true
     }
   ]
 }

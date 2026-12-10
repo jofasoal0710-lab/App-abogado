@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { CopyButton } from "@/components/copy-button";
-import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
-import { EmptyState, Field } from "@/components/ui";
+import { ConfirmButton } from "@/components/form";
+import { EmptyState } from "@/components/ui";
 import { db } from "@/db";
 import { matterCitations } from "@/db/schema";
-import { citationText, legalBasis, NEXUS_URL, NORM_AREAS, NORMS, normReference, SCIJ_URL, type NormArea } from "@/lib/normativa";
+import { citationText, legalBasis, NEXUS_URL, normReference, SCIJ_URL } from "@/lib/normativa";
 import { OpenRegistry } from "../registros/open-registry";
 import { articleNumbersFrom } from "@/lib/law-parser";
 import { articlesByNumber, loadedLaws } from "@/lib/laws";
 import { ArticleBody, articleLabel } from "./law-text";
-import { addCitationAction, deleteCitationAction } from "./actions";
+import { deleteCitationAction } from "./actions";
+import { OpenExplorerButton } from "./explorador";
 
 /** Pestaña «Normativa» del expediente: normas citadas, que forman el fundamento de derecho de los escritos. */
 export async function CitationsPanel({ matterId }: { matterId: number }) {
@@ -77,46 +78,15 @@ export async function CitationsPanel({ matterId }: { matterId: number }) {
         )}
       </section>
 
-      <ActionForm action={addCitationAction.bind(null, matterId)} resetOnSuccess className="card card-pad lg:col-span-2">
-        <h2 className="mb-3 font-serif text-lg font-semibold">Citar una norma</h2>
-        <div className="grid gap-3">
-          <Field label="Norma">
-            <select className="input" name="normKey" defaultValue="">
-              <option value="" disabled>
-                Elige del catálogo…
-              </option>
-              {(Object.keys(NORM_AREAS) as NormArea[]).map((a) => (
-                <optgroup key={a} label={NORM_AREAS[a]}>
-                  {NORMS.filter((n) => n.area === a).map((n) => (
-                    <option key={n.key} value={n.key}>
-                      {n.name}
-                      {n.number ? ` (Ley ${n.number})` : ""}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-              <option value="otra">Otra norma (escribir abajo)</option>
-            </select>
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Otra norma: nombre" className="sm:col-span-2" hint="Reglamento, decreto, voto…">
-              <input className="input" name="customName" maxLength={300} />
-            </Field>
-            <Field label="N.º de ley">
-              <input className="input" name="customNumber" maxLength={30} />
-            </Field>
-          </div>
-          <Field label="Artículos" hint="Por ejemplo: 1, 2 y 45 · 31 al 35">
-            <input className="input" name="articles" maxLength={200} />
-          </Field>
-          <Field label="Nota (opcional)" hint="Para qué se cita">
-            <input className="input" name="note" maxLength={1000} />
-          </Field>
-        </div>
-        <div className="mt-3 flex justify-end">
-          <SubmitButton>Citar</SubmitButton>
-        </div>
-      </ActionForm>
+      <section className="card card-pad h-fit lg:col-span-2">
+        <h2 className="mb-1 font-serif text-lg font-semibold">Citar normas</h2>
+        <p className="mb-4 text-sm text-ink-600">
+          Busca por palabras o por artículo, recorre las leyes por capítulos y agrega a la bandeja los artículos que necesites, de una o de varias leyes. Al terminar,
+          cítalos todos a la vez.
+        </p>
+        <OpenExplorerButton context={{ kind: "matter", matterId }} label="Buscar y agregar normas" className="btn-primary w-full sm:w-auto" />
+        <p className="mt-3 text-xs text-ink-500">También puedes agregar a mano un reglamento, un decreto o un voto que no esté en la app.</p>
+      </section>
     </div>
   );
 }
