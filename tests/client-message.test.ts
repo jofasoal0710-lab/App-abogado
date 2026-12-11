@@ -19,6 +19,11 @@ describe("mensaje al cliente", () => {
   });
   it("empresas: nombre completo", () => {
     expect(firstName("Sociedad Ejemplo S.A.")).toBe("Sociedad Ejemplo S.A.");
+    expect(firstName("Inversiones Montaña Azul Ficticia S.A.")).toBe("Inversiones Montaña Azul Ficticia S.A.");
+    expect(firstName("Distribuidora del Valle Ejemplo Ltda.")).toBe("Distribuidora del Valle Ejemplo Ltda.");
+    expect(firstName("Montaña Azul Ejemplo S.A.")).toBe("Montaña Azul Ejemplo S.A.");
+    expect(firstName("Carolina Jiménez Ejemplo")).toBe("Carolina");
+    expect(firstName("Sara Ejemplo")).toBe("Sara");
   });
   it("WhatsApp con prefijo de Costa Rica", () => {
     expect(whatsappLink("8888-0000", "hola")).toBe("https://wa.me/50688880000?text=hola");

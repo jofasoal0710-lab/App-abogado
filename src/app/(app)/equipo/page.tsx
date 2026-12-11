@@ -40,7 +40,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Equipo" subtitle="Personas con acceso al sistema y lo que puede hacer cada rol" />
+      <PageHeader title="Equipo" subtitle="Personas con acceso al sistema y lo que puede hacer cada rol" actions={<Link href="/equipo/carga" className="btn-secondary" data-testid="ver-carga">Carga de trabajo</Link>} />
 
       <nav className="no-print mb-6 flex gap-1 border-b border-ink-200" aria-label="Secciones del equipo">
         {[

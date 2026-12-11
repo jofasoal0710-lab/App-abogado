@@ -36,6 +36,7 @@ import { toggleDocumentPortalAction } from "../../clientes/portal-actions";
 import { StartTimer } from "@/components/timer/timer-bar";
 import { DocumentRequestsSection } from "./document-requests";
 import { TimelineTab } from "./timeline-tab";
+import { mentionableUsers } from "@/lib/mentions";
 
 export const metadata: Metadata = { title: "Expediente" };
 
@@ -74,7 +75,7 @@ export default async function MatterPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; tipo?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string }>;
+  searchParams: Promise<{ tab?: string; tipo?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string; cerrado?: string }>;
 }) {
   const user = await requireUser();
   const id = Number((await params).id);
@@ -154,12 +155,19 @@ export default async function MatterPage({
               >
                 <form action={changeStatusAction.bind(null, id)}>
                   <p className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-ink-500">Cambiar estado a…</p>
-                  {entries(matterStatusLabels).map(([value, label]) => (
-                    <button key={value} name="status" value={value} disabled={value === matter.status} className="btn-ghost btn-sm">
-                      {label}
-                      {value === matter.status && <span className="ml-auto text-ink-400">actual</span>}
-                    </button>
-                  ))}
+                  {entries(matterStatusLabels).map(([value, label]) =>
+                    // Cerrar o archivar pasa por la lista de control, salvo si ya está cerrado (cambiar entre cerrado y archivado).
+                    (value === "cerrado" || value === "archivado") && matter.status !== "cerrado" && matter.status !== "archivado" ? (
+                      <Link key={value} href={`${base}/cerrar`} className="btn-ghost btn-sm">
+                        {label}…
+                      </Link>
+                    ) : (
+                      <button key={value} name="status" value={value} disabled={value === matter.status} className="btn-ghost btn-sm">
+                        {label}
+                        {value === matter.status && <span className="ml-auto text-ink-400">actual</span>}
+                      </button>
+                    ),
+                  )}
                 </form>
               </MoreMenu>
             </span>
@@ -185,8 +193,16 @@ export default async function MatterPage({
             <Link href={`${base}/editar`} className="btn-secondary">
               Editar
             </Link>
-            {can(user, "expedientes.borrar") && (
-              <MoreMenu label="Más acciones del expediente">
+            <MoreMenu label="Más acciones del expediente">
+              {matter.status !== "cerrado" && matter.status !== "archivado" && (
+                <Link href={`${base}/cerrar`} className="btn-ghost btn-sm" data-testid="cerrar-expediente">
+                  Cerrar expediente…
+                </Link>
+              )}
+              <a href={`/api/expedientes/${id}/exportar`} className="btn-ghost btn-sm" data-testid="exportar-expediente">
+                Descargar expediente (ZIP)
+              </a>
+              {can(user, "expedientes.borrar") && (
                 <form action={deleteMatterAction.bind(null, id)}>
                   <ConfirmButton
                     className="btn-ghost btn-sm text-red-700"
@@ -195,12 +211,17 @@ export default async function MatterPage({
                     Eliminar expediente
                   </ConfirmButton>
                 </form>
-              </MoreMenu>
-            )}
+              )}
+            </MoreMenu>
           </>
         }
       />
 
+      {sp.cerrado && (
+        <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Expediente {matterStatusLabels[matter.status].toLowerCase()}. La carta y el resumen del cierre quedaron en las notas.
+        </p>
+      )}
       {sp.generado && tab === "documentos" && (
         <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           Documento generado y guardado en este expediente.{" "}
@@ -312,7 +333,7 @@ export default async function MatterPage({
 
       {tab === "historial" && <TimelineTab matterId={id} base={base} kind={sp.tipo ?? null} seesBilling={seesBilling} />}
 
-      {tab === "notas" && <NotesTab matterId={id} userId={user.id} canDeleteAll={can(user, "notas.borrar_todas")} />}
+      {tab === "notas" && <NotesTab matterId={id} userId={user.id} canDeleteAll={can(user, "notas.borrar_todas")} people={await mentionableUsers(matter, user.id)} />}
 
       {tab === "escritos" && <WritingsTab matterId={id} justCreated={sp.nuevo === "1"} />}
 
@@ -377,7 +398,7 @@ function Item({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-async function NotesTab({ matterId, userId, canDeleteAll }: { matterId: number; userId: number; canDeleteAll: boolean }) {
+async function NotesTab({ matterId, userId, canDeleteAll, people }: { matterId: number; userId: number; canDeleteAll: boolean; people: { id: number; name: string }[] }) {
   const notes = await db
     .select({ id: matterNotes.id, body: matterNotes.body, createdAt: matterNotes.createdAt, authorId: matterNotes.authorId, author: users.name })
     .from(matterNotes)
@@ -392,6 +413,18 @@ async function NotesTab({ matterId, userId, canDeleteAll }: { matterId: number; 
           Nueva nota
         </label>
         <textarea id="note-body" name="body" className="input min-h-24" required maxLength={10000} />
+        {people.length > 0 && (
+          <fieldset className="mt-3">
+            <legend className="text-sm font-medium text-ink-700">Avisar a (les aparece en su panel)</legend>
+            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
+              {people.map((p) => (
+                <label key={p.id} className="flex items-center gap-1.5 text-sm text-ink-800">
+                  <input type="checkbox" name="notify" value={p.id} /> @{p.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="mt-3 flex justify-end">
           <SubmitButton pendingText="Añadiendo…">Añadir nota</SubmitButton>
         </div>
@@ -447,6 +480,9 @@ async function DocumentsTab({ matterId, user, portalShared, canShare, clientId, 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-end gap-2">
+        <Link href={`/expedientes/${matterId}/escanear`} className="btn-secondary btn-sm" data-testid="escanear">
+          Fotografiar documento
+        </Link>
         <Link href={`/expedientes/${matterId}/contestar`} className="btn-secondary btn-sm">
           Analizar una demanda recibida
         </Link>

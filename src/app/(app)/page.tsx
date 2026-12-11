@@ -15,6 +15,8 @@ import { can } from "@/lib/permissions";
 import { DashboardGrid } from "./panel/dashboard-grid";
 import { HelpButton } from "@/components/help/help-button";
 import { renderWidget } from "./panel/widgets";
+import { MentionsAlert } from "./panel/mentions-alert";
+import { unreadMentionCount, unreadMentions } from "@/lib/mentions";
 
 export const metadata: Metadata = { title: "Panel" };
 
@@ -45,6 +47,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const catalog = availableWidgets(layout, allowed).map((w) => ({ id: w.id, title: w.title, description: w.description, icon: w.icon as IconName, defaultSize: w.defaultSize }));
   // El catálogo incluye también los que ya están puestos (por si se quitan en esta misma sesión de edición).
   const fullCatalog = [...catalog, ...layout.map((l) => WIDGET_BY_ID.get(l.id)!).map((w) => ({ id: w.id, title: w.title, description: w.description, icon: w.icon as IconName, defaultSize: w.defaultSize }))];
+
+  const [mentions, mentionTotal] = await Promise.all([unreadMentions(user, 5), unreadMentionCount(user)]);
 
   const summary =
     today.n > 0
@@ -90,6 +94,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </section>
 
+      {mentionTotal > 0 && <MentionsAlert mentions={mentions} total={mentionTotal} />}
       {indexPending.length > 0 && <IndexAlert pending={indexPending} />}
       {error === "forbidden" && (
         <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

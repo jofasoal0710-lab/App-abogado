@@ -20,7 +20,7 @@ import { PrintButton } from "./print-button";
 
 export const metadata: Metadata = { title: "Escrito" };
 
-export default async function WritingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ creado?: string; guardado?: string; vista?: string; revisar?: string }> }) {
+export default async function WritingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ creado?: string; guardado?: string; vista?: string; revisar?: string; restaurado?: string }> }) {
   const user = await requireUser();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
@@ -69,6 +69,9 @@ export default async function WritingPage({ params, searchParams }: { params: Pr
             <Link href={`/escritos/${w.id}/editar`} className="btn-secondary">
               Corregir
             </Link>
+            <Link href={`/escritos/${w.id}/versiones`} className="btn-secondary" data-testid="versiones">
+              Versiones
+            </Link>
             <a href={`/api/escritos/${w.id}/doc`} download className="btn-primary" data-testid="descargar-word">
               Descargar Word (.docx)
             </a>
@@ -79,6 +82,11 @@ export default async function WritingPage({ params, searchParams }: { params: Pr
           </>
         }
       />
+      {sp.restaurado && (
+        <p role="status" className="no-print mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Versión restaurada. La que había antes quedó guardada en «Versiones», por si quieres volver a ella.
+        </p>
+      )}
       {(sp.creado || sp.guardado) && (
         <p role="status" className="no-print mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {sp.creado ? "Documento generado." : "Cambios guardados."} Revísalo; si algo no está bien, pulsa «Corregir» para volver a los campos.

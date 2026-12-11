@@ -268,3 +268,15 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
   .side-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--t-side-fg) 18%, transparent) transparent; }
   .side-scroll:hover { scrollbar-color: color-mix(in oklab, var(--t-side-fg) 35%, transparent) transparent; }
 }
+
+/* Comparación de versiones de escritos: verde lo agregado, rojo lo quitado (con contraste AA en claro y oscuro). */
+.diff-add { background: #dcfce7; color: #14532d; }
+.diff-del { background: #fee2e2; color: #7f1d1d; text-decoration: line-through; }
+.diff-add, .diff-del { border-radius: 3px; padding: 0 2px; }
+.diff-del + .diff-add, .diff-add + .diff-del { margin-left: 0.3em; }
+:root[data-theme="dark"] .diff-add { background: rgb(22 101 52 / 0.45); color: #bbf7d0; }
+:root[data-theme="dark"] .diff-del { background: rgb(153 27 27 / 0.45); color: #fecaca; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .diff-add { background: rgb(22 101 52 / 0.45); color: #bbf7d0; }
+  :root[data-theme="system"] .diff-del { background: rgb(153 27 27 / 0.45); color: #fecaca; }
+}

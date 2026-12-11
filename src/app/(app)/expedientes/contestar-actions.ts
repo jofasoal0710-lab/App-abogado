@@ -15,7 +15,7 @@ import { PROCESSES, analyzeDemand, answerValues, sanitizeAnswers, type DemandAna
 import { extractStoredText } from "@/lib/demand-db";
 import { BLANK, cleanValues, initialValues } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
-import { autoValues } from "@/lib/writings";
+import { autoValues, snapshotWriting } from "@/lib/writings";
 
 /** «PROCESO: ABREVIADO DE DIVORCIO» del encabezado → «Abreviado de divorcio». */
 function processLine(text: string): string | null {
@@ -113,6 +113,7 @@ export async function generateAnswerWritingAction(id: number) {
   const writingId = await db.transaction(async (tx) => {
     await stampSessionActor(tx);
     if (row.writingId) {
+      await snapshotWriting(tx, row.writingId, user.id, "contestacion");
       const updated = await tx.update(writings).set({ values, title, updatedAt: new Date() }).where(and(eq(writings.id, row.writingId), eq(writings.matterId, matter.id))).returning({ id: writings.id });
       if (updated.length) return updated[0].id;
     }

@@ -58,12 +58,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
     ...(can(user, "notaria.usar") ? [{ title: "Notaría", items: [{ href: "/notaria", label: "Gestor notarial", icon: "notario" }] } satisfies NavGroup] : []),
-    ...(can(user, "facturacion.ver") ? [{ title: "Facturación", items: [{ href: "/facturas", label: "Facturas", icon: "facturas" }, { href: "/tarifario", label: "Tarifario", icon: "calculadora" }] } satisfies NavGroup] : []),
+    ...(can(user, "facturacion.ver") ? [{ title: "Facturación", items: [{ href: "/facturas", label: "Facturas", icon: "facturas" }, { href: "/cobros", label: "Avisos de cobro", icon: "cobro" }, { href: "/tarifario", label: "Tarifario", icon: "calculadora" }] } satisfies NavGroup] : []),
     {
       title: "Administración",
       items: [
         ...(can(user, "recordatorios.gestionar") ? [{ href: "/recordatorios", label: "Recordatorios", icon: "recordatorios" } satisfies NavItem] : []),
         ...(can(user, "equipo.gestionar") ? [{ href: "/equipo", label: "Equipo", icon: "equipo" } satisfies NavItem] : []),
+        ...(can(user, "equipo.gestionar") ? [{ href: "/equipo/carga", label: "Carga de trabajo", icon: "actividad" } satisfies NavItem] : []),
         ...(can(user, "equipo.gestionar") ? [{ href: "/asistente/aprendizaje", label: "Aprendizaje del asistente", icon: "conocimiento" } satisfies NavItem] : []),
         ...(can(user, "seguridad.ver") ? [{ href: "/seguridad", label: "Seguridad", icon: "seguridad" } satisfies NavItem] : []),
         { href: "/cuenta", label: "Mi cuenta", icon: "cuenta" },

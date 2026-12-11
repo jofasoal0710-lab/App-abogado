@@ -1336,3 +1336,42 @@ export const documentRequestItems = pgTable(
   },
   (t) => [index("document_request_items_request_idx").on(t.requestId)],
 ).enableRLS();
+
+/** Personas avisadas en una nota del expediente («@Lucía, revisa…»). El aviso sale en su panel hasta que lo abre. */
+export const noteMentions = pgTable(
+  "note_mentions",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    noteId: integer("note_id")
+      .notNull()
+      .references(() => matterNotes.id, { onDelete: "cascade" }),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [index("note_mentions_user_idx").on(t.userId, t.readAt), index("note_mentions_note_idx").on(t.noteId)],
+).enableRLS();
+
+/** Versiones anteriores de un escrito: se guarda una copia antes de cada corrección o restauración. */
+export const writingVersions = pgTable(
+  "writing_versions",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    writingId: integer("writing_id")
+      .notNull()
+      .references(() => writings.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    values: jsonb().$type<Record<string, string>>().notNull(),
+    /** Quién hizo el cambio que dejó atrás esta versión. */
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    /** Fecha en que esta versión dejó de ser la vigente. */
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text().notNull().default("correccion"),
+  },
+  (t) => [index("writing_versions_writing_idx").on(t.writingId)],
+).enableRLS();

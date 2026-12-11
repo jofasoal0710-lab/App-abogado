@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { db } from "@/db";
-import { clients, matterCitations, matters, users, writings } from "@/db/schema";
+import { db, type Db } from "@/db";
+import { clients, matterCitations, matters, users, writings, writingVersions } from "@/db/schema";
 import { legalBasis } from "./normativa";
 import { getAccessibleMatter, matterAccessSql } from "./access";
 import type { CurrentUser } from "./auth";
@@ -77,3 +77,13 @@ export function listMatterWritings(matterId: number) {
 }
 
 export { matters };
+
+/**
+ * Guarda la versión actual del escrito antes de cambiarlo (historial para comparar y restaurar).
+ * `userId` es quien hace el cambio. No guarda nada si el escrito no existe.
+ */
+export async function snapshotWriting(tx: Db, writingId: number, userId: number, reason: "correccion" | "contestacion" | "restauracion"): Promise<void> {
+  const [cur] = await tx.select({ title: writings.title, values: writings.values }).from(writings).where(eq(writings.id, writingId)).limit(1);
+  if (!cur) return;
+  await tx.insert(writingVersions).values({ writingId, title: cur.title, values: cur.values, createdById: userId, reason });
+}

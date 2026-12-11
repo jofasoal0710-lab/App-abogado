@@ -4,7 +4,7 @@ import { and, eq, like } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { deedParties, deeds, events, notaryProfiles, writings } from "@/db/schema";
+import { deedParties, deeds, events, notaryProfiles, writingVersions, writings } from "@/db/schema";
 import { str, type ActionState } from "@/lib/actions";
 import { getAccessibleMatter } from "@/lib/access";
 import { ACCESS_DENIED } from "@/lib/access-rules";
@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { formatDate, todayISO } from "@/lib/dates";
 import { cleanValues, missingRequired } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
-import { getAccessibleWriting } from "@/lib/writings";
+import { getAccessibleWriting, snapshotWriting } from "@/lib/writings";
 import { getNotaryProfile } from "@/lib/notary";
 import { can } from "@/lib/permissions";
 import type { Values } from "@/lib/forms/engine";
@@ -99,7 +99,11 @@ export async function updateWritingAction(id: number, _prev: ActionState, formDa
     const [dup] = await db.select({ id: deeds.id }).from(deeds).where(and(eq(deeds.notaryId, deed.notaryId), eq(deeds.number, dd.number)));
     if (dup && dup.id !== deed.id) return { error: `El número ${dd.number} ya lo usa otra escritura del protocolo.` };
   }
-  await asSessionActor((tx) => tx.update(writings).set({ values, title, updatedAt: new Date() }).where(eq(writings.id, id)));
+  const changed = title !== w.title || JSON.stringify(values) !== JSON.stringify(w.values);
+  await asSessionActor(async (tx) => {
+    if (changed) await snapshotWriting(tx, id, user.id, "correccion");
+    await tx.update(writings).set({ values, title, updatedAt: new Date() }).where(eq(writings.id, id));
+  });
   if (deed && dd.number) await asSessionActor((tx) => tx.update(deeds).set({ number: dd.number!, volume: dd.volume, folioStart: dd.folioStart, grantedOn: dd.grantedOn, grantedAt: dd.grantedAt }).where(eq(deeds.id, deed.id)));
   if (w.matterId !== null) revalidatePath(`/expedientes/${w.matterId}`);
   redirect(`/escritos/${id}?guardado=1`);
@@ -139,4 +143,20 @@ export async function createWritingFollowUpAction(writingId: number, _prev: Acti
   revalidatePath("/agenda");
   revalidatePath("/");
   return { ok: `Seguimiento agregado a Control de plazos para el ${formatDate(due)}.` };
+}
+
+/** Vuelve a una versión anterior del escrito. La versión actual se guarda antes, así que se puede deshacer. */
+export async function restoreWritingVersionAction(writingId: number, versionId: number) {
+  const user = await requireUser();
+  const w = await getAccessibleWriting(user, writingId);
+  if (!w) redirect("/formularios");
+  const [v] = await db.select().from(writingVersions).where(and(eq(writingVersions.id, versionId), eq(writingVersions.writingId, writingId))).limit(1);
+  if (!v) redirect(`/escritos/${writingId}/versiones`);
+  await asSessionActor(async (tx) => {
+    await snapshotWriting(tx, writingId, user.id, "restauracion");
+    await tx.update(writings).set({ values: v.values, title: v.title, updatedAt: new Date() }).where(eq(writings.id, writingId));
+  });
+  if (w.matterId !== null) revalidatePath(`/expedientes/${w.matterId}`);
+  revalidatePath(`/escritos/${writingId}`);
+  redirect(`/escritos/${writingId}?restaurado=1`);
 }

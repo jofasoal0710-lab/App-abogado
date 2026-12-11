@@ -274,6 +274,13 @@
       "when": 1796995398517,
       "tag": "0038_busqueda_docs_y_pedidos",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797000149450,
+      "tag": "0039_cierre_cobros_menciones_versiones",
+      "breakpoints": true
     }
   ]
 }

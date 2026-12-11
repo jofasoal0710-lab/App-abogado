@@ -1,11 +1,12 @@
 "use server";
 
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { documents, feeServices, invoices, matterFeeStages, matterMembers, matterNotes, matters, users } from "@/db/schema";
+import { documents, feeServices, invoices, matterFeeStages, matterMembers, matterNotes, matters, noteMentions, users } from "@/db/schema";
+import { mentionableUsers } from "@/lib/mentions";
 import { replaceMatterStages } from "@/lib/tariff";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
 import { canAccessNote, getAccessibleClient, getAccessibleMatter } from "@/lib/access";
@@ -229,9 +230,42 @@ export async function addNoteAction(
   if (body.length < 2) return { error: "Escribe el contenido de la nota." };
   if (body.length > 10000) return { error: "La nota es demasiado larga (máximo 10.000 caracteres)." };
 
-  await db.insert(matterNotes).values({ matterId, authorId: user.id, body });
+  // «Avisar a»: solo personas que pueden ver el expediente (se vuelve a comprobar aquí).
+  const requested = [...new Set(formData.getAll("notify").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 20);
+  let notify: { id: number; name: string }[] = [];
+  if (requested.length > 0) {
+    const matter = await getAccessibleMatter(user, matterId);
+    const allowed = matter ? await mentionableUsers(matter, user.id) : [];
+    notify = allowed.filter((u) => requested.includes(u.id));
+    if (notify.length !== requested.length) return { error: "Alguna de las personas elegidas no puede ver este expediente." };
+  }
+  const text = notify.length ? `${notify.map((u) => `@${u.name}`).join(" ")} ${body}` : body;
+
+  await db.transaction(async (tx) => {
+    const [note] = await tx.insert(matterNotes).values({ matterId, authorId: user.id, body: text }).returning({ id: matterNotes.id });
+    if (notify.length) await tx.insert(noteMentions).values(notify.map((u) => ({ noteId: note.id, matterId, userId: u.id })));
+  });
   revalidatePath(`/expedientes/${matterId}`);
-  return { ok: "Nota añadida." };
+  revalidatePath("/");
+  return { ok: notify.length ? `Nota añadida. Se avisó a ${notify.map((u) => u.name).join(", ")}.` : "Nota añadida." };
+}
+
+/** Abre una mención: la marca como leída y lleva a las notas del expediente. */
+export async function openMentionAction(mentionId: number) {
+  const user = await requireUser();
+  const [m] = await db
+    .update(noteMentions)
+    .set({ readAt: new Date() })
+    .where(and(eq(noteMentions.id, mentionId), eq(noteMentions.userId, user.id)))
+    .returning({ matterId: noteMentions.matterId });
+  revalidatePath("/");
+  redirect(m ? `/expedientes/${m.matterId}?tab=notas` : "/");
+}
+
+export async function markMentionsReadAction() {
+  const user = await requireUser();
+  await db.update(noteMentions).set({ readAt: new Date() }).where(and(eq(noteMentions.userId, user.id), isNull(noteMentions.readAt)));
+  revalidatePath("/");
 }
 
 export async function deleteNoteAction(noteId: number, matterId: number) {

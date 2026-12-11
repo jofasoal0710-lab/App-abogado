@@ -15,8 +15,12 @@ export type ClientMessageInput = {
 };
 
 export function firstName(full: string): string {
-  const n = full.trim().split(/\s+/)[0] ?? "";
-  return /^(s\.?a\.?|ltda|sociedad|asociaci[oó]n|fundaci[oó]n|cooperativa)$/i.test(n) ? full.trim() : n;
+  const t = full.trim();
+  // Una persona jurídica se nombra completa («Inversiones Montaña Azul S.A.»), nunca por su primera palabra.
+  const company =
+    /(^|\s)(s\.?\s?a\.?|s\.?\s?r\.?\s?l\.?|ltda\.?|limitada|sociedad|asociaci[oó]n|fundaci[oó]n|cooperativa|corporaci[oó]n|inversiones|compa[nñ][ií]a|grupo|empresa|distribuidora|comercializadora|condominio|municipalidad)(\s|$|,)/i;
+  if (company.test(t)) return t;
+  return t.split(/\s+/)[0] ?? "";
 }
 
 export function buildClientMessage(i: ClientMessageInput): string {

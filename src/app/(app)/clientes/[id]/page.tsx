@@ -89,6 +89,11 @@ export default async function ClientPage({
             <Link href={`/clientes/${client.id}/editar`} className="btn-secondary">
               Editar
             </Link>
+            {can(user, "facturacion.ver") && (
+              <a href={`/api/clientes/${client.id}/estado-cuenta`} className="btn-secondary" data-testid="estado-cuenta">
+                Estado de cuenta
+              </a>
+            )}
             {can(user, "clientes.gestionar") && (
               <MoreMenu label="Más acciones del cliente">
                 <form action={deleteClientAction.bind(null, client.id)}>

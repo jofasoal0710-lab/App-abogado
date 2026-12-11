@@ -26,15 +26,18 @@ const kindDot: Record<string, string> = {
 export default async function AgendaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string; mios?: string; vista?: string; semana?: string }>;
+  searchParams: Promise<{ mes?: string; mios?: string; vista?: string; semana?: string; responsable?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes ?? "") ? sp.mes! : currentMonth();
   const mine = sp.mios === "1";
   const { start, end } = monthRange(month);
-  const mineFilter = mine ? eq(events.assignedId, user.id) : undefined;
+  // «Carga de trabajo» enlaza aquí con ?responsable=ID para ver lo de una persona.
+  const assignee = /^\d+$/.test(sp.responsable ?? "") ? Number(sp.responsable) : null;
+  const mineFilter = assignee ? eq(events.assignedId, assignee) : mine ? eq(events.assignedId, user.id) : undefined;
   const accessFilter = matterAccessSql(user, events.matterId, { orNone: true });
+  const assigneeName = assignee ? (await db.select({ name: users.name }).from(users).where(eq(users.id, assignee)).limit(1))[0]?.name ?? null : null;
   const base = db
     .select(eventSelect)
     .from(events)
@@ -110,7 +113,7 @@ export default async function AgendaPage({
     <>
       <PageHeader
         title="Control de plazos"
-        subtitle={monthLabel(month)}
+        subtitle={assigneeName ? <>{monthLabel(month)} · Solo lo asignado a {assigneeName} · <Link className="link" href="/agenda">Ver todo</Link></> : monthLabel(month)}
         actions={
           <Link href="/agenda/nuevo" className="btn-primary">
             Nuevo evento
