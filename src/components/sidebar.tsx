@@ -97,7 +97,7 @@ export function Sidebar({
       <nav
         aria-label="Principal"
         data-tour="menu"
-        className="flex-1 space-y-1 overflow-y-auto px-3 pb-3"
+        className="side-scroll flex-1 space-y-1 overflow-y-auto px-3 pb-3"
         onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}
       >
         {groups.map((g, gi) => {
