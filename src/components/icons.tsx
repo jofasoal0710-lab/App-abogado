@@ -4,6 +4,11 @@
  * va siempre junto a su texto.
  */
 const paths = {
+  mas: (
+    <>
+      <path d="M12 5v14M5 12h14" />
+    </>
+  ),
   panel: (
     <>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />

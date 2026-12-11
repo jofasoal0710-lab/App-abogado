@@ -261,3 +261,32 @@ export async function deleteMatterAction(id: number) {
   revalidatePath("/expedientes");
   redirect("/expedientes");
 }
+
+/** Datos del caso que usan las calculadoras (fechas laborales, salario, cuota de pensión). Vacío = sin dato. */
+export async function saveCaseDataAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  const date = (k: string) => {
+    const v = str(formData, k);
+    return v === "" ? null : /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined;
+  };
+  const money = (k: string) => {
+    const v = str(formData, k);
+    if (v === "") return null;
+    const c = parseMoneyToCents(v);
+    return c !== null && c >= 0 ? c : undefined;
+  };
+  const workStartedOn = date("ingreso");
+  const workEndedOn = date("salida");
+  const monthlySalaryCents = money("salario");
+  const alimonyCents = money("cuota");
+  if (workStartedOn === undefined || workEndedOn === undefined) return { error: "Revisa las fechas." };
+  if (workStartedOn && workEndedOn && workEndedOn < workStartedOn) return { error: "La fecha de salida es anterior a la de ingreso." };
+  if (monthlySalaryCents === undefined || alimonyCents === undefined) return { error: "Revisa los montos." };
+  await db.transaction(async (tx) => {
+    await stampSessionActor(tx);
+    await tx.update(matters).set({ workStartedOn, workEndedOn, monthlySalaryCents, alimonyCents }).where(eq(matters.id, matterId));
+  });
+  revalidatePath(`/expedientes/${matterId}`);
+  return { ok: "Datos del caso guardados. Las calculadoras los usarán al abrirse desde este expediente." };
+}

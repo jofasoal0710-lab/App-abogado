@@ -5,9 +5,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { events } from "@/db/schema";
+import { events, timeEntries } from "@/db/schema";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
-import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter } from "@/lib/access";
+import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter, getAccessibleMatter } from "@/lib/access";
+import { postponeTarget } from "@/lib/deadlines";
+import { todayISO } from "@/lib/dates";
+import { eventKindLabels } from "@/lib/labels";
+import { formatDuration, parseDurationToMinutes } from "@/lib/money";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-redirect";
@@ -153,4 +157,39 @@ export async function deleteEventAction(id: number) {
   if (!(await canAccessEvent(user, id))) return;
   const [ev] = await asActor(user.id, (tx) => tx.delete(events).where(eq(events.id, id)).returning({ matterId: events.matterId }));
   revalidateAgenda(ev?.matterId);
+}
+
+/** «Posponer a mañana» desde el panel o la agenda: solo tareas y reuniones (ver postponeTarget). */
+export async function postponeEventAction(id: number): Promise<{ error?: string; ok?: string }> {
+  const user = await requireUser();
+  if (!(await canAccessEvent(user, id))) return { error: ACCESS_DENIED };
+  const [ev] = await db.select().from(events).where(eq(events.id, id)).limit(1);
+  if (!ev || ev.completed) return { error: "Este evento ya no está pendiente." };
+  const next = postponeTarget(ev.kind, ev.startsAt, ev.endsAt, 1);
+  if (!next) return { error: "Los plazos y las audiencias no se posponen; edítalos si cambió la fecha." };
+  await asSessionActor((tx) => tx.update(events).set(next).where(eq(events.id, id)));
+  revalidateAgenda(ev.matterId);
+  return { ok: "Pospuesto a mañana." };
+}
+
+/**
+ * «¿Cuánto tiempo te llevó?» al completar un plazo o una tarea: registra las horas en el expediente del
+ * evento, con el título del evento como descripción y la tarifa que corresponda (la del expediente si cobra
+ * por horas; si no, la del abogado).
+ */
+export async function logEventTimeAction(id: number, duration: string): Promise<{ error?: string; ok?: string }> {
+  const user = await requireUser();
+  if (!(await canAccessEvent(user, id))) return { error: ACCESS_DENIED };
+  const [ev] = await db.select({ matterId: events.matterId, title: events.title, kind: events.kind }).from(events).where(eq(events.id, id)).limit(1);
+  if (!ev?.matterId) return { error: "Este evento no está ligado a un expediente." };
+  const matter = await getAccessibleMatter(user, ev.matterId);
+  if (!matter) return { error: ACCESS_DENIED };
+  const minutes = parseDurationToMinutes(String(duration ?? ""));
+  if (minutes === null || minutes < 1 || minutes > 24 * 60) return { error: "Duración no válida. Usa formatos como 30m, 1:30 o 1,5." };
+  const rateCents = matter.billingType === "por_horas" && matter.hourlyRateCents ? matter.hourlyRateCents : user.hourlyRateCents;
+  const description = `${eventKindLabels[ev.kind] ?? "Evento"}: ${ev.title}`.slice(0, 1000);
+  await db.insert(timeEntries).values({ matterId: ev.matterId, userId: user.id, workedOn: todayISO(), minutes, description, rateCents, billable: true });
+  revalidatePath("/horas");
+  revalidateAgenda(ev.matterId);
+  return { ok: `Registrado: ${formatDuration(minutes)} en ${matter.number}.` };
 }

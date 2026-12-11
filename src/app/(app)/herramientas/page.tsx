@@ -8,12 +8,13 @@ import { formatDate, todayISO } from "@/lib/dates";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { OtherAreaTools } from "./otras-materias";
 import { FavoriteStar, ToolsHome } from "./tool-cards";
+import { CalcMemory } from "./calc-memory";
 import { ResultBox, type ResultContext } from "./result-box";
 import { db } from "@/db";
-import { matters, users } from "@/db/schema";
+import { matterNotifications, matters, users } from "@/db/schema";
 import { getAccessibleMatter, matterAccessSql } from "@/lib/access";
 import { and, desc, eq, notInArray } from "drizzle-orm";
-import { cleanToolIds, pushRecent, RECENT_MAX, toolFromParams } from "@/lib/tools-catalog";
+import { cleanToolIds, pushRecent, RECENT_MAX, toolFromParams, withCasePrefill } from "@/lib/tools-catalog";
 import { amparoDeadline, CIVIL_CLAIMS, civilPrescription, type CivilClaim } from "@/lib/civil";
 import { alimonyArrears, divorceAgreementDeadline, pensionYear, unionCaducity } from "@/lib/familia";
 import { actionPrescription, fmtYears, PENALTY_KIND_LABELS, penaltyPrescription, type PenaltyKind } from "@/lib/penal";
@@ -27,13 +28,18 @@ const colones = (n: number) => formatMoney(Math.round(n * 100));
 /** Calculadoras: liquidación laboral y vencimiento de plazos procesales. */
 export default async function ToolsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
-  const sp = await searchParams;
+  const rawSp = await searchParams;
   const today = todayISO();
   const [row] = await db.select({ favs: users.toolFavorites, recent: users.toolRecent }).from(users).where(eq(users.id, user.id));
   const favorites = cleanToolIds(row?.favs ?? []);
-  const tool = toolFromParams(sp);
+  const tool = toolFromParams(rawSp);
   // Abierta desde un expediente: se recuerda en los formularios y el resultado se guarda allí.
-  const expMatter = /^\d{1,9}$/.test(sp.expediente ?? "") ? await getAccessibleMatter(user, Number(sp.expediente)) : null;
+  const expMatter = /^\d{1,9}$/.test(rawSp.expediente ?? "") ? await getAccessibleMatter(user, Number(rawSp.expediente)) : null;
+  // Con los datos del caso guardados en el expediente, la calculadora se abre ya rellenada.
+  const [lastNotif] = expMatter
+    ? await db.select({ on: matterNotifications.notifiedOn }).from(matterNotifications).where(eq(matterNotifications.matterId, expMatter.id)).orderBy(desc(matterNotifications.notifiedOn), desc(matterNotifications.id)).limit(1)
+    : [];
+  const sp = withCasePrefill(rawSp, expMatter ? { ...expMatter, lastNotified: lastNotif?.on } : null);
   const exp = expMatter ? { id: expMatter.id, label: `${expMatter.number} · ${expMatter.title}` } : null;
   const expBanner = exp && (
     <p className="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-sm text-ink-800" data-testid="desde-expediente">
@@ -185,6 +191,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
           ← Todas las herramientas
         </Link>
       </p>
+      <CalcMemory toolId={only} restore={!rawSp.calc && !exp} />
       {expBanner}
       <div className="grid gap-6">
         {only === "liquidacion" && (

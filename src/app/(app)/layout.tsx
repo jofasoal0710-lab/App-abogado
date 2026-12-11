@@ -9,6 +9,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { TimePromptHost } from "./agenda/complete-control";
 import { config } from "@/lib/config";
 import { can } from "@/lib/permissions";
 import { pendingIntakeCount } from "@/lib/intake-db";
@@ -90,6 +91,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <TimerBar user={user} />
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">{children}</main>
         <AssistantChat />
+        <TimePromptHost />
         <Suspense fallback={null}>
           <TourRunner autoStart={autoTour} />
         </Suspense>

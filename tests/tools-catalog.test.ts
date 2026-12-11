@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanToolIds, filterTools, getTool, pushRecent, resultNote, toggleFavorite, toolForArea, toolFromParams, TOOLS } from "../src/lib/tools-catalog";
+import { cleanToolIds, filterTools, getTool, pushRecent, resultNote, toggleFavorite, toolForArea, toolFromParams, TOOLS, withCasePrefill } from "../src/lib/tools-catalog";
 
 describe("catálogo de herramientas", () => {
   it("ids únicos", () => {
@@ -52,5 +52,17 @@ describe("conexión con el expediente", () => {
     const n = resultNote("Vencimiento de un plazo procesal", "10/12/2026", "Vence el  15/12/2026\n\n\n\nCPC art. 30.5  \n");
     expect(n).toBe("Cálculo «Vencimiento de un plazo procesal» (10/12/2026), orientativo: revisar en cada caso.\n\nVence el 15/12/2026\n\nCPC art. 30.5");
     expect(resultNote("x", "y", "a".repeat(20000)).length).toBe(10000);
+  });
+});
+
+describe("datos del caso en las calculadoras", () => {
+  const data = { workStartedOn: "2020-02-01", workEndedOn: "2026-11-30", monthlySalaryCents: 45000050, alimonyCents: 12500000, lastNotified: "2026-12-07" };
+  it("rellena lo que falta antes del primer cálculo", () => {
+    expect(withCasePrefill({ h: "liquidacion" }, data)).toMatchObject({ ingreso: "2020-02-01", salida: "2026-11-30", salario: "450000.50", cuota: "125000", notificado: "2026-12-07" });
+  });
+  it("lo escrito por el usuario manda y tras calcular no se toca", () => {
+    expect(withCasePrefill({ salario: "1" }, data).salario).toBe("1");
+    expect(withCasePrefill({ calc: "liquidacion" }, data)).toEqual({ calc: "liquidacion" });
+    expect(withCasePrefill({ h: "plazo" }, null)).toEqual({ h: "plazo" });
   });
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CompleteControl, PostponeButton } from "../agenda/complete-control";
 import { CountUp } from "@/components/count-up";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { BarList, Columns, Donut } from "@/components/charts";
@@ -210,8 +211,9 @@ async function Proximos({ user }: { user: CurrentUser }) {
             const d = new Date(e.startsAt);
             const isToday = dayKey(e.startsAt) === today;
             return (
-              <li key={e.id}>
-                <Link href={e.matterId ? `/expedientes/${e.matterId}?tab=agenda` : "/agenda"} className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-ink-50">
+              <li key={e.id} className="flex flex-wrap items-center gap-2 pl-2" data-testid="proximo">
+                <CompleteControl id={e.id} completed={e.completed} matterId={e.matterId} title={e.title} />
+                <Link href={e.matterId ? `/expedientes/${e.matterId}?tab=agenda` : "/agenda"} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-ink-50">
                   <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${isToday ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-800"}`}>
                     <span className="font-serif text-lg font-semibold tabular-nums">{d.getDate()}</span>
                     <span className="text-[10px] font-medium">{d.toLocaleDateString(appLocale(), { month: "short" }).replace(".", "")}</span>
@@ -227,6 +229,7 @@ async function Proximos({ user }: { user: CurrentUser }) {
                     </span>
                   </span>
                 </Link>
+                {(e.kind === "tarea" || e.kind === "reunion") && <PostponeButton id={e.id} title={e.title} />}
               </li>
             );
           })}
@@ -240,7 +243,7 @@ async function Proximos({ user }: { user: CurrentUser }) {
 
 async function MisTareas({ user }: { user: CurrentUser }) {
   const rows = await db
-    .select({ id: events.id, title: events.title, status: events.status, priority: events.priority, startsAt: events.startsAt, matterNumber: matters.number })
+    .select({ id: events.id, title: events.title, status: events.status, priority: events.priority, startsAt: events.startsAt, matterId: events.matterId, matterNumber: matters.number })
     .from(events)
     .leftJoin(matters, eq(matters.id, events.matterId))
     .where(and(eq(events.kind, "tarea"), eq(events.assignedId, user.id), ne(events.status, "hecha"), matterAccessSql(user, events.matterId, { orNone: true })))
@@ -268,8 +271,9 @@ async function MisTareas({ user }: { user: CurrentUser }) {
             const due = todayISO(t.startsAt);
             const st = dueState(due, today, false);
             return (
-              <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <span className="min-w-0">
+              <li key={t.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid="mi-tarea">
+                <CompleteControl id={t.id} completed={false} matterId={t.matterId} title={t.title} />
+                <span className="min-w-0 flex-1">
                   <Link href={`/agenda/${t.id}/editar?returnTo=${encodeURIComponent("/")}`} className="block truncate font-medium text-ink-900 hover:text-brand-700">
                     {t.title}
                   </Link>
@@ -282,6 +286,7 @@ async function MisTareas({ user }: { user: CurrentUser }) {
                 <span className={`shrink-0 text-xs ${st === "vencida" ? "font-semibold text-red-700" : st === "hoy" ? "font-semibold text-amber-700" : "text-ink-500"}`}>
                   {st === "vencida" ? "vencida" : st === "hoy" ? "hoy" : formatDate(due)}
                 </span>
+                <PostponeButton id={t.id} title={t.title} />
               </li>
             );
           })}

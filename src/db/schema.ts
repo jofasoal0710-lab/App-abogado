@@ -213,6 +213,11 @@ export const matters = pgTable(
     portalShared: boolean("portal_shared").notNull().default(false),
     /** Aviso cuando la provisión de fondos baja de este saldo (céntimos). Null = sin aviso. */
     fundsMinCents: bigint("funds_min_cents", { mode: "number" }),
+    /** Datos del caso para abrir las calculadoras ya rellenadas (todos opcionales). */
+    workStartedOn: date("work_started_on"),
+    workEndedOn: date("work_ended_on"),
+    monthlySalaryCents: bigint("monthly_salary_cents", { mode: "number" }),
+    alimonyCents: bigint("alimony_cents", { mode: "number" }),
     openedAt: date("opened_at").notNull().default(sql`current_date`),
     closedAt: date("closed_at"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -304,6 +309,23 @@ export const matterNotes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("matter_notes_matter_idx").on(t.matterId)],
+).enableRLS();
+
+/** «Llegó una notificación»: qué se notificó y cuándo; de aquí salen los plazos propuestos. */
+export const matterNotifications = pgTable(
+  "matter_notifications",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    notifiedOn: date("notified_on").notNull(),
+    kind: text().notNull(),
+    detail: text(),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("matter_notifications_matter_idx").on(t.matterId, t.notifiedOn)],
 ).enableRLS();
 
 export const events = pgTable(

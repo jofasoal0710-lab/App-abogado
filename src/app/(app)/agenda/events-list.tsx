@@ -7,7 +7,8 @@ import { dayKey, daysUntil, formatDate, formatTime, todayISO } from "@/lib/dates
 import { countdown, URGENCY, urgencyOf } from "@/lib/deadlines";
 import { eventKindLabels } from "@/lib/labels";
 import { HEARING_MODES } from "@/lib/hearings";
-import { deleteEventAction, toggleEventAction } from "./actions";
+import { deleteEventAction } from "./actions";
+import { CompleteControl, PostponeButton } from "./complete-control";
 
 export type EventRow = {
   id: number;
@@ -47,17 +48,7 @@ export function EventsList({
         return (
           <li key={e.id} className="relative flex flex-wrap items-start gap-3 py-3 pl-6 pr-5">
             <span className={`absolute inset-y-2 left-2 w-1 rounded-full ${u.bar}`} aria-hidden="true" />
-            <form action={toggleEventAction.bind(null, e.id)}>
-              <button
-                aria-label={e.completed ? "Marcar como pendiente" : "Marcar como completado"}
-                title={e.completed ? "Marcar como pendiente" : "Marcar como completado"}
-                className={`relative mt-0.5 flex h-5 w-5 items-center before:absolute before:-inset-3 before:content-[''] justify-center rounded border text-xs ${
-                  e.completed ? "border-emerald-600 bg-emerald-600 text-white" : "border-ink-300 bg-surface text-transparent hover:border-brand-500"
-                }`}
-              >
-                ✓
-              </button>
-            </form>
+            <CompleteControl id={e.id} completed={e.completed} matterId={e.matterId} title={e.title} />
             <div className="min-w-0 flex-1">
               <p className={e.completed ? "text-ink-500 line-through" : "font-medium text-ink-900"}>
                 {e.title}
@@ -90,6 +81,7 @@ export function EventsList({
                   Unirse
                 </a>
               )}
+              {!e.completed && (e.kind === "tarea" || e.kind === "reunion") && <PostponeButton id={e.id} title={e.title} />}
               <Badge kind="event" value={e.kind} label={eventKindLabels[e.kind]} />
               <Link className="btn-ghost btn-sm" href={`/agenda/${e.id}/editar?returnTo=${encodeURIComponent(returnTo)}`}>
                 Editar

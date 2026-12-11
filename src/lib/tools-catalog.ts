@@ -111,3 +111,24 @@ export function resultNote(toolTitle: string, calculatedOn: string, resultText: 
     .trim();
   return `Cálculo «${toolTitle}» (${calculatedOn}), orientativo: revisar en cada caso.\n\n${body}`.slice(0, 10000);
 }
+
+export type CaseData = { workStartedOn?: string | null; workEndedOn?: string | null; monthlySalaryCents?: number | null; alimonyCents?: number | null; lastNotified?: string | null };
+
+/**
+ * Valores iniciales de las calculadoras a partir de los datos del expediente. Solo rellena lo que falta
+ * en la dirección (lo que escribió el usuario manda) y solo antes del primer cálculo.
+ */
+export function withCasePrefill<T extends Record<string, string | undefined>>(sp: T, data: CaseData | null): T {
+  if (!data || sp.calc) return sp;
+  const amount = (c?: number | null) => (c == null ? undefined : (c / 100).toFixed(2).replace(/\.00$/, ""));
+  const fill: Record<string, string | undefined> = {
+    ingreso: data.workStartedOn ?? undefined,
+    salida: data.workEndedOn ?? undefined,
+    salario: amount(data.monthlySalaryCents),
+    cuota: amount(data.alimonyCents),
+    notificado: data.lastNotified ?? undefined,
+  };
+  const out: Record<string, string | undefined> = { ...sp };
+  for (const [k, v] of Object.entries(fill)) if (v && !out[k]) out[k] = v;
+  return out as T;
+}

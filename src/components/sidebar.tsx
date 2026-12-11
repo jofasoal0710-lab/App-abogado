@@ -7,6 +7,7 @@ import { logoutAction } from "@/app/login/actions";
 import { toggleDarkAction } from "@/app/(app)/cuenta/theme-actions";
 import { openCommandPalette, SearchButton } from "./command-palette";
 import { Icon, type IconName } from "./icons";
+import { QuickAdd } from "./quick-add";
 
 export type NavItem = { href: string; label: string; icon: IconName; /** Otras rutas que cuentan como esta sección. */ also?: string[]; /** Contador (p. ej. tareas abiertas); rojo si `alert`. */ badge?: number; alert?: boolean; /** Qué cuenta el contador, para lectores de pantalla («abiertas», «pendientes»). */ badgeLabel?: string };
 export type NavGroup = { title: string | null; items: NavItem[] };
@@ -89,6 +90,9 @@ export function Sidebar({
       </Link>
       <div className="mx-3 mb-3" data-tour="buscar">
         <SearchButton className="flex w-full items-center gap-2 rounded-lg bg-side-hover px-3 py-2 text-sm text-side-fg ring-1 ring-inset ring-current/15 hover:text-side-fg" />
+      </div>
+      <div className="mx-3 mb-3" data-testid="nuevo-lateral">
+        <QuickAdd />
       </div>
       <nav
         aria-label="Principal"
@@ -183,6 +187,9 @@ export function Sidebar({
         <Link href="/" className="min-w-0 flex-1 truncate font-serif text-base font-semibold text-ink-900" title={firmName} aria-label={`${firmName}: ir al panel`}>
           {firmShortName ?? firmName}
         </Link>
+        <span data-testid="nuevo-movil">
+          <QuickAdd compact />
+        </span>
         <button type="button" onClick={openCommandPalette} className="btn-ghost" aria-label="Buscar" data-tour="buscar">
           <Icon name="buscar" className="h-5 w-5" />
         </button>

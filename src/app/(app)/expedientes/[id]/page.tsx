@@ -26,7 +26,7 @@ import { UploadForm } from "../../documentos/upload-form";
 import { EventsList } from "../../agenda/events-list";
 import { TimeEntriesTable } from "../../horas/time-entries-table";
 import { TimeEntryForm } from "../../horas/time-entry-form";
-import { addNoteAction, changeStatusAction, deleteMatterAction, deleteNoteAction } from "../actions";
+import { addNoteAction, changeStatusAction, deleteMatterAction, deleteNoteAction, saveCaseDataAction } from "../actions";
 import { addMemberAction, removeMemberAction, setVisibilityAction } from "../access-actions";
 import { READ_VERBS } from "@/lib/read-audit";
 import { BillingTab } from "./billing-tab";
@@ -70,7 +70,7 @@ export default async function MatterPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string }>;
+  searchParams: Promise<{ tab?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string }>;
 }) {
   const user = await requireUser();
   const id = Number((await params).id);
@@ -175,6 +175,9 @@ export default async function MatterPage({
             >
               Calcular
             </Link>
+            <Link href={`${base}/mensaje`} className="btn-secondary" data-testid="mensaje-cliente">
+              Mensaje al cliente
+            </Link>
             <Link href={`${base}/editar`} className="btn-secondary">
               Editar
             </Link>
@@ -205,6 +208,12 @@ export default async function MatterPage({
       {sp.plantilla && Number(sp.plantilla) > 0 && (
         <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           Se crearon {Number(sp.plantilla)} pasos de la plantilla en el control de plazos.
+        </p>
+      )}
+      {sp.notificacion !== undefined && /^\d+$/.test(sp.notificacion) && (
+        <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-testid="notificacion-guardada">
+          Notificación registrada.{" "}
+          {Number(sp.notificacion) === 0 ? "No se agregó ningún plazo." : Number(sp.notificacion) === 1 ? "Se agregó 1 plazo a Control de plazos." : `Se agregaron ${Number(sp.notificacion)} plazos a Control de plazos.`}
         </p>
       )}
       {sp.error === "last_holder" && (
@@ -273,6 +282,27 @@ export default async function MatterPage({
               <p className="whitespace-pre-wrap text-sm text-ink-700">{matter.description}</p>
             </>
           )}
+          <details className="mt-6 border-t border-ink-100 pt-4" data-testid="datos-caso" open={!!(matter.workStartedOn || matter.monthlySalaryCents || matter.alimonyCents)}>
+            <summary className="cursor-pointer font-medium text-ink-800">Datos para los cálculos</summary>
+            <p className="mt-1 text-sm text-ink-500">Opcionales. Las calculadoras que abras desde este expediente se rellenan con ellos.</p>
+            <ActionForm action={saveCaseDataAction.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Fecha de ingreso (laboral)">
+                <input className="input" type="date" name="ingreso" defaultValue={matter.workStartedOn ?? ""} />
+              </Field>
+              <Field label="Fecha de salida (laboral)">
+                <input className="input" type="date" name="salida" defaultValue={matter.workEndedOn ?? ""} />
+              </Field>
+              <Field label="Salario mensual (₡)">
+                <input className="input" name="salario" inputMode="decimal" defaultValue={matter.monthlySalaryCents != null ? String(matter.monthlySalaryCents / 100) : ""} />
+              </Field>
+              <Field label="Cuota de pensión (₡)">
+                <input className="input" name="cuota" inputMode="decimal" defaultValue={matter.alimonyCents != null ? String(matter.alimonyCents / 100) : ""} />
+              </Field>
+              <div className="sm:col-span-2 lg:col-span-4">
+                <SubmitButton>Guardar datos</SubmitButton>
+              </div>
+            </ActionForm>
+          </details>
         </section>
       )}
 
@@ -494,6 +524,9 @@ async function AgendaTab({ matterId, base }: { matterId: number; base: string })
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-5 py-3">
         <h2 className="font-serif text-lg font-semibold">Plazos y eventos</h2>
         <div className="flex flex-wrap gap-2">
+          <Link href={`${base}/notificacion`} className="btn-primary btn-sm" data-testid="llego-notificacion">
+            Llegó una notificación
+          </Link>
           <Link href={`/tareas?expediente=${matterId}`} className="btn-secondary btn-sm">
             Tablero de tareas
           </Link>

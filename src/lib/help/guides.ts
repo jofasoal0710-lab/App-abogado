@@ -160,6 +160,8 @@ export const GUIDES: Guide[] = [
     howTo: [
       { title: "Personalizar el panel", steps: ["Pulsa «Personalizar panel».", "Arrastra los widgets para cambiar el orden (o usa las flechas ↑ ↓).", "Cambia el tamaño: pequeño (un tercio), mediano (dos tercios) o ancho.", "Quita los que no uses con ✕ y añade otros en «Añadir widgets», abajo.", "Pulsa «Listo». Si quieres volver al diseño original, usa «Restaurar el panel original»."] },
       { title: "Ver lo de esta semana", steps: ["Mira el widget «Mis próximos 14 días» o pulsa «Mis tareas» arriba.", "El aviso en amarillo de plazos vencidos te lleva directamente a ellos."] },
+      { title: "Completar o posponer sin abrir nada", steps: ["Marca la casilla ✓ de un plazo o tarea para darlo por hecho.", "Si es de un expediente, la app pregunta «¿Cuánto tiempo te llevó?»: elige 15 min, 30 min, 1 h, 2 h u otra duración, o «No registrar».", "En tareas y reuniones, «Mañana» las pasa al día siguiente. Los plazos y las audiencias no se posponen."] },
+      { title: "Crear algo desde cualquier pantalla", steps: ["Pulsa «+ Nuevo» (bajo el buscador; en el teléfono, el «+» de arriba).", "Dentro de un expediente, lo que crees queda ligado a él: notificación, plazo, tarea, nota u horas."] },
     ],
     tips: ["Cada persona tiene su propio panel: lo que personalices no cambia el de los demás.", "Los widgets de facturación solo los ve quien tiene permiso para ver facturas."],
     keywords: "inicio resumen widgets personalizar tablero",
@@ -187,7 +189,7 @@ export const GUIDES: Guide[] = [
     key: "expediente",
     title: "Ficha del expediente",
     group: "Trabajo diario",
-    match: /^\/expedientes\/\d+(\/editar|\/plantilla)?$/,
+    match: /^\/expedientes\/\d+(\/editar|\/plantilla|\/notificacion|\/mensaje)?$/,
     summary: "Todo lo de un asunto en un solo sitio, organizado en pestañas: notas, escritos, documentos, agenda, leyes citadas, horas, cobro, facturas y acceso.",
     tour: "expediente",
     howTo: [
@@ -198,10 +200,13 @@ export const GUIDES: Guide[] = [
       { title: "Registrar horas o usar el cronómetro", steps: ["Pestaña «Horas»: anota la duración y lo que hiciste.", "O pulsa «Iniciar cronómetro» y detenlo al terminar: las horas se registran solas."] },
       { title: "Provisión de fondos del cliente", steps: ["Pestaña «Cobro» → sección de provisión de fondos.", "Registra los depósitos del cliente, los gastos que pagas con ellos y las devoluciones.", "Puedes fijar un saldo mínimo para recibir aviso cuando baje y descargar el recibo de cada movimiento."] },
       { title: "Dar acceso a otra persona", steps: ["Pestaña «Acceso» (en «Más»).", "Cambia la visibilidad o añade miembros. Cada cambio queda en el historial."] },
+      { title: "Llegó una notificación", steps: ["Pestaña «Agenda» → «Llegó una notificación» (o «+ Nuevo» en el menú).", "Elige qué se notificó y la fecha: la app propone los plazos que corren (revocatoria, apelación, contestación…) con su artículo, contados en días hábiles con feriados.", "Marca los que quieras, ajusta los títulos y guarda: quedan en Control de plazos a las 16:00 del último día."] },
+      { title: "Datos para los cálculos", steps: ["En «Resumen», abre «Datos para los cálculos» y anota fechas de ingreso y salida, salario o cuota de pensión.", "Las calculadoras que abras con «Calcular» desde el expediente salen ya rellenadas; la última notificación registrada se usa como fecha de notificación."] },
+      { title: "Mensaje al cliente", steps: ["Pulsa «Mensaje al cliente» en la ficha.", "La app redacta un texto con el estado del caso y la próxima audiencia; ajústalo y cópialo, o ábrelo en WhatsApp o en el correo. No se envía ni se guarda nada."] },
       { title: "Cambiar el estado", steps: ["Usa el selector de estado de la ficha: abierto, en curso, en espera, cerrado o archivado.", "O díselo al asistente: «pasa el EXP-2026-0001 a en espera»."] },
     ],
     tips: ["El asistente recuerda el expediente del que hablas: después de preguntar por uno, puedes decir «registra 1 hora en ese expediente».", "La pestaña «Normativa» guarda las leyes citadas y se usan solas como fundamento de derecho en los escritos."],
-    keywords: "ficha pestañas notas escritos documentos agenda horas cobro facturas acceso cronometro provision fondos estado",
+    keywords: "ficha pestañas notas escritos documentos agenda horas cobro facturas acceso cronometro provision fondos estado notificacion plazos mensaje cliente whatsapp datos calculos salario",
   },
   {
     key: "contestar",

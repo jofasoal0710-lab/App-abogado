@@ -42,3 +42,18 @@ export function countdown(dateISO: string, todayISO: string, days: number, compl
   const hab = businessDaysUntil(todayISO, dateISO);
   return hab === days ? `faltan ${days} días` : `faltan ${hab} ${hab === 1 ? "día hábil" : "días hábiles"} (${days} naturales)`;
 }
+
+/**
+ * «Posponer»: solo tareas y reuniones. Los plazos legales y las audiencias no se mueven (los fija la ley
+ * o el despacho judicial); para eso está editar el evento.
+ */
+export const POSTPONABLE_KINDS = ["tarea", "reunion"] as const;
+export function postponeTarget(kind: string, startsAt: Date, endsAt: Date | null, days = 1): { startsAt: Date; endsAt: Date | null } | null {
+  if (!(POSTPONABLE_KINDS as readonly string[]).includes(kind) || !Number.isInteger(days) || days < 1 || days > 30) return null;
+  const shift = (d: Date) => {
+    const n = new Date(d);
+    n.setDate(n.getDate() + days); // misma hora local, aunque cambie el horario de verano
+    return n;
+  };
+  return { startsAt: shift(startsAt), endsAt: endsAt ? shift(endsAt) : null };
+}
