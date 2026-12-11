@@ -6,7 +6,7 @@
  * Lo que se guarda para aprender es la pregunta «enmascarada»: sin tildes, sin números, sin números
  * de expediente y sin palabras que no sean del español (así no quedan nombres propios ni cédulas).
  */
-import { expRef, matchTemplate, normalize, subject, type Intent } from "./assistant-intent";
+import { expRef, matchTemplate, normalize, stripCourtesy, subject, type Intent } from "./assistant-intent";
 
 /** Tipos de pregunta que el asistente puede aprender (lo que la persona elige en «¿Qué buscabas?»). */
 export const LEARNABLE = {
@@ -152,7 +152,9 @@ const STOP = new Set(
  * y solo palabras del español o del vocabulario del asistente (así desaparecen nombres y apellidos).
  */
 export function maskQuestion(text: string, keep: (w: string) => boolean, drop: (w: string) => boolean = () => false, fix: (w: string) => string | null = () => null): string {
-  const n = normalize(text.slice(0, 300))
+  // Las muletillas («oiga», «licenciado,») y las cortesías del final («por favor») no dicen qué se pide.
+  const n = normalize(stripCourtesy(text.slice(0, 300)))
+    .replace(/\s+(por favor|porfa|porfis|gracias|muchas gracias)$/, "")
     .replace(/\S+@\S+/g, " ")
     .replace(/\bexp(?:ediente)?[\s-]*\d{4}[\s-]*\d{1,4}\b/g, " expref ")
     .replace(/\b20\d{2}-\d{1,4}\b/g, " expref ")

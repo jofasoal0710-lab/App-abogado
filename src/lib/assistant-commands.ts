@@ -485,7 +485,9 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
   // --- Tareas y recordatorios ---
   const taskWord = /\b(tarea|tareas|pendiente|recordatorio|to ?do)\b/;
   const remind = /\b(recuerdame|recordarme|recordame|avisame|no me dejes olvidar)\b/;
-  if ((taskWord.test(head) && new RegExp(String.raw`\b${CREATE}\b|\basigna\w*|\bencarga\w*`).test(head)) || remind.test(head) || /^(?:tarea|recordatorio|pendiente)\b/.test(n)) {
+  // «Recordame qué cosas vencen el viernes» es una pregunta, no un recordatorio por crear.
+  const askedNotCreate = /\b(recuerdame|recordame|recordarme|recordar|dime|decime)\s+(que|cuales)\s+(cosas|plazos|audiencias|tareas|pendientes|tengo|hay|vencen|vence|se me|hacen falta|me faltan)\b/.test(n);
+  if (!askedNotCreate && ((taskWord.test(head) && new RegExp(String.raw`\b${CREATE}\b|\basigna\w*|\bencarga\w*`).test(head)) || remind.test(head) || /^(?:tarea|recordatorio|pendiente)\b/.test(n))) {
     const date = takeDate(m, today);
     const time = takeTime(m);
     const matter = takeMatter(m, { allowText: true });
