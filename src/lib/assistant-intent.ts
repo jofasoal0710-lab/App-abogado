@@ -72,7 +72,7 @@ export function matchTemplate(n: string): string | null {
   return null;
 }
 
-function expRef(n: string): string | null {
+export function expRef(n: string): string | null {
   const exp = /\bexp(?:ediente)?[\s-]*(\d{4})[\s-]*(\d{1,4})\b/.exec(n) ?? /\b(20\d{2})-(\d{1,4})\b/.exec(n);
   return exp ? `EXP-${exp[1]}-${exp[2].padStart(4, "0")}` : null;
 }

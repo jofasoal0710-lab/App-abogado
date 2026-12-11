@@ -64,6 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         ...(can(user, "recordatorios.gestionar") ? [{ href: "/recordatorios", label: "Recordatorios", icon: "recordatorios" } satisfies NavItem] : []),
         ...(can(user, "equipo.gestionar") ? [{ href: "/equipo", label: "Equipo", icon: "equipo" } satisfies NavItem] : []),
+        ...(can(user, "equipo.gestionar") ? [{ href: "/asistente/aprendizaje", label: "Aprendizaje del asistente", icon: "conocimiento" } satisfies NavItem] : []),
         ...(can(user, "seguridad.ver") ? [{ href: "/seguridad", label: "Seguridad", icon: "seguridad" } satisfies NavItem] : []),
         { href: "/cuenta", label: "Mi cuenta", icon: "cuenta" },
         { href: "/ayuda", label: "Ayuda", icon: "ayuda" },

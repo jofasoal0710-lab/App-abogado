@@ -453,6 +453,20 @@ export const GUIDES: Guide[] = [
     keywords: "recordatorio aviso correo email smtp",
   },
   {
+    key: "aprendizaje",
+    title: "Aprendizaje del asistente",
+    group: "Administración",
+    match: /^\/asistente\/aprendizaje/,
+    href: "/asistente/aprendizaje",
+    permission: "equipo.gestionar",
+    summary: "Lo que el asistente ha aprendido de las correcciones del despacho y cuántas respuestas resultan útiles. Todo queda dentro de la app.",
+    howTo: [
+      { title: "Enseñar al asistente", steps: ["En el chat, pulsa 👎 debajo de una respuesta que no era lo que buscabas.", "Elige qué buscabas: el asistente responde de nuevo y lo recuerda para la próxima vez que alguien pregunte algo parecido."] },
+      { title: "Corregir u olvidar algo aprendido", steps: ["En la lista «Lo aprendido», cambia el tipo de pregunta con «Cambiar» o quítalo con «Olvidar».", "«Olvidar todo lo aprendido» deja el asistente como al principio."] },
+    ],
+    keywords: "asistente aprender aprendizaje machine learning inteligencia correccion pulgar valoracion chatbot",
+  },
+  {
     key: "equipo",
     title: "Equipo y roles",
     group: "Administración",

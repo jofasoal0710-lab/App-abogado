@@ -34,25 +34,70 @@ import { parseCommand } from "./assistant-commands";
 import { commandAnswer, type ChatContext, type Proposal } from "./assistant-exec";
 import { spanishWordCheck } from "./spellcheck";
 import { urgencyOf, type Urgency } from "./deadlines";
+import { classify, CONFIDENT, intentFromKind, LEARNABLE, learnableOf, recall, SUGGEST, type LearnableKind } from "./assistant-learning";
+import { getModel, maskForClassify } from "./assistant-memory";
 
 export type AssistantItem = { label: string; detail?: string; href?: string; urgency?: Urgency };
-export type AssistantAnswer = { text: string; items?: AssistantItem[]; suggestions?: string[]; proposal?: Proposal; context?: ChatContext };
+/** Cómo se entendió la pregunta (para valorar la respuesta y corregirla: «¿Qué buscabas?»). */
+export type AnswerMeta = { kind: string; via: "reglas" | "aprendido" | "modelo" };
+export type AssistantAnswer = {
+  text: string;
+  items?: AssistantItem[];
+  suggestions?: string[];
+  proposal?: Proposal;
+  context?: ChatContext;
+  meta?: AnswerMeta;
+  /** Tipos de pregunta probables cuando no está claro qué se busca. */
+  choices?: { kind: LearnableKind; label: string }[];
+};
 
 const ACTIVE = ["abierto", "en_curso", "en_espera"] as const;
 const HELP_SUGGESTIONS = ["Resumen", "Plazos de esta semana", "Facturas pendientes", "Expedientes activos"];
 const NO_BILLING = "No tienes permiso para ver la facturación.";
 
 /** Responde a una pregunta con los datos que la persona puede ver (mismas reglas que el resto de la app). */
-export async function answer(user: CurrentUser, question: string, ctx: ChatContext = {}): Promise<AssistantAnswer> {
+export async function answer(user: CurrentUser, question: string, ctx: ChatContext = {}, opts: { force?: LearnableKind } = {}): Promise<AssistantAnswer> {
   // 1) ¿Es una orden que se puede ejecutar desde el chat? (crear tarea, registrar horas, cronómetro…)
-  const command = parseCommand(question, todayISO(), { isWord: await spanishWordCheck() });
-  if (command) return commandAnswer(user, command, ctx);
+  const command = opts.force ? null : parseCommand(question, todayISO(), { isWord: await spanishWordCheck() });
+  if (command) {
+    const r = await commandAnswer(user, command, ctx);
+    return r.proposal ? r : { ...r, meta: { kind: "orden", via: "reglas" } };
+  }
   // «¿y sus plazos?», «estado de ese expediente»: lo que se refiere al expediente de la conversación.
   if (ctx.matterNumber && /\b(ese|este|dicho|el mismo) (expediente|caso|asunto)\b|^(?:y )?(?:sus|su) /i.test(normalize(question)) && !/\bexp/.test(normalize(question).replace(/\b(ese|este|dicho|el mismo) expediente\b/, ""))) {
     question = `${question} ${ctx.matterNumber}`;
   }
-  const intent = parseIntent(question);
+  // 2) Reglas, y después lo aprendido: una corrección del despacho para una pregunta casi igual manda;
+  //    si las reglas no reconocen la pregunta, decide el clasificador (o propone opciones).
+  let intent = parseIntent(question);
+  let via: AnswerMeta["via"] = "reglas";
+  let choices: AssistantAnswer["choices"];
+  if (opts.force) {
+    intent = intentFromKind(opts.force, question);
+    via = "aprendido";
+  } else {
+    const model = await getModel();
+    const masked = await maskForClassify(question);
+    const remembered = recall(model, masked);
+    const greeting = intent.kind === "ayuda" && normalize(question).split(" ").length <= 3;
+    if (remembered && remembered !== learnableOf(intent) && !greeting) {
+      intent = intentFromKind(remembered, question);
+      via = "aprendido";
+    } else if (intent.kind === "buscar" || (intent.kind === "ayuda" && !greeting)) {
+      const guesses = classify(model, masked);
+      const top = guesses[0];
+      if (top && top.p >= CONFIDENT && top.kind !== "buscar") {
+        intent = intentFromKind(top.kind, question);
+        via = "modelo";
+      } else {
+        const opts2 = guesses.filter((g) => g.p >= SUGGEST && g.kind !== "buscar").slice(0, 3);
+        if (opts2.length) choices = opts2.map((g) => ({ kind: g.kind, label: LEARNABLE[g.kind] }));
+      }
+    }
+  }
   const res = await route(user, question, intent);
+  res.meta = { kind: learnableOf(intent) ?? intent.kind, via };
+  if (choices && !res.proposal) res.choices = choices;
   // Recuerda el expediente del que se habla, para las órdenes siguientes («crea una tarea en ese expediente»).
   if (!res.context) {
     const href = res.items?.find((i) => /^\/expedientes\/\d+/.test(i.href ?? ""))?.href;
@@ -63,7 +108,10 @@ export async function answer(user: CurrentUser, question: string, ctx: ChatConte
   // quizá era una pregunta para la base de conocimiento. (Nunca con expedientes: un «no encuentro»
   // ahí es la respuesta correcta, también cuando es confidencial.)
   if ((intent.kind === "cliente" || intent.kind === "facturas_pendientes") && /^No (encuentro|he entendido)/.test(res.text))
-    return (await legalAnswer(user, question, { quiet: true })) ?? res;
+  {
+    const legal = await legalAnswer(user, question, { quiet: true });
+    if (legal) return { ...legal, meta: { kind: "consulta", via } };
+  }
   return res;
 }
 

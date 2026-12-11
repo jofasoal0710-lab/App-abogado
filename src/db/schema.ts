@@ -1258,3 +1258,43 @@ export const demandAnalyses = pgTable(
   (t) => [index("demand_analyses_matter_idx").on(t.matterId)],
 ).enableRLS();
 export type DemandAnalysisRow = typeof demandAnalyses.$inferSelect;
+
+/**
+ * Aprendizaje del asistente (lib/assistant-learning.ts). Solo se guarda la pregunta enmascarada
+ * (sin números, expedientes ni palabras fuera del diccionario) y el tipo de pregunta elegido.
+ */
+export const assistantExamples = pgTable(
+  "assistant_examples",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    text: text().notNull(),
+    kind: text().notNull(),
+    /** «correccion» (la persona eligió otra cosa) o «confirmado» (👍 a una respuesta deducida por el modelo). */
+    source: text().notNull(),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assistant_examples_text_idx").on(t.text)],
+).enableRLS();
+
+/** Valoraciones 👍/👎 de las respuestas, sin el texto de la pregunta: solo para medir si mejora. */
+export const assistantFeedback = pgTable(
+  "assistant_feedback",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    kind: text().notNull(),
+    /** Cómo se decidió: «reglas», «aprendido» (corrección recordada) o «modelo» (clasificador). */
+    via: text().notNull(),
+    helpful: boolean().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("assistant_feedback_date_idx").on(t.createdAt)],
+).enableRLS();
+
+export const assistantSettings = pgTable("assistant_settings", {
+  id: integer().primaryKey(),
+  /** Si está apagado, el asistente usa lo aprendido pero no guarda ejemplos nuevos. */
+  learn: boolean().notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();

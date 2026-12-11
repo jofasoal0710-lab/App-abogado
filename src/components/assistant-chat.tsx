@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { askAssistantAction, executeAssistantAction } from "@/app/(app)/asistente/actions";
+import { answerAsKindAction, askAssistantAction, executeAssistantAction, rateAnswerAction } from "@/app/(app)/asistente/actions";
+import { LEARNABLE, LEARNABLE_KINDS, type LearnableKind } from "@/lib/assistant-learning";
 import type { AssistantAnswer } from "@/lib/assistant";
 import type { ChatContext, Proposal } from "@/lib/assistant-exec";
 import { URGENCY } from "@/lib/deadlines";
 
-type Message = ({ from: "yo" } & { text: string }) | ({ from: "asistente"; done?: boolean } & AssistantAnswer);
+type Message =
+  | ({ from: "yo" } & { text: string })
+  | ({ from: "asistente"; done?: boolean; question?: string; rated?: "si" | "no" | "corregido" } & AssistantAnswer);
 
 const START: Message = {
   from: "asistente",
@@ -125,7 +128,28 @@ export function AssistantChat() {
     startTransition(async () => {
       const res = await askAssistantAction(q, context);
       if (res.context) setContext(res.context);
-      setMessages((m) => [...m, { from: "asistente", ...res }]);
+      setMessages((m) => [...m, { from: "asistente", ...res, question: q }]);
+    });
+  }
+
+  /** 👍 / 👎: se guarda la valoración; con 👎 se pregunta qué se buscaba. */
+  function rate(index: number, helpful: boolean) {
+    const msg = messages[index];
+    if (msg.from !== "asistente" || !msg.meta) return;
+    setMessages((m) => m.map((x, i) => (i === index ? { ...x, rated: helpful ? "si" : "no" } : x)));
+    void rateAnswerAction(msg.question ?? "", msg.meta.kind, msg.meta.via, helpful);
+  }
+
+  /** «Buscaba esto otro»: responde de nuevo con ese tipo de pregunta y el asistente lo aprende. */
+  function correct(index: number, kind: LearnableKind) {
+    const msg = messages[index];
+    if (msg.from !== "asistente" || !msg.question || pending) return;
+    const q = msg.question;
+    setMessages((m) => [...m.map((x, i) => (i === index ? { ...x, rated: "corregido" as const, choices: undefined } : x)), { from: "yo", text: `Buscaba: ${LEARNABLE[kind]}` }]);
+    startTransition(async () => {
+      const res = await answerAsKindAction(q, kind, context);
+      if (res.context) setContext(res.context);
+      setMessages((m) => [...m, { from: "asistente", ...res, question: q, rated: "corregido" }]);
     });
   }
 
@@ -200,6 +224,48 @@ export function AssistantChat() {
                       </ul>
                     )}
                   </div>
+                  {m.choices && m.choices.length > 0 && i === messages.length - 1 && !m.rated && (
+                    <div className="space-y-1" data-testid="asistente-opciones">
+                      <p className="text-xs text-ink-600">¿Buscabas alguna de estas cosas? Elige una y lo aprenderé.</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {m.choices.map((c) => (
+                          <button key={c.kind} onClick={() => correct(i, c.kind)} className="rounded-full border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800 hover:bg-brand-100">
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {m.meta && i === messages.length - 1 && !pending && (
+                    <div className="text-xs text-ink-600" data-testid="asistente-valorar">
+                      {m.rated === "si" ? (
+                        <p>Gracias. Lo tendré en cuenta.</p>
+                      ) : m.rated === "corregido" ? (
+                        <p>Aprendido: la próxima vez responderé así a esa pregunta.</p>
+                      ) : m.rated === "no" ? (
+                        <div className="space-y-1" data-testid="asistente-que-buscabas">
+                          <p>¿Qué buscabas? Lo recordaré para la próxima vez.</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {LEARNABLE_KINDS.filter((k) => k !== m.meta?.kind).map((k) => (
+                              <button key={k} onClick={() => correct(i, k)} className="rounded-full border border-ink-200 bg-surface px-2.5 py-1 font-medium text-ink-700 hover:bg-ink-100">
+                                {LEARNABLE[k]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="flex items-center gap-1">
+                          ¿Te sirvió?
+                          <button onClick={() => rate(i, true)} className="rounded-md px-1.5 py-0.5 text-base hover:bg-ink-100" aria-label="Sí, me sirvió" title="Me sirvió">
+                            👍
+                          </button>
+                          <button onClick={() => rate(i, false)} className="rounded-md px-1.5 py-0.5 text-base hover:bg-ink-100" aria-label="No, buscaba otra cosa" title="No era eso">
+                            👎
+                          </button>
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {m.suggestions && i === messages.length - 1 && (
                     <div className="flex flex-wrap gap-1.5">
                       {m.suggestions.map((s) => (

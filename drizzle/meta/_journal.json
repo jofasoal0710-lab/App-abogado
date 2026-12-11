@@ -260,6 +260,13 @@
       "when": 1796962623388,
       "tag": "0036_notificaciones_datos_caso",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796966476840,
+      "tag": "0037_asistente_aprende",
+      "breakpoints": true
     }
   ]
 }
