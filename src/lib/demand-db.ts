@@ -18,35 +18,43 @@ export type Extracted = { ok: true; text: string; pages?: number } | { ok: false
  * Texto de un documento guardado (PDF con texto, Word .docx o .txt), sin enviarlo a ningún servicio.
  * Un PDF escaneado (solo imágenes) no tiene texto: se avisa para que se pegue el texto a mano.
  */
+/** Solo el texto (sin comprobar si «parece» una demanda). null si el formato no se puede leer. */
+export async function readDocumentText(data: Buffer, mimeType: string): Promise<{ text: string; pages?: number } | null> {
+  let text = "";
+  let pages: number | undefined;
+  // El formato se reconoce por el contenido (un .doc puede venir como «application/octet-stream»).
+  const kind = sniffDocument(data, mimeType);
+  if (kind === "pdf") {
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(data));
+    const r = await extractText(pdf, { mergePages: false });
+    pages = r.totalPages;
+    text = (r.text as string[]).join("\n\n");
+  } else if (kind === "docx") {
+    const mammoth = await import("mammoth");
+    text = (await mammoth.extractRawText({ buffer: data })).value;
+  } else if (kind === "doc") {
+    // Word 97-2003 (.doc): se lee en el servidor, sin programas externos.
+    const WordExtractor = (await import("word-extractor")).default;
+    const doc = await new WordExtractor().extract(data);
+    text = [doc.getHeaders?.({ includeFooters: false }) ?? "", doc.getBody(), doc.getFootnotes?.() ?? ""].filter(Boolean).join("\n\n");
+  } else if (kind === "rtf") {
+    text = rtfToText(data.toString("latin1"));
+  } else if (kind === "txt") {
+    text = data.toString("utf8");
+  } else {
+    return null;
+  }
+  return { text, pages };
+}
+
 export async function extractStoredText(storageKey: string, mimeType: string): Promise<Extracted> {
   const data = await readStoredFile(storageKey, MAX_FILE_BYTES);
   if (!data) return { ok: false, error: "No se pudo leer el documento (falta o supera los 20 MB)." };
   try {
-    let text = "";
-    let pages: number | undefined;
-    // El formato se reconoce por el contenido (un .doc puede venir como «application/octet-stream»).
-    const kind = sniffDocument(data, mimeType);
-    if (kind === "pdf") {
-      const { extractText, getDocumentProxy } = await import("unpdf");
-      const pdf = await getDocumentProxy(new Uint8Array(data));
-      const r = await extractText(pdf, { mergePages: false });
-      pages = r.totalPages;
-      text = (r.text as string[]).join("\n\n");
-    } else if (kind === "docx") {
-      const mammoth = await import("mammoth");
-      text = (await mammoth.extractRawText({ buffer: data })).value;
-    } else if (kind === "doc") {
-      // Word 97-2003 (.doc): se lee en el servidor, sin programas externos.
-      const WordExtractor = (await import("word-extractor")).default;
-      const doc = await new WordExtractor().extract(data);
-      text = [doc.getHeaders?.({ includeFooters: false }) ?? "", doc.getBody(), doc.getFootnotes?.() ?? ""].filter(Boolean).join("\n\n");
-    } else if (kind === "rtf") {
-      text = rtfToText(data.toString("latin1"));
-    } else if (kind === "txt") {
-      text = data.toString("utf8");
-    } else {
-      return { ok: false, error: "Solo se pueden analizar demandas en PDF, Word (.doc o .docx), RTF o texto. Si es otro formato, pega el texto." };
-    }
+    const r = await readDocumentText(data, mimeType);
+    if (!r) return { ok: false, error: "Solo se pueden analizar demandas en PDF, Word (.doc o .docx), RTF o texto. Si es otro formato, pega el texto." };
+    const { text, pages } = r;
     const words = text.split(/\s+/).filter((w) => /[a-záéíóúñ]{2}/i.test(w)).length;
     if (words < 40) {
       return { ok: false, error: "El documento casi no tiene texto: parece un escaneo (imágenes). Copia el texto de la demanda y pégalo en «Pegar el texto»." };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { formatId } from "@/lib/cr-id";
 import Link from "next/link";
+import { can } from "@/lib/permissions";
 import { and, count, desc, ilike, or } from "drizzle-orm";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui";
 import { db } from "@/db";
@@ -48,9 +49,16 @@ export default async function ClientsPage({
         title="Mis clientes"
         subtitle={`${total} ${total === 1 ? "cliente" : "clientes"}`}
         actions={
-          <Link href="/clientes/nuevo" className="btn-primary">
-            Nuevo cliente
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {can(user, "clientes.gestionar") && (
+              <Link href="/clientes/importar" className="btn-secondary">
+                Importar desde Excel
+              </Link>
+            )}
+            <Link href="/clientes/nuevo" className="btn-primary">
+              Nuevo cliente
+            </Link>
+          </div>
         }
       />
       <form className="mb-4 flex gap-2" role="search">

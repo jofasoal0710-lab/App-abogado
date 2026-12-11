@@ -8,6 +8,8 @@ import { documents, matters, users } from "@/db/schema";
 import { matterAccessSql } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { likePattern, pageParam, qs } from "@/lib/search";
+import { after } from "next/server";
+import { documentSnippet, documentTextMatch, indexPendingDocuments } from "@/lib/document-index";
 import { DocumentsTable } from "./documents-table";
 
 export const metadata: Metadata = { title: "Documentos" };
@@ -30,6 +32,7 @@ export default async function DocumentsPage({
           ilike(documents.category, likePattern(q)),
           ilike(matters.number, likePattern(q)),
           ilike(matters.title, likePattern(q)),
+          documentTextMatch(q),
         ),
       )
     : undefined;
@@ -51,6 +54,7 @@ export default async function DocumentsPage({
       uploader: users.name,
       matterId: matters.id,
       matterNumber: matters.number,
+      ...(q ? { snippet: documentSnippet(q) } : {}),
     })
     .from(documents)
     .innerJoin(matters, eq(matters.id, documents.matterId))
@@ -59,6 +63,9 @@ export default async function DocumentsPage({
     .orderBy(desc(documents.createdAt))
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE);
+
+  // Los documentos subidos antes de esta función se leen poco a poco, en segundo plano.
+  after(() => indexPendingDocuments().catch(() => null));
 
   return (
     <>
@@ -73,7 +80,7 @@ export default async function DocumentsPage({
         }
       />
       <form className="mb-4 flex gap-2" role="search">
-        <input className="input max-w-sm" type="search" name="q" aria-label="Buscar documentos" defaultValue={q} placeholder="Buscar por nombre, categoría o expediente" />
+        <input className="input max-w-sm" type="search" name="q" aria-label="Buscar documentos" defaultValue={q} placeholder="Buscar por nombre, expediente o texto del documento" />
         <button className="btn-secondary">Buscar</button>
         {q && (
           <Link href="/documentos" className="btn-ghost">

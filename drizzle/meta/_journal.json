@@ -267,6 +267,13 @@
       "when": 1796966476840,
       "tag": "0037_asistente_aprende",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796995398517,
+      "tag": "0038_busqueda_docs_y_pedidos",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,7 @@ import { deleteFile, newStorageKey, objectSize, presignUpload, saveFile, storage
 import { signUploadToken, verifyUploadToken } from "@/lib/upload-token";
 import { can } from "@/lib/permissions";
 import { asActor } from "@/lib/data-audit";
+import { indexSoon } from "@/lib/document-index";
 
 export async function uploadDocumentAction(
   matterId: number,
@@ -44,15 +45,19 @@ export async function uploadDocumentAction(
 
   const storageKey = await saveFile(Buffer.from(await file.arrayBuffer()), name);
   try {
-    await db.insert(documents).values({
-      matterId,
-      name,
-      category: optStr(formData, "category"),
-      mimeType,
-      sizeBytes: file.size,
-      storageKey,
-      uploadedById: user.id,
-    });
+    const [doc] = await db
+      .insert(documents)
+      .values({
+        matterId,
+        name,
+        category: optStr(formData, "category"),
+        mimeType,
+        sizeBytes: file.size,
+        storageKey,
+        uploadedById: user.id,
+      })
+      .returning({ id: documents.id });
+    indexSoon([doc.id]);
   } catch (err) {
     await deleteFile(storageKey); // no dejar ficheros huérfanos si falla la base de datos
     throw err;
@@ -153,7 +158,9 @@ export async function finalizeUploadAction(token: string): Promise<ActionState> 
       storageKey: claim.key,
       uploadedById: user.id,
     })
-    .onConflictDoNothing(); // finalizar dos veces el mismo token no duplica el documento
+    .onConflictDoNothing() // finalizar dos veces el mismo token no duplica el documento
+    .returning({ id: documents.id })
+    .then((r) => indexSoon(r.map((x) => x.id)));
 
   revalidatePath("/documentos");
   revalidatePath(`/expedientes/${claim.matterId}`, "layout");

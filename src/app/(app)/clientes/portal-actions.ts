@@ -3,7 +3,8 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { documents, matters, portalLinks } from "@/db/schema";
+import { documentRequestItems, documentRequests, documents, matters, portalLinks } from "@/db/schema";
+import { parseRequestItems } from "@/lib/document-requests";
 import { str, type ActionState } from "@/lib/actions";
 import { getAccessibleClient, getAccessibleMatter } from "@/lib/access";
 import { CLIENT_ACCESS_DENIED } from "@/lib/access-rules";
@@ -81,6 +82,36 @@ export async function toggleDocumentPortalAction(documentId: number, matterId: n
   await db.transaction(async (tx) => {
     await stampSessionActor(tx);
     await tx.update(documents).set({ portalShared: !d.shared }).where(eq(documents.id, documentId));
+  });
+  revalidatePath(`/expedientes/${matterId}`);
+}
+
+/** Pide documentos al cliente: aparecen en su portal para que los suba. */
+export async function createDocumentRequestAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const matter = await getAccessibleMatter(user, matterId);
+  if (!matter || !(await managedClient(user, matter.clientId))) return { error: CLIENT_ACCESS_DENIED };
+  const checked = formData.getAll("item").filter((v): v is string => typeof v === "string");
+  const parsed = parseRequestItems(checked, str(formData, "extra"));
+  if (!parsed.ok) return { error: parsed.error };
+  const message = str(formData, "message").trim().slice(0, 1000) || null;
+  await db.transaction(async (tx) => {
+    await stampSessionActor(tx);
+    const [r] = await tx.insert(documentRequests).values({ matterId, message, createdById: user.id }).returning({ id: documentRequests.id });
+    await tx.insert(documentRequestItems).values(parsed.items.map((label, i) => ({ requestId: r.id, label, position: i })));
+  });
+  revalidatePath(`/expedientes/${matterId}`);
+  return { ok: matter.portalShared ? `Pedido creado: ${parsed.items.length} documento(s). El cliente ya los ve en su portal.` : `Pedido creado: ${parsed.items.length} documento(s). El cliente lo verá cuando compartas el expediente en su portal.` };
+}
+
+/** Cierra un pedido: deja de aparecer en el portal (lo recibido se queda en Documentos). */
+export async function closeDocumentRequestAction(requestId: number, matterId: number): Promise<void> {
+  const user = await requireUser();
+  const matter = await getAccessibleMatter(user, matterId);
+  if (!matter || !(await managedClient(user, matter.clientId))) return;
+  await db.transaction(async (tx) => {
+    await stampSessionActor(tx);
+    await tx.update(documentRequests).set({ closedAt: new Date() }).where(and(eq(documentRequests.id, requestId), eq(documentRequests.matterId, matterId), isNull(documentRequests.closedAt)));
   });
   revalidatePath(`/expedientes/${matterId}`);
 }

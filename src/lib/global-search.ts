@@ -3,6 +3,7 @@ import { TOOLS } from "@/lib/tools-catalog";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, documents, invoices, matters, writings } from "@/db/schema";
+import { documentSnippet, documentTextMatch } from "./document-index";
 import { clientAccessSql, invoiceAccessSql, matterAccessSql } from "./access";
 import type { CurrentUser } from "./auth";
 import { searchKnowledge } from "./knowledge";
@@ -72,10 +73,10 @@ export async function globalSearch(user: CurrentUser, raw: string): Promise<Sear
           .limit(4)
       : Promise.resolve([]),
     db
-      .select({ id: documents.id, name: documents.name, number: matters.number })
+      .select({ id: documents.id, name: documents.name, number: matters.number, snippet: documentSnippet(q) })
       .from(documents)
       .innerJoin(matters, eq(matters.id, documents.matterId))
-      .where(and(ilike(documents.name, like), matterAccessSql(user, documents.matterId)))
+      .where(and(or(ilike(documents.name, like), documentTextMatch(q)), matterAccessSql(user, documents.matterId)))
       .orderBy(desc(documents.createdAt))
       .limit(4),
     searchKnowledge(q, { limit: 3 }),
@@ -88,11 +89,17 @@ export async function globalSearch(user: CurrentUser, raw: string): Promise<Sear
     ...cs.map((c) => ({ group: "Clientes", label: c.name, detail: c.taxId ?? undefined, href: `/clientes/${c.id}` })),
     ...ws.map((w) => ({ group: "Escritos", label: w.title, detail: w.number ?? undefined, href: `/escritos/${w.id}` })),
     ...inv.map((i) => ({ group: "Facturas", label: i.number ?? `Borrador #${i.id}`, detail: i.client, href: `/facturas/${i.id}` })),
-    ...docs.map((d) => ({ group: "Documentos", label: d.name, detail: d.number, href: `/documentos/${d.id}` })),
+    ...docs.map((d) => ({ group: "Documentos", label: d.name, detail: snippetDetail(d.snippet, d.number), href: `/documentos/${d.id}` })),
     ...forms.map((t) => ({ group: "Formularios", label: t.title, detail: t.kind === "escrito" ? "Escrito" : "Escritura", href: `/formularios/${t.key}` })),
     ...kb.map((k) => ({ group: "Conocimiento", label: k.title, href: `/conocimiento?q=${encodeURIComponent(k.title)}#k${k.id}` })),
     ...arts.map((a) => ({ group: "Leyes", label: `Artículo ${a.number} · ${a.title}`, detail: a.snippet.replace(/\[\[|\]\]/g, "").slice(0, 90), href: `/normativa/${a.normKey}?art=${encodeURIComponent(a.number)}` })),
     ...norms.map((n) => ({ group: "Normativa", label: n.name, detail: n.number ? `Ley ${n.number}` : undefined, href: `/normativa?q=${encodeURIComponent(n.number ?? n.name)}` })),
     ...cmds.slice(0, 4),
   ];
+}
+
+/** Expediente y, si el texto coincide, un trozo de él (sin las marcas [[ ]]). */
+function snippetDetail(snippet: string | null, number: string) {
+  const t = snippet && snippet.includes("[[") ? snippet.replace(/\[\[|\]\]/g, "").replace(/\s+/g, " ").trim() : "";
+  return t ? `${number} · «${t.slice(0, 80)}${t.length > 80 ? "…" : ""}»` : number;
 }

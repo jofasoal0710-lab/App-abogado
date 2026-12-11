@@ -1,15 +1,15 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { deedParties, deeds, notaryProfiles, writings } from "@/db/schema";
-import type { ActionState } from "@/lib/actions";
+import { deedParties, deeds, events, notaryProfiles, writings } from "@/db/schema";
+import { str, type ActionState } from "@/lib/actions";
 import { getAccessibleMatter } from "@/lib/access";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
-import { todayISO } from "@/lib/dates";
+import { formatDate, todayISO } from "@/lib/dates";
 import { cleanValues, missingRequired } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
 import { getAccessibleWriting } from "@/lib/writings";
@@ -114,4 +114,29 @@ export async function deleteWritingAction(id: number) {
   if (w.createdById !== user.id && !can(user, "documentos.borrar")) redirect(`/escritos/${id}?error=forbidden`);
   await asActor(user.id, (tx) => tx.delete(writings).where(and(eq(writings.id, id))));
   redirect(w.matterId !== null ? `/expedientes/${w.matterId}?tab=escritos` : "/formularios");
+}
+
+/**
+ * Seguimiento de un escrito presentado: crea en Control de plazos «Revisar si resolvieron…» para la fecha
+ * elegida (a las 16:00), asignado a quien lo crea. No se repite si ya existe uno para el mismo escrito.
+ */
+export async function createWritingFollowUpAction(writingId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const w = await getAccessibleWriting(user, writingId);
+  if (!w?.matterId) return { error: "Este escrito no está ligado a un expediente." };
+  if (!(await getAccessibleMatter(user, w.matterId))) return { error: ACCESS_DENIED };
+  const due = str(formData, "due");
+  const startsAt = /^\d{4}-\d{2}-\d{2}$/.test(due) ? new Date(`${due}T16:00`) : new Date(NaN);
+  if (Number.isNaN(startsAt.getTime())) return { error: "Elige la fecha de revisión." };
+  if (due < todayISO()) return { error: "La fecha de revisión no puede ser pasada." };
+  const title = str(formData, "title").trim();
+  if (title.length < 3 || title.length > 250) return { error: "El título debe tener entre 3 y 250 caracteres." };
+  const marker = `Seguimiento del escrito #${w.id}`;
+  const [dup] = await db.select({ id: events.id }).from(events).where(and(eq(events.matterId, w.matterId), eq(events.completed, false), like(events.notes, `${marker}%`))).limit(1);
+  if (dup) return { ok: "Ya hay un seguimiento pendiente para este escrito en Control de plazos." };
+  await db.insert(events).values({ matterId: w.matterId, kind: "plazo", title, startsAt, notes: `${marker}: «${w.title}».`, assignedId: user.id, createdById: user.id });
+  revalidatePath(`/expedientes/${w.matterId}`);
+  revalidatePath("/agenda");
+  revalidatePath("/");
+  return { ok: `Seguimiento agregado a Control de plazos para el ${formatDate(due)}.` };
 }

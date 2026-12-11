@@ -17,6 +17,8 @@ export type DocRow = {
   uploader: string | null;
   matterId: number;
   matterNumber: string;
+  /** Trozo del texto con [[ ]] alrededor de lo buscado (solo al buscar). */
+  snippet?: string | null;
 };
 
 export function DocumentsTable({
@@ -50,6 +52,7 @@ export function DocumentsTable({
                 <Link className="link" href={`/documentos/${d.id}`}>
                   {d.name}
                 </Link>
+                {d.snippet && d.snippet.includes("[[") && <Snippet text={d.snippet} />}
               </td>
               {showMatter && (
                 <td>
@@ -83,5 +86,25 @@ export function DocumentsTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Muestra el trozo del documento donde aparece lo buscado, con las palabras resaltadas. */
+function Snippet({ text }: { text: string }) {
+  const parts = text.replace(/\s+/g, " ").split(/(\[\[[^\]]*\]\])/);
+  return (
+    <p className="mt-0.5 max-w-xl text-xs text-ink-600">
+      …
+      {parts.map((p, i) =>
+        p.startsWith("[[") ? (
+          <mark key={i} className="rounded bg-amber-100 px-0.5 text-inherit dark:bg-amber-500/25">
+            {p.slice(2, -2)}
+          </mark>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+      …
+    </p>
   );
 }

@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { getPortalSession } from "@/lib/portal";
 import { portalOverview } from "@/lib/portal-data";
 import { portalLogoutAction } from "./actions";
+import { RequestUpload } from "./request-upload";
 
 export const metadata: Metadata = { title: "Portal del cliente" };
 export const dynamic = "force-dynamic";
@@ -49,6 +50,31 @@ export default async function PortalPage() {
                 {m.courtCaseNumber ? ` · Exp. judicial ${m.courtCaseNumber}` : ""}
               </p>
             </div>
+            {m.requests.map((r) => {
+              const pending = r.items.filter((i) => !i.receivedAt);
+              return (
+                <div key={r.id} className="border-b border-ink-100 bg-amber-50/60 px-5 py-4 dark:bg-amber-500/10">
+                  <h3 className="font-semibold">Documentos que te pedimos</h3>
+                  {r.message && <p className="mt-1 whitespace-pre-line text-sm text-ink-700">{r.message}</p>}
+                  <p className="mt-1 text-xs text-ink-600">
+                    {pending.length ? `Faltan ${pending.length} de ${r.items.length}. Puedes enviar PDF, Word (.docx) o fotos (JPG, PNG), de hasta 8 MB cada uno.` : "¡Listo! Recibimos todo lo que te pedimos."}
+                  </p>
+                  <ul className="mt-3 space-y-3">
+                    {r.items.map((i) =>
+                      i.receivedAt ? (
+                        <li key={i.id} className="text-sm text-ink-600">
+                          <span className="text-green-700 dark:text-green-400">✓</span> {i.label} <span className="text-xs">(recibido el {formatDate(i.receivedAt)})</span>
+                        </li>
+                      ) : (
+                        <li key={i.id}>
+                          <RequestUpload itemId={i.id} label={i.label} />
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                </div>
+              );
+            })}
             <div className="grid gap-5 px-5 py-4 md:grid-cols-2">
               <div>
                 <h3 className="label">Próximas audiencias</h3>
@@ -153,7 +179,7 @@ export default async function PortalPage() {
             </div>
           </section>
         )}
-        <p className="text-center text-xs text-ink-500">Este portal es solo de consulta. Para cualquier gestión, comunícate con el despacho.</p>
+        <p className="text-center text-xs text-ink-500">Para cualquier otra gestión, comunícate con el despacho.</p>
       </main>
     </div>
   );

@@ -178,6 +178,9 @@ export const GUIDES: Guide[] = [
       { title: "Abrir un expediente nuevo", steps: ["Pulsa «Nuevo expediente».", "Elige el cliente (si no existe, créalo antes en «Mis clientes»).", "Escribe el título del asunto y elige la materia y el responsable.", "Indica cómo se cobra: por horas (con tarifa propia o la del abogado) o por proceso (monto total; el tarifario sugiere un precio).", "Si es delicado, elige la visibilidad: restringido o confidencial.", "Guarda: el número EXP-AAAA-NNNN se asigna solo y te propone generar el primer escrito."] },
       { title: "Aplicar una plantilla de proceso", steps: ["Dentro del expediente, usa «Aplicar plantilla de proceso».", "Elige el tipo de proceso: se crean de golpe sus tareas y plazos habituales, con fechas calculadas en días hábiles."] },
       { title: "Encontrar un expediente", steps: ["Escribe parte del número, título o cliente en el buscador y pulsa «Filtrar».", "O pulsa Ctrl+K desde cualquier pantalla y escribe."] },
+      { title: "Ver la historia del caso", steps: ["Abre la pestaña «Línea de tiempo».", "Verás en orden de fecha las notas, notificaciones, plazos, escritos, documentos, horas y cobros.", "Usa los filtros de arriba para ver solo un tipo."] },
+      { title: "Pedir documentos al cliente", steps: ["En la pestaña «Documentos», abre «Pedir documentos al cliente».", "Marca los de la lista sugerida para la materia o escribe otros, y pulsa «Crear pedido».", "Copia el mensaje y envíaselo; el cliente sube cada archivo desde su portal.", "Verás «X de Y recibidos» y los archivos aparecen en el expediente. El expediente debe estar compartido en el portal."] },
+      { title: "Facturar las horas pendientes", steps: ["En la pestaña «Horas», si hay horas facturables sin facturar, pulsa «Facturar lo pendiente».", "Se abre el borrador de la factura con esas horas; revísalo antes de emitir."] },
     ],
     faq: [
       { q: "¿Qué diferencia hay entre abierto, restringido y confidencial?", a: "Abierto: lo ve todo el equipo. Restringido: solo el responsable, los miembros añadidos y quien tenga el permiso «ver restringidos». Confidencial: solo el responsable y los miembros, ni siquiera el administrador." },
@@ -236,12 +239,13 @@ export const GUIDES: Guide[] = [
       { title: "Dar de alta un cliente", steps: ["Pulsa «Nuevo cliente».", "Elige persona física o empresa y escribe el número de identificación.", "Pulsa «Buscar en Hacienda» para traer el nombre (si está inscrito).", "Completa los datos obligatorios (*) y guarda."] },
       { title: "Darle acceso a su portal", steps: ["Abre la ficha del cliente → sección «Portal del cliente».", "Crea un enlace (dura hasta 90 días) y envíaselo por correo o WhatsApp.", "Marca qué expedientes y documentos quieres compartir. El cliente solo ve eso, nunca la app del despacho.", "Puedes revocar el enlace en cualquier momento."] },
       { title: "Cliente confidencial", steps: ["Al crearlo, elige «Confidencial» (necesitas el permiso para gestionar clientes).", "Solo lo verán tú y quien tenga acceso a sus expedientes."] },
+      { title: "Importar desde Excel", steps: ["Pulsa «Importar desde Excel» y sube el archivo (.xlsx o .csv, hasta 500 filas).", "Revisa qué columna corresponde a cada dato; la app lo adivina por el encabezado.", "Mira la vista previa: avisa de cédulas inválidas, filas repetidas y clientes que ya existen (esos se reutilizan).", "Pulsa «Importar»: se guarda todo o nada. Si una fila trae título de expediente, se crea el expediente a tu nombre."] },
     ],
     faq: [
       { q: "«Buscar en Hacienda» no encuentra el nombre", a: "Hacienda solo responde por quien está inscrito como contribuyente. Si no aparece, escribe el nombre a mano." },
       { q: "¿Puedo borrar un cliente?", a: "Solo si no tiene expedientes ni facturas. Si los tiene, ciérralos o archívalos." },
     ],
-    keywords: "cliente alta nuevo cedula hacienda identificacion portal enlace confidencial",
+    keywords: "cliente alta nuevo cedula hacienda identificacion portal enlace confidencial importar excel csv hoja calculo",
   },
   {
     key: "solicitudes",
@@ -270,9 +274,10 @@ export const GUIDES: Guide[] = [
       { title: "Añadir un plazo o una audiencia", steps: ["Pulsa «Nuevo evento».", "Elige el tipo, el título, la fecha y la hora.", "Asócialo a un expediente y elige quién lo atiende.", "En audiencias puedes indicar el tipo, la modalidad y el enlace de la sala virtual."] },
       { title: "Calcular un vencimiento", steps: ["En «Herramientas» → «Vencimiento de un plazo procesal» indicas la fecha de notificación y los días.", "O pregúntale al asistente: «me notificaron el 20/11, ¿cuándo vence la apelación?»."] },
       { title: "Verlos en tu calendario", steps: ["En «Mi cuenta» → calendario, crea tu enlace privado y añádelo en Google Calendar, Outlook o el iPhone."] },
+      { title: "Preparar una audiencia", steps: ["En la audiencia, pulsa «Hoja de audiencia».", "Tienes el juzgado, las partes, los últimos movimientos, los plazos abiertos y las normas citadas en una sola hoja; puedes imprimirla.", "Copia el recordatorio para el cliente y envíalo por WhatsApp o correo el día anterior.", "Al volver, escribe los apuntes y pulsa «Guardar en el expediente»: quedan como nota."] },
     ],
     tips: ["El semáforo cuenta días hábiles: no incluye fines de semana ni feriados de Costa Rica.", "Los avisos por correo salen solo si el despacho configuró el correo en «Recordatorios»."],
-    keywords: "plazo plazos audiencia reunion agenda calendario vencimiento semaforo dias habiles feriado",
+    keywords: "plazo plazos audiencia reunion agenda calendario vencimiento semaforo dias habiles feriado hoja recordatorio cliente",
   },
   {
     key: "tareas",
@@ -342,8 +347,10 @@ export const GUIDES: Guide[] = [
     howTo: [
       { title: "Subir un documento", steps: ["Pulsa «Subir documento», elige el expediente y el archivo (hasta 25 MB).", "Ponle una categoría si quieres (prueba, notificación, contrato…)."] },
       { title: "Compartirlo con el cliente", steps: ["En la ficha del expediente, marca el documento como compartido en el portal (el expediente también debe estar compartido)."] },
+      { title: "Buscar dentro de los documentos", steps: ["Escribe una palabra o frase en el buscador (por ejemplo «cláusula penal» o un número de finca).", "Aparecen también los documentos que la contienen en su texto, con el fragmento resaltado.", "Ctrl+K también busca dentro del texto."] },
     ],
-    keywords: "documento archivo subir pdf word visor compartir",
+    tips: ["La app lee el texto de PDF, Word y archivos de texto. Los PDF escaneados (solo imagen) no tienen texto que buscar."],
+    keywords: "documento archivo subir pdf word visor compartir buscar texto contenido",
   },
   {
     key: "normativa",

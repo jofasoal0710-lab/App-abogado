@@ -1,5 +1,6 @@
 "use server";
 
+import { indexSoon } from "@/lib/document-index";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -125,6 +126,7 @@ export async function acceptIntakeAction(id: number, _prev: ActionState, formDat
   const ack = formData.get("conflictsReviewed") === "on";
   if (hits.length && !ack) return { error: "Hay coincidencias en la revisión de conflictos: revísalas y marca la casilla de que las has comprobado." };
 
+  const newDocIds: number[] = [];
   const result = await db.transaction(async (tx) => {
     await stampSessionActor(tx);
     // Bloquea la solicitud: dos personas no pueden aceptarla a la vez.
@@ -162,7 +164,8 @@ export async function acceptIntakeAction(id: number, _prev: ActionState, formDat
     // Los adjuntos pasan a ser documentos del expediente (mismo fichero, sin copiarlo).
     const files = await tx.select().from(intakeFiles).where(eq(intakeFiles.requestId, id));
     if (files.length) {
-      await tx.insert(documents).values(files.map((f) => ({ matterId: m.id, name: f.name, category: "Aportado por el cliente", mimeType: f.mimeType, sizeBytes: f.sizeBytes, storageKey: f.storageKey, uploadedById: user.id })));
+      const ins = await tx.insert(documents).values(files.map((f) => ({ matterId: m.id, name: f.name, category: "Aportado por el cliente", mimeType: f.mimeType, sizeBytes: f.sizeBytes, storageKey: f.storageKey, uploadedById: user.id }))).returning({ id: documents.id });
+      newDocIds.push(...ins.map((x) => x.id));
       await tx.delete(intakeFiles).where(eq(intakeFiles.requestId, id));
     }
     await tx
@@ -172,6 +175,7 @@ export async function acceptIntakeAction(id: number, _prev: ActionState, formDat
     return m.id;
   });
   if (!result) return { error: STILL_PENDING };
+  indexSoon(newDocIds);
   refresh(id);
   revalidatePath("/clientes");
   revalidatePath("/expedientes");

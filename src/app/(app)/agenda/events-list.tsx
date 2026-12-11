@@ -83,6 +83,11 @@ export function EventsList({
               )}
               {!e.completed && (e.kind === "tarea" || e.kind === "reunion") && <PostponeButton id={e.id} title={e.title} />}
               <Badge kind="event" value={e.kind} label={eventKindLabels[e.kind]} />
+              {e.kind === "audiencia" && e.matterId && (
+                <Link className="btn-secondary btn-sm" href={`/agenda/${e.id}/hoja`} title="Datos del caso, plazos, normas y apuntes; recordatorio para el cliente">
+                  Hoja de audiencia
+                </Link>
+              )}
               <Link className="btn-ghost btn-sm" href={`/agenda/${e.id}/editar?returnTo=${encodeURIComponent(returnTo)}`}>
                 Editar
               </Link>

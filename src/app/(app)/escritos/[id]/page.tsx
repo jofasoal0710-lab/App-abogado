@@ -2,19 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { ConfirmButton } from "@/components/form";
+import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
 import { LegalDocument } from "@/components/legal-document";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/db";
 import { deeds, demandAnalyses, matters } from "@/db/schema";
 import { and } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, todayISO } from "@/lib/dates";
 import { getTemplate } from "@/lib/forms/templates";
 import { pendingItems } from "@/lib/docx-export";
 import { logRead } from "@/lib/read-audit";
 import { getAccessibleWriting } from "@/lib/writings";
-import { deleteWritingAction } from "../actions";
+import { createWritingFollowUpAction, deleteWritingAction } from "../actions";
+import { addBusinessDaysCR } from "@/lib/cr-holidays";
 import { PrintButton } from "./print-button";
 
 export const metadata: Metadata = { title: "Escrito" };
@@ -82,6 +83,23 @@ export default async function WritingPage({ params, searchParams }: { params: Pr
         <p role="status" className="no-print mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {sp.creado ? "Documento generado." : "Cambios guardados."} Revísalo; si algo no está bien, pulsa «Corregir» para volver a los campos.
         </p>
+      )}
+      {(sp.creado || sp.guardado) && matter && (
+        <section className="no-print mb-4 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 dark:border-brand-500/30 dark:bg-brand-500/10" aria-labelledby="seguimiento">
+          <h2 id="seguimiento" className="font-medium">¿Revisar si resolvieron?</h2>
+          <p className="text-sm text-ink-700">Cuando presentes este escrito, deja un recordatorio en Control de plazos para revisar si el juzgado ya resolvió (por defecto, en 15 días hábiles).</p>
+          <ActionForm action={createWritingFollowUpAction.bind(null, w.id)} className="mt-2 flex flex-wrap items-end gap-2">
+            <div className="min-w-56 flex-1">
+              <label className="label" htmlFor="fu-title">Recordatorio</label>
+              <input id="fu-title" name="title" className="input" defaultValue={`Revisar si resolvieron: ${w.title}`.slice(0, 250)} required />
+            </div>
+            <div>
+              <label className="label" htmlFor="fu-due">Fecha</label>
+              <input id="fu-due" name="due" type="date" className="input" defaultValue={addBusinessDaysCR(todayISO(), 15)} min={todayISO()} required />
+            </div>
+            <SubmitButton>Agregar a Control de plazos</SubmitButton>
+          </ActionForm>
+        </section>
       )}
       {tpl && (
         <section className={`no-print mb-4 rounded-lg border px-4 py-3 text-sm ${pending.length ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} data-testid="lista-para-presentar">

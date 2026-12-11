@@ -44,3 +44,17 @@ export function whatsappLink(phone: string | null | undefined, text: string): st
   const base = digits.length >= 10 && digits.length <= 15 ? `https://wa.me/${digits}` : "https://wa.me/";
   return `${base}?text=${encodeURIComponent(text)}`;
 }
+
+/**
+ * Recordatorio de audiencia para el cliente (el día antes): hora, lugar o enlace, y qué llevar.
+ * Sin datos internos del caso.
+ */
+export function buildHearingReminder(i: { clientName: string; hearing: string; when: string; place?: string | null; mode?: string | null; meetingUrl?: string | null; bring?: string[]; firmName: string; senderName: string }): string {
+  const lines = [`Hola, ${firstName(i.clientName)}:`, "", `Le recordamos su ${i.hearing.toLowerCase()}: ${i.when}.`];
+  if (i.meetingUrl) lines.push(`Es virtual. Enlace para conectarse: ${i.meetingUrl}`, "Le sugerimos conectarse 10 minutos antes, con buena señal y en un lugar tranquilo.");
+  else if (i.place) lines.push(`Lugar: ${i.place}.`, "Le sugerimos llegar 20 minutos antes.");
+  const bring = (i.bring ?? []).filter(Boolean);
+  lines.push("", "Por favor, lleve:", "• Su cédula de identidad vigente", ...bring.map((b) => `• ${b}`));
+  lines.push("", "Si no puede asistir o tiene dudas, avísenos lo antes posible.", "", `Saludos,\n${i.senderName}\n${i.firmName}`);
+  return lines.join("\n");
+}

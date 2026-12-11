@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { documents, events, invoices, matterFunds, matters, payments } from "@/db/schema";
+import { documentRequestItems, documentRequests, documents, events, invoices, matterFunds, matters, payments } from "@/db/schema";
 import { fundBalance } from "./funds";
 import { netTotal } from "./invoice-queries";
 
@@ -17,7 +17,7 @@ export async function portalOverview(clientId: number) {
     .where(and(eq(matters.clientId, clientId), eq(matters.portalShared, true)))
     .orderBy(asc(matters.number));
   const ids = ms.map((m) => m.id);
-  const [docs, hearings, funds, invs] = await Promise.all([
+  const [docs, hearings, funds, invs, asks] = await Promise.all([
     ids.length ? db.select({ id: documents.id, matterId: documents.matterId, name: documents.name, createdAt: documents.createdAt, sizeBytes: documents.sizeBytes }).from(documents).where(and(inArray(documents.matterId, ids), eq(documents.portalShared, true))).orderBy(asc(documents.createdAt)) : [],
     ids.length
       ? db.select({ id: events.id, matterId: events.matterId, title: events.title, startsAt: events.startsAt, location: events.location, hearingType: events.hearingType, hearingMode: events.hearingMode, meetingUrl: events.meetingUrl }).from(events).where(and(inArray(events.matterId, ids), eq(events.kind, "audiencia"), eq(events.completed, false), gte(events.startsAt, new Date()))).orderBy(asc(events.startsAt))
@@ -28,6 +28,14 @@ export async function portalOverview(clientId: number) {
       .from(invoices)
       .where(and(eq(invoices.clientId, clientId), eq(invoices.kind, "factura"), inArray(invoices.status, ["emitida", "pagada"]), ids.length ? or(isNull(invoices.matterId), inArray(invoices.matterId, ids)) : isNull(invoices.matterId)))
       .orderBy(asc(invoices.issueDate)),
+    ids.length
+      ? db
+          .select({ id: documentRequestItems.id, requestId: documentRequests.id, matterId: documentRequests.matterId, message: documentRequests.message, label: documentRequestItems.label, receivedAt: documentRequestItems.receivedAt })
+          .from(documentRequestItems)
+          .innerJoin(documentRequests, eq(documentRequests.id, documentRequestItems.requestId))
+          .where(and(inArray(documentRequests.matterId, ids), isNull(documentRequests.closedAt)))
+          .orderBy(asc(documentRequests.id), asc(documentRequestItems.position))
+      : [],
   ]);
   const paid = invs.length ? await db.select({ invoiceId: payments.invoiceId, a: payments.amountCents }).from(payments).where(inArray(payments.invoiceId, invs.map((i) => i.id))) : [];
   const invoiceRows = [];
@@ -39,7 +47,12 @@ export async function portalOverview(clientId: number) {
   return {
     matters: ms.map((m) => {
       const f = funds.filter((x) => x.matterId === m.id);
-      return { ...m, documents: docs.filter((d) => d.matterId === m.id), hearings: hearings.filter((h) => h.matterId === m.id), fundsBalanceCents: f.length ? fundBalance(f) : null };
+      const mine = asks.filter((a) => a.matterId === m.id);
+      const requests = [...new Set(mine.map((a) => a.requestId))].map((rid) => {
+        const its = mine.filter((a) => a.requestId === rid);
+        return { id: rid, message: its[0].message, items: its.map((a) => ({ id: a.id, label: a.label, receivedAt: a.receivedAt })) };
+      });
+      return { ...m, requests, documents: docs.filter((d) => d.matterId === m.id), hearings: hearings.filter((h) => h.matterId === m.id), fundsBalanceCents: f.length ? fundBalance(f) : null };
     }),
     invoices: invoiceRows.reverse(),
   };

@@ -1,5 +1,6 @@
 "use server";
 
+import { indexSoon } from "@/lib/document-index";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -80,6 +81,7 @@ export async function generateFromTemplateAction(matterId: number, templateId: n
       return tx.insert(documents).values({ matterId, name, category: "Plantilla Word", mimeType: DOCX, sizeBytes: out.length, storageKey: key, uploadedById: user.id }).returning({ id: documents.id });
     });
     docId = d.id;
+    indexSoon([docId]);
   } catch (err) {
     await deleteFile(key);
     throw err;

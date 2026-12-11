@@ -34,11 +34,14 @@ import { MatterTabs } from "./matter-tabs";
 import type { IconName } from "@/components/icons";
 import { toggleDocumentPortalAction } from "../../clientes/portal-actions";
 import { StartTimer } from "@/components/timer/timer-bar";
+import { DocumentRequestsSection } from "./document-requests";
+import { TimelineTab } from "./timeline-tab";
 
 export const metadata: Metadata = { title: "Expediente" };
 
 const TABS = [
   ["resumen", "Resumen"],
+  ["historial", "Línea de tiempo"],
   ["notas", "Notas"],
   ["escritos", "Escritos"],
   ["documentos", "Documentos"],
@@ -53,6 +56,7 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 const TAB_META: Record<Tab, { icon: IconName; group: string }> = {
   resumen: { icon: "panel", group: "Expediente" },
+  historial: { icon: "actividad", group: "Expediente" },
   notas: { icon: "nota", group: "Expediente" },
   escritos: { icon: "formularios", group: "Expediente" },
   documentos: { icon: "documentos", group: "Expediente" },
@@ -70,7 +74,7 @@ export default async function MatterPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string }>;
+  searchParams: Promise<{ tab?: string; tipo?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string }>;
 }) {
   const user = await requireUser();
   const id = Number((await params).id);
@@ -306,11 +310,13 @@ export default async function MatterPage({
         </section>
       )}
 
+      {tab === "historial" && <TimelineTab matterId={id} base={base} kind={sp.tipo ?? null} seesBilling={seesBilling} />}
+
       {tab === "notas" && <NotesTab matterId={id} userId={user.id} canDeleteAll={can(user, "notas.borrar_todas")} />}
 
       {tab === "escritos" && <WritingsTab matterId={id} justCreated={sp.nuevo === "1"} />}
 
-      {tab === "documentos" && <DocumentsTab matterId={id} user={user} portalShared={matter.portalShared} canShare={can(user, "clientes.gestionar_todos") || (can(user, "clientes.gestionar") && client.createdById === user.id)} clientId={client.id} />}
+      {tab === "documentos" && <DocumentsTab matterId={id} user={user} portalShared={matter.portalShared} canShare={can(user, "clientes.gestionar_todos") || (can(user, "clientes.gestionar") && client.createdById === user.id)} clientId={client.id} area={matter.area} matterTitle={matter.title} clientName={client.name} />}
 
       {tab === "normativa" && <CitationsPanel matterId={id} />}
 
@@ -419,7 +425,7 @@ async function NotesTab({ matterId, userId, canDeleteAll }: { matterId: number; 
   );
 }
 
-async function DocumentsTab({ matterId, user, portalShared, canShare, clientId }: { matterId: number; user: Awaited<ReturnType<typeof requireUser>>; portalShared: boolean; canShare: boolean; clientId: number }) {
+async function DocumentsTab({ matterId, user, portalShared, canShare, clientId, area, matterTitle, clientName }: { matterId: number; user: Awaited<ReturnType<typeof requireUser>>; portalShared: boolean; canShare: boolean; clientId: number; area: string; matterTitle: string; clientName: string }) {
   const rows = await db
     .select({
       id: documents.id,
@@ -452,6 +458,7 @@ async function DocumentsTab({ matterId, user, portalShared, canShare, clientId }
       <div className="card">
         <DocumentsTable rows={rows} user={user} showMatter={false} />
       </div>
+      {canShare && <DocumentRequestsSection matterId={matterId} area={area} matterTitle={matterTitle} clientName={clientName} clientId={clientId} portalShared={portalShared} />}
       {canShare && rows.length > 0 && (
         <section className="card" id="portal-docs">
           <div className="border-b border-ink-100 px-5 py-3">
@@ -500,8 +507,22 @@ async function HoursTab({ matterId, user, matterRate }: { matterId: number; user
     .where(eq(timeEntries.matterId, matterId))
     .orderBy(desc(timeEntries.workedOn), desc(timeEntries.id));
 
+  const pendingRows = rows.filter((r) => r.billable && !r.invoiceId);
+  const pendingMinutes = pendingRows.reduce((n, r) => n + r.minutes, 0);
+  const pendingCents = pendingRows.reduce((n, r) => n + Math.round((r.minutes * r.rateCents) / 60), 0);
+
   return (
     <div className="space-y-4">
+      {pendingRows.length > 0 && can(user, "facturacion.ver") && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-3 dark:border-brand-500/30 dark:bg-brand-500/10" data-testid="facturar-pendiente">
+          <p className="text-sm">
+            <strong>{formatDuration(pendingMinutes)}</strong> sin facturar ({pendingRows.length} {pendingRows.length === 1 ? "registro" : "registros"}) · <strong className="tabular-nums">{formatMoney(pendingCents)}</strong> antes de impuestos
+          </p>
+          <Link href={`/facturas/nueva?expediente=${matterId}`} className="btn-primary btn-sm">
+            Facturar lo pendiente
+          </Link>
+        </div>
+      )}
       <TimeEntryForm matterId={matterId} defaultRateCents={matterRate ?? user.hourlyRateCents} />
       <div className="card">
         <TimeEntriesTable rows={rows} user={user} showMatter={false} returnTo={`/expedientes/${matterId}?tab=horas`} />

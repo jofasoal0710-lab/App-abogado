@@ -374,9 +374,15 @@ export const documents = pgTable(
     /** Visible para el cliente en su portal (solo si además el expediente está compartido). */
     portalShared: boolean("portal_shared").notNull().default(false),
     uploadedById: integer("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
+    /**
+     * Texto sacado del archivo para buscar dentro (PDF con texto, Word, RTF, texto). La columna «search»
+     * (tsvector en español: nombre + texto) se crea en la migración. textStatus null = aún sin leer.
+     */
+    contentText: text("content_text"),
+    textStatus: text("text_status"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("documents_matter_idx").on(t.matterId)],
+  (t) => [index("documents_matter_idx").on(t.matterId), index("documents_text_status_idx").on(t.textStatus)],
 ).enableRLS();
 
 export const invoices = pgTable(
@@ -1298,3 +1304,35 @@ export const assistantSettings = pgTable("assistant_settings", {
   learn: boolean().notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
+
+/** Documentos que el despacho pide al cliente; el cliente los sube desde su portal. */
+export const documentRequests = pgTable(
+  "document_requests",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    /** Mensaje para el cliente (aparece en el portal). */
+    message: text(),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [index("document_requests_matter_idx").on(t.matterId)],
+).enableRLS();
+
+export const documentRequestItems = pgTable(
+  "document_request_items",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    requestId: integer("request_id")
+      .notNull()
+      .references(() => documentRequests.id, { onDelete: "cascade" }),
+    label: text().notNull(),
+    position: integer().notNull().default(0),
+    documentId: integer("document_id").references(() => documents.id, { onDelete: "set null" }),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+  },
+  (t) => [index("document_request_items_request_idx").on(t.requestId)],
+).enableRLS();
