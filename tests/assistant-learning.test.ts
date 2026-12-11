@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classify, CONFIDENT, features, intentFromKind, learnableOf, maskQuestion, recall, train, type LearnableKind } from "../src/lib/assistant-learning";
-import { parseIntent } from "../src/lib/assistant-intent";
+import { classify, CONFIDENT, features, fixTypos, findConflicts, intentFromKind, learnableOf, maskQuestion, recall, SOURCE_WEIGHT, train, typoFixer, weightOf, worthReviewing, type LearnableKind } from "../src/lib/assistant-learning";
+import { isGreeting, parseIntent } from "../src/lib/assistant-intent";
 
 const DICT = new Set("cuanto nos debe el cliente quien que falta por cobrar como va despacho tengo pendiente esta semana hola telefono de la".split(" "));
 const keep = (w: string) => DICT.has(w);
@@ -93,7 +93,7 @@ const H: [string, LearnableKind][] = [
     ["¿tienen machote de poder especial?", "formularios"], ["modelos de recursos", "formularios"],
     ["¿en qué folio del protocolo voy?", "notaria"], ["índice de la quincena", "notaria"],
   ];
-  it("con el modelo se entienden bastantes más que solo con las reglas", () => {
+  it("con el modelo se entiende al menos lo que entienden las reglas, y más", () => {
     const m = train();
     let rules = 0;
     let both = 0;
@@ -108,7 +108,51 @@ const H: [string, LearnableKind][] = [
       }
       if (fk === k) both++;
     }
-    expect(rules).toBeLessThan(H.length * 0.5);
+    // Las reglas ya entienden la mayoría; el modelo suma lo que se les escapa.
+    expect(both).toBeGreaterThanOrEqual(rules);
     expect(both).toBeGreaterThanOrEqual(Math.ceil(H.length * 0.75));
+  });
+});
+
+describe("aprendizaje continuo", () => {
+  it("lo que una persona etiqueta pesa más que un 👍 sin corrección", () => {
+    expect(weightOf("etiquetado")).toBeGreaterThan(weightOf("correccion"));
+    expect(weightOf("correccion")).toBeGreaterThan(weightOf("confirmado"));
+    expect(weightOf("desconocido")).toBe(SOURCE_WEIGHT.correccion);
+  });
+
+  it("detecta frases casi iguales con tipos distintos y no marca las que coinciden", () => {
+    const c = findConflicts([
+      { text: "cuanto nos deben los clientes", kind: "facturas_pendientes" },
+      { text: "cuanto nos deben los clientes ya", kind: "facturas_vencidas" },
+      { text: "resumen del dia", kind: "resumen" },
+      { text: "cuanto nos deben los clientes hoy", kind: "facturas_pendientes" },
+    ]);
+    expect(c.length).toBeGreaterThanOrEqual(1);
+    expect(c.every((x) => x.a.kind !== x.b.kind)).toBe(true);
+    expect(findConflicts([{ text: "resumen del dia", kind: "resumen" }, { text: "plazos de hoy", kind: "plazos" }])).toEqual([]);
+  });
+
+  it("solo anota preguntas que dicen algo", () => {
+    expect(worthReviewing("num expref")).toBe(false);
+    expect(worthReviewing("")).toBe(false);
+    expect(worthReviewing("plazos de hoy")).toBe(true);
+  });
+
+  it("corrige erratas solo cuando la palabra es desconocida y hay una única candidata cercana", () => {
+    const isWord = (w: string) => ["tengo", "hoy", "cuantos"].includes(w);
+    expect(fixTypos("cuantos expedeintes tengo", isWord)).toBe("cuantos expedientes tengo");
+    expect(fixTypos("plzaos de hoy", isWord)).toContain("plazos");
+    // Una palabra correcta o muy corta no se toca.
+    expect(fixTypos("tengo hoy", isWord)).toBe("tengo hoy");
+    expect(typoFixer()("xyzq")).toBeNull();
+  });
+
+  it("un saludo con petición se entiende por la petición, y un saludo solo es ayuda", () => {
+    expect(parseIntent("hola").kind).toBe("ayuda");
+    expect(parseIntent("buenos dias, que hay de nuevo").kind).toBe("resumen");
+    expect(parseIntent("hola, que audiencias tengo hoy").kind).toBe("plazos");
+    expect(isGreeting("buen dia como amanece")).toBe(true);
+    expect(isGreeting("buenos dias, que tengo hoy")).toBe(false);
   });
 });

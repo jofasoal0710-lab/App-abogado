@@ -78,6 +78,8 @@ function ProposalCard({ proposal, disabled, onConfirm, onCancel }: { proposal: P
 }
 
 /** Burbuja de chat del asistente: abajo a la derecha en todas las pantallas. */
+const STORE_KEY = "asistente:conversacion";
+
 export function AssistantChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([START]);
@@ -87,6 +89,43 @@ export function AssistantChat() {
   const [context, setContext] = useState<ChatContext>({});
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // La conversación se conserva al recargar la página (solo en esta pestaña; se borra al cerrarla o con «Nueva»).
+  const [restored, setRestored] = useState(false);
+  /* Leer el almacenamiento del navegador solo se puede hacer después de hidratar (si no, el servidor y el cliente no coinciden). */
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(STORE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { messages?: Message[]; context?: ChatContext; open?: boolean };
+        if (Array.isArray(saved.messages) && saved.messages.length > 0 && saved.messages.every((m) => m && (m.from === "yo" || m.from === "asistente"))) setMessages(saved.messages);
+        if (saved.context && typeof saved.context === "object") setContext(saved.context);
+        if (saved.open) setOpen(true);
+      }
+    } catch {
+      /* sin almacenamiento: el chat funciona igual */
+    }
+    setRestored(true);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ messages: messages.slice(-40), context, open }));
+    } catch {
+      /* lleno o bloqueado: no pasa nada */
+    }
+  }, [messages, context, open, restored]);
+  function newConversation() {
+    setMessages([START]);
+    setContext({});
+    try {
+      sessionStorage.removeItem(STORE_KEY);
+    } catch {
+      /* nada */
+    }
+  }
 
   // En el móvil el botón se aparta mientras se baja por la página (no tapa lo que se está leyendo) y
   // vuelve al subir o al dejar de desplazarse un momento.
@@ -180,11 +219,18 @@ export function AssistantChat() {
               <p className="font-serif text-base font-semibold">Asistente</p>
               <p className="text-xs text-white/80">{context.matterNumber ? `Hablando de ${context.matterNumber}` : "Consultas, cálculos y acciones"}</p>
             </div>
+            <div className="flex items-center gap-1">
+              {messages.length > 1 && (
+                <button onClick={newConversation} className="rounded-md px-2 py-1 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white" data-testid="chat-nueva">
+                  Nueva
+                </button>
+              )}
             <button onClick={() => setOpen(false)} className="rounded-md p-2 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Cerrar el asistente">
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
             </button>
+            </div>
           </header>
 
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-ink-50 px-3 py-4" aria-live="polite">

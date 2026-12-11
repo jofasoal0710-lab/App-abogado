@@ -149,7 +149,7 @@ export function Sidebar({
         })}
       </nav>
       <div className="mx-3 flex items-center gap-2 rounded-lg bg-side-2 px-3 py-3" data-tour="cuenta">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500 text-sm font-semibold text-white" aria-hidden="true">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white" aria-hidden="true">
           {user.initials}
         </span>
         <div className="min-w-0 flex-1">

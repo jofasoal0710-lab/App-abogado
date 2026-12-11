@@ -524,9 +524,12 @@ export const GUIDES: Guide[] = [
     summary: "Lo que el asistente ha aprendido de las correcciones del despacho y cuántas respuestas resultan útiles. Todo queda dentro de la app.",
     howTo: [
       { title: "Enseñar al asistente", steps: ["En el chat, pulsa 👎 debajo de una respuesta que no era lo que buscabas.", "Elige qué buscabas: el asistente responde de nuevo y lo recuerda para la próxima vez que alguien pregunte algo parecido."] },
+      { title: "Enseñarle lo que no entendió", steps: ["En «Preguntas que no entendió» aparecen, sin nombres ni números, las frases que el asistente no supo responder, de la más repetida a la menos.", "Elige «¿Qué era?» y pulsa «Enseñar»: pasa a ser un ejemplo y desde ese momento lo entiende. «Descartar» la quita de la lista."] },
+      { title: "Resolver frases que se contradicen", steps: ["Si dos frases casi iguales se enseñaron con tipos distintos, aparecen en «Frases que se contradicen».", "Pulsa «Dejar esta» en la correcta: la otra se borra."] },
+      { title: "Ver si mejora", steps: ["En «Valoraciones» se ve el porcentaje de respuestas útiles por semana, por tipo de pregunta y por cómo se entendió."] },
       { title: "Corregir u olvidar algo aprendido", steps: ["En la lista «Lo aprendido», cambia el tipo de pregunta con «Cambiar» o quítalo con «Olvidar».", "«Olvidar todo lo aprendido» deja el asistente como al principio."] },
     ],
-    keywords: "asistente aprender aprendizaje machine learning inteligencia correccion pulgar valoracion chatbot",
+    keywords: "asistente aprender aprendizaje machine learning inteligencia correccion pulgar valoracion chatbot preguntas sin entender etiquetar contradicen",
   },
   {
     key: "equipo",
@@ -581,7 +584,7 @@ export const GUIDES: Guide[] = [
       { title: "Preguntar", steps: ["«Resumen», «plazos de esta semana», «¿cuánto debe Gerson?», «estado del EXP-2026-0001».", "Dudas jurídicas: «¿cuánto tengo para apelar una sentencia?», «artículo 29 del código de trabajo».", "Cálculos: «liquidación de 3 años con salario de 600 000»."] },
       { title: "Pedirle que haga algo", steps: ["«Crea una tarea urgente para mañana a las 3 pm asignada a Lucía: revisar contrato».", "«Agenda una audiencia preliminar el 5/12 a las 9 en el EXP-2026-0001».", "«Registra hora y media en ese expediente: redacción de demanda».", "«Inicia el cronómetro…», «añade una nota…», «marca como hecha la tarea…», «pasa el EXP… a en espera».", "Te muestra lo que entendió: corrige lo que haga falta y confirma."] },
     ],
-    tips: ["Respeta tus permisos: no ve ni toca lo que tú no puedes ver.", "Entiende faltas de ortografía y fechas como «pasado mañana» o «el próximo viernes»."],
+    tips: ["Respeta tus permisos: no ve ni toca lo que tú no puedes ver.", "Entiende faltas de ortografía y fechas como «pasado mañana» o «el próximo viernes».", "La conversación se conserva al recargar la página, mientras no cierres la pestaña. «Nueva» (arriba) la borra.", "Aprende: lo que no entiende se anota, sin nombres ni números, y un administrador lo enseña desde Aprendizaje."],
     keywords: "asistente chat preguntar comando accion",
   },
 ];

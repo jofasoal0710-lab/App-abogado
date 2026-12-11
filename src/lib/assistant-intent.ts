@@ -141,16 +141,38 @@ export function parseAction(text: string): { verb: ActionVerb; entity: ActionEnt
 }
 
 const FEE_TOPIC =
-  /\b(cuanto (cobro|cobrar|cobra|cobran|cobramos|se cobra|se cobran|debo cobrar|deberia cobrar|puedo cobrar|cuesta|vale|sale|es el minimo)|honorarios?|arancel|tarifas?|tarifario|hora profesional|timbres?|cobrar por|precio (de|por|del))\b/;
+  /\b(cuanto (cobro|cobrar|cobra|cobran|cobramos|se cobra|se cobran|debo cobrar|deberia cobrar|puedo cobrar|cuesta|vale|sale|es el minimo)|honorarios?|arancel|tarifas?|tarifario|hora profesional|timbres?|cobrar por|cobrarle (al cliente )?por|que cobro por|precio (de|por|del))\b/;
 
 /** Temas jurídicos: la pregunta va a la base de conocimiento y a las leyes, no a los datos del despacho. */
 const LEGAL_TOPIC =
-  /\b(apela\w*|recurs\w*|revocatoria|casacion|contest\w*|monitorio|sumario|proceso ordinario|prescri\w*|cesantia|preaviso|aguinaldo|vacaciones|feriados?|despid\w*|despido|liquidacion|desahucio|arrendamiento|alquiler|notificad\w*|dias habiles|cuando vence|vence el plazo|cuanto tiempo tengo|cuanto tengo para|plazo para|renuncia\w*|indemniz\w*|jornada|horas extra|prision preventiva|medidas? alternas?|conciliacion|suspension del proceso|reparacion integral|procedimiento abreviado|abreviado|querella\w*|accion privada|instancia privada|delitos?|imputad\w*|divorci\w*|separacion judicial|pension alimentaria|pensiones|alimentos|cuota alimentaria|apremio\w*|gananciales|union de hecho|custodia|responsabilidad parental|patria potestad|interrelacion familiar|sentencia anticipada|amparo|habeas corpus|inconstitucionalidad|sala constitucional|inembargables?|responsabilidad civil|danos y perjuicios|contencios\w*|silencio positivo|silencio administrativo|lesividad|agotamiento|via administrativa|recurso de revision|boletas?|multa de transito|cosevi|puntos de la licencia|letras? de cambio|pagare\w*|cheque sin fondos|mercantil|consumidor\w*|retracto|inquilin\w*|reajuste|aumento del alquiler|prorroga tacita|tributari\w*|tribunal fiscal|liquidacion de oficio|violencia domestica|medidas de proteccion|pani|proceso especial de proteccion)\b/;
+  /\b(apela\w*|recurs\w*|revocatoria|casacion|contest\w*|monitorio|sumario|proceso ordinario|prescri\w*|cesantia|preaviso|aguinaldo|vacaciones|feriados?|despid\w*|despido|liquidacion|desahucio|arrendamiento|alquiler|notificad\w*|dias habiles|cuando vence|vence el plazo|cuanto tiempo tengo|cuanto tengo para|plazo para|renuncia\w*|indemniz\w*|jornada|horas extra|prision preventiva|medidas? alternas?|conciliacion|suspension del proceso|reparacion integral|procedimiento abreviado|abreviado|querella\w*|accion privada|instancia privada|delitos?|imputad\w*|divorci\w*|separacion judicial|pension alimentaria|pensiones|alimentos|cuota alimentaria|apremio\w*|gananciales|union de hecho|custodia|responsabilidad parental|patria potestad|interrelacion familiar|sentencia anticipada|amparo|habeas corpus|inconstitucionalidad|sala constitucional|inembargables?|responsabilidad civil|danos y perjuicios|contencios\w*|silencio positivo|silencio administrativo|lesividad|agotamiento|via administrativa|recurso de revision|boletas?|multa de transito|cosevi|puntos de la licencia|letras? de cambio|pagare\w*|cheque sin fondos|mercantil|consumidor\w*|retracto|inquilin\w*|reajuste|aumento del alquiler|prorroga tacita|tributari\w*|tribunal fiscal|liquidacion de oficio|violencia domestica|medidas de proteccion|pani|proceso especial de proteccion|sucesi\w*|cautelar\w*|rebeldia|cosa juzgada|usucapion|abandono de trabajo|embarazad\w*|salario minimo|prueba testimonial|nulidad\w*|caducidad)\b/;
+
+/** Saludo o charla sin pedido («buen día», «hola, cómo amanece»): no merece una respuesta inventada. */
+export function isGreeting(raw: string): boolean {
+  const n = normalize(raw.slice(0, 300));
+  if (n.split(" ").length <= 3) return true;
+  const m = /^(hola|buenas( tardes| noches| dias)?|buenos dias|buen dia|saludos|hey)\b\s*(.*)$/.exec(n);
+  return !!m && /^(como (estas|esta usted|te va|andas|amanece)|que tal|todo bien|gracias)\b/.test(m[3].replace(/^(por favor|pues|doctor|doctora)\s+/, ""));
+}
 
 export function parseIntent(raw: string): Intent {
   const text = raw.slice(0, 300);
   const n = normalize(text);
-  if (!n || /^(hola|buenas|ayuda|help|que puedes hacer|que sabes hacer|menu|opciones)\b/.test(n)) return { kind: "ayuda" };
+  if (!n) return { kind: "ayuda" };
+  // Saludo al inicio: «buenos dias, que hay de nuevo» se entiende por lo que sigue; solo el saludo es ayuda.
+  const greet = /^(hola|buenas( tardes| noches| dias)?|buenos dias|buen dia|saludos|hey|ayuda|help|que puedes hacer|que sabes hacer|menu|opciones)\b\s*/.exec(n);
+  if (greet) {
+    const rest = n.slice(greet[0].length).replace(/^(por favor|pues|doctor|doctora|licenciado|licenciada|lic)\b\s*/, "").trim();
+    if (rest.split(" ").length < 2 || /^(como (estas|esta usted|te va|andas|amanece)|que tal|todo bien|gracias)\b/.test(rest)) return { kind: "ayuda" };
+    if (!/^(ayuda|help|que puedes hacer|que sabes hacer|menu|opciones)\b/.test(n)) return parseIntent(rest);
+    return { kind: "ayuda" };
+  }
+  // Cobros por recibir
+  if (/\b(por (recibir|cobrar)|falta\w* (por )?(recibir|cobrar))\b/.test(n) && !expRef(n)) {
+    return /\b(vencid\w*|atrasad\w*|moros\w*|mora)\b/.test(n) ? { kind: "facturas_vencidas" } : { kind: "facturas_pendientes", client: null };
+  }
+  // Despedir o liquidar a quien se va
+  if (/\b(aguinaldo|vacaciones|cesantia|preaviso)\b/.test(n) && /\b(empleado|trabajador\w*)\b/.test(n) && /\b(se va|se retira|sale|renuncia\w*|se despide)\b/.test(n)) return { kind: "liquidacion", question: text };
 
   // Honorarios y tarifas (antes que «escritura» o «hacer»: «¿cuánto cobro por hacer una escritura?»)
   if (FEE_TOPIC.test(n) && !expRef(n) && !/\bfacturas?\b/.test(n) && parseAction(text)?.entity !== "tarifario") return { kind: "tarifa", question: text };
@@ -159,7 +181,7 @@ export function parseIntent(raw: string): Intent {
   if (/\b(genera|generar|genere|redacta|redactar|redacte|prepara|preparar|hacer|haz|crea|crear|nuevo|nueva)\b/.test(n) && (matchTemplate(n) || /\b(escrito|escritura|formulario)\b/.test(n))) {
     return { kind: "generar", template: matchTemplate(n), ref: expRef(n) };
   }
-  if (/\b(formularios|machotes|plantillas|modelos)\b/.test(n)) return { kind: "formularios" };
+  if (/\b(formularios?|machotes|plantillas|modelos)\b|\b(machote|plantilla|modelo|formato|ejemplo)s? (de|para)\b|^que (formularios|modelos|machotes|plantillas)\b/.test(n)) return { kind: "formularios" };
   if (/\bescritos\b/.test(n)) return { kind: "escritos", ref: expRef(n) };
   // Notariado
   if (/\b(proxima|siguiente) escritura\b|\btomo\b|\bfolio\b/.test(n)) return { kind: "notaria", what: "proxima" };
@@ -175,8 +197,17 @@ export function parseIntent(raw: string): Intent {
 
   // Cálculo de liquidación («cesantía de 3 años y 7 meses con salario de 600 000»)
   if (/\b(liquidacion|cesantia|prestaciones|preaviso|calcul\w*)\b/.test(n) && /\b\d+\s*(anos?|mes(es)?)\b/.test(n) && !/\bplazo\b/.test(n)) return { kind: "liquidacion", question: text };
+  if (/\b(cuanto|cuanta|calcul\w*)\b/.test(n) && /\b(despid\w*|despido|trabajador\w*|emplead[oa]s?|patron\w*|renuncia\w*)\b/.test(n) && /\b\d+\s*(anos?|mes(es)?)\b/.test(n) && !/\b(plazo|dias para|tiempo)\b/.test(n)) return { kind: "liquidacion", question: text };
+  if (/\bcalcul\w*\b/.test(n) && /\b(preaviso|cesantia|liquidacion|prestaciones|aguinaldo)\b/.test(n)) return { kind: "liquidacion", question: text };
+
+  // «Norma sobre prescripción en el código civil», «¿dónde está regulada la usucapión?»: se pide la ley, no la explicación.
+  if (/^(norma|normas|texto|ley|leyes|codigo)\b|^(busca|buscame|encuentra|muestrame|dame)\s+(el |la |los |las )?(articulos?|normas?|ley|leyes|texto)\b|^que (norma|ley|codigo)\b|\bregulad[oa]s?\b|\bdonde (esta|se encuentra) (regulad|establecid)/.test(n) && !expRef(n) && !/\bart(iculo|\.)?\s*\d/.test(n) && !/\bexpedientes?\b|\bclientes?\b|\bfacturas?\b/.test(n)) {
+    const query = subject(text, ["ley", "leyes", "normativa", "norma", "normas", "busca", "buscar", "articulo", "articulos", "sobre", "dice", "que", "texto", "regulada", "regulado", "donde", "esta"]);
+    return { kind: "normativa", query, ref: null, article: null };
+  }
 
   // Pregunta jurídica en lenguaje natural (no un artículo concreto ni un expediente)
+  if (/^(que (es|significa|son|quiere decir)|como (funciona|se (interpone|tramita|presenta|calcula))|se puede|puede (el|un|una|la)|que diferencia hay|es legal)\b/.test(n) && !/\bexpedientes?\b|\bclientes?\b|\bfacturas?\b|\bdespacho\b|\bprotocolo\b/.test(n) && !expRef(n)) return { kind: "consulta", question: text };
   if (LEGAL_TOPIC.test(n) && !/\bexpedientes?\b|\bclientes?\b|\bfacturas?\b/.test(n) && !/\bart(iculo|\.)?\s*\d/.test(n) && !/\bley\s*\d/.test(n) && !expRef(n) && !/\b(esta semana|del mes|mis plazos|agenda)\b/.test(n)) return { kind: "consulta", question: text };
 
   // Normativa: «ley 7764», «código de familia», «normativa del EXP-2026-0001»
@@ -191,21 +222,27 @@ export function parseIntent(raw: string): Intent {
   const exp = /\bexp(?:ediente)?[\s-]*(\d{4})[\s-]*(\d{1,4})\b/.exec(n) ?? /\b(20\d{2})-(\d{1,4})\b/.exec(n);
   if (exp) return { kind: "expediente", ref: `EXP-${exp[1]}-${exp[2].padStart(4, "0")}` };
 
-  if (/\b(resumen|como vamos|como va todo|estado general|panorama)\b/.test(n)) return { kind: "resumen" };
+  if (/\b(resumen|como vamos|como va todo|estado general|panorama|novedades|como estamos|ponme al (tanto|dia)|ponerme al dia|al dia con todo|situacion actual|que esta pasando|como (anda|esta|va) (la oficina|el despacho|todo|el trabajo)|que tal (el|la) (trabajo|dia|despacho|oficina|semana)|como (nos|me) (fue|va|ha ido)|que hay de nuevo)\b/.test(n)) return { kind: "resumen" };
 
-  if (/\b(plazo|plazos|vencimiento|vencimientos|audiencia|audiencias|agenda|proxim[oa]s? (dias|eventos)|esta semana|hoy|manana)\b/.test(n)) {
+  if (/\b(ir|voy|toca|asistir)\b.*\b(juzgados?|tribunal(es)?|corte)\b/.test(n) || (!/\bfacturas?\b|\bcobr/.test(n) && /\b(plazo|plazos|vencimiento|vencimientos|audiencia|audiencias|agenda|diligencias?|compromisos?|programad[oa]s?|proxim[oa]s? (dias|eventos)|esta semana|hoy|manana)\b/.test(n))) {
     const days = /\bhoy\b/.test(n) ? 1 : /\bmanana\b/.test(n) ? 2 : /\bmes\b/.test(n) ? 31 : 7;
     return { kind: "plazos", days };
   }
 
-  if (/\bfacturas?\b|\bcobr|\bdeb[eo]n?\b|\bpendiente de pago\b|\bsaldo\b/.test(n)) {
-    if (/\bvencid/.test(n) && !/\bde\s+\w/.test(n.replace(/vencidas?/, ""))) return { kind: "facturas_vencidas" };
+  if (/\bfacturas?\b|\bcobr|\bdeb[eo]n?\b|\bpendiente de pago\b|\bsaldo\b|\bdeudas?\b|\badeud\w*|\bmoros\w*|\bmora\b|\bpagos? (vencid|atrasad|pendient)\w*/.test(n)) {
+    if (/\bmas de \d+ (dias|meses)\b/.test(n) && /\b(sin pagar|sin cancelar|impagas?|pendientes?)\b/.test(n)) return { kind: "facturas_vencidas" };
+    const late = /\b(vencid\w*|vencieron|atrasad\w*|moros\w*|mora|fuera de plazo|pasaron (de|su) fecha|pasado de fecha)\b/;
+    if (late.test(n) && !/\bde\s+(?!la\b|las\b|los\b|clientes\b|pago\b|fecha\b|plazo\b|moros\w*)\w/.test(n.replace(/\b(vencid\w*|atrasad\w*)\b/, ""))) return { kind: "facturas_vencidas" };
     const who = subject(text, ["vencida", "vencidas", "emitida", "emitidas", "sin", "pagar", "pagada", "pagadas", "saldo", "tiene", "tienen", "todas", "todos", "cuanto", "nos"]);
     return { kind: "facturas_pendientes", client: who || null };
   }
 
-  if (/\bexpedientes? (activos|abiertos|en curso)\b|\bcuantos expedientes\b|\bmis expedientes\b|\bexpedientes\b$/.test(n)) return { kind: "expedientes_activos" };
+  if (/\bexpedientes? (activos|abiertos|en curso|en tramite|vigentes)\b|\b(expedientes?|procesos|casos|juicios|asuntos|causas)\b.*\b(en tramite|en curso|vigentes|abiertos|activos)\b|\bcuantos (expedientes|casos|asuntos|juicios|procesos)\b|\bmis (expedientes|juicios|causas|asuntos|casos|procesos)\b|\bexpedientes\b$/.test(n)) return { kind: "expedientes_activos" };
 
+  if (/\b(telefono|celular|correo|email|direccion|cedula|contacto|ficha|datos|informacion|vive|quien es)\b/.test(n) && !/\b(expediente|caso|asunto|proceso|juicio)s?\b/.test(n)) {
+    const who = subject(text, ["telefono", "celular", "correo", "email", "direccion", "cedula", "contacto", "ficha", "tiene", "tienen", "vive", "quien", "contacto", "numero", "tienen", "como", "cual", "busca", "buscame"]);
+    if (who) return { kind: "cliente", query: who };
+  }
   if (/\bclientes?\b/.test(n)) {
     const who = subject(text, ["tiene", "tienen"]);
     if (who) return { kind: "cliente", query: who };

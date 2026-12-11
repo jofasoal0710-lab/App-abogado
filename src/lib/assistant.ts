@@ -13,7 +13,7 @@ import { parseRefs, searchKnowledge } from "./knowledge";
 import { quincenaOf } from "./notary-period";
 import { writingAccessSql } from "./writings";
 import { clientAccessSql, invoiceAccessSql, matterAccessSql } from "./access";
-import { normalize, parseIntent, type ActionEntity, type ActionVerb, type Intent } from "./assistant-intent";
+import { isGreeting, normalize, parseIntent, type ActionEntity, type ActionVerb, type Intent } from "./assistant-intent";
 import { ARANCEL_SOURCE, arancelItem, arancelMinimum, searchArancel, timbreColegio } from "./arancel";
 import { extractAmountCents, suggestFee } from "./fees";
 import { actionPrescription, fmtYears, parsePrescriptionQuestion } from "./penal";
@@ -34,8 +34,9 @@ import { parseCommand } from "./assistant-commands";
 import { commandAnswer, type ChatContext, type Proposal } from "./assistant-exec";
 import { spanishWordCheck } from "./spellcheck";
 import { urgencyOf, type Urgency } from "./deadlines";
-import { classify, CONFIDENT, intentFromKind, LEARNABLE, learnableOf, recall, SUGGEST, type LearnableKind } from "./assistant-learning";
-import { getModel, maskForClassify } from "./assistant-memory";
+import { decide } from "./assistant-decide";
+import { intentFromKind, LEARNABLE, learnableOf, type LearnableKind } from "./assistant-learning";
+import { getModel, logUnanswered, maskForClassify } from "./assistant-memory";
 
 export type AssistantItem = { label: string; detail?: string; href?: string; urgency?: Urgency };
 /** Cómo se entendió la pregunta (para valorar la respuesta y corregirla: «¿Qué buscabas?»). */
@@ -76,24 +77,12 @@ export async function answer(user: CurrentUser, question: string, ctx: ChatConte
     intent = intentFromKind(opts.force, question);
     via = "aprendido";
   } else {
-    const model = await getModel();
-    const masked = await maskForClassify(question);
-    const remembered = recall(model, masked);
-    const greeting = intent.kind === "ayuda" && normalize(question).split(" ").length <= 3;
-    if (remembered && remembered !== learnableOf(intent) && !greeting) {
-      intent = intentFromKind(remembered, question);
-      via = "aprendido";
-    } else if (intent.kind === "buscar" || (intent.kind === "ayuda" && !greeting)) {
-      const guesses = classify(model, masked);
-      const top = guesses[0];
-      if (top && top.p >= CONFIDENT && top.kind !== "buscar") {
-        intent = intentFromKind(top.kind, question);
-        via = "modelo";
-      } else {
-        const opts2 = guesses.filter((g) => g.p >= SUGGEST && g.kind !== "buscar").slice(0, 3);
-        if (opts2.length) choices = opts2.map((g) => ({ kind: g.kind, label: LEARNABLE[g.kind] }));
-      }
-    }
+    const d = decide(question, await maskForClassify(question), await getModel(), intent, await spanishWordCheck());
+    intent = d.intent;
+    via = d.via;
+    if (d.choices.length) choices = d.choices.map((g) => ({ kind: g.kind, label: LEARNABLE[g.kind] }));
+    // Lo que no entendió (o donde dudó) se anota, enmascarado, para que alguien lo etiquete y aprenda.
+    if (d.choices.length || (d.via === "reglas" && (intent.kind === "buscar" || (intent.kind === "ayuda" && !isGreeting(question))))) await logUnanswered(question);
   }
   const res = await route(user, question, intent);
   res.meta = { kind: learnableOf(intent) ?? intent.kind, via };

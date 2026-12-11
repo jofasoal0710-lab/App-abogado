@@ -152,7 +152,7 @@ export function SearchButton({ className = "" }: { className?: string }) {
     <button type="button" onClick={openCommandPalette} className={className}>
       <Icon name="buscar" className="h-4 w-4" />
       <span className="flex-1 text-left">Buscar…</span>
-      <kbd className="rounded border border-current/30 px-1.5 text-[10px] opacity-80">Ctrl K</kbd>
+      <kbd className="rounded border border-current/30 px-1.5 text-[10px] opacity-95">Ctrl K</kbd>
     </button>
   );
 }

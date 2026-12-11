@@ -1283,6 +1283,26 @@ export const assistantExamples = pgTable(
   (t) => [uniqueIndex("assistant_examples_text_idx").on(t.text)],
 ).enableRLS();
 
+/**
+ * Preguntas que el asistente no supo responder (o dudó), ya enmascaradas: sin nombres ni números.
+ * Una persona administradora las etiqueta con un clic desde «Aprendizaje» y pasan a ser ejemplos.
+ */
+export const assistantUnanswered = pgTable(
+  "assistant_unanswered",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    text: text().notNull(),
+    /** Cuántas veces se preguntó algo así. */
+    hits: integer().notNull().default(1),
+    /** «pendiente», «etiquetada» (ya es un ejemplo) o «descartada». */
+    status: text().notNull().default("pendiente"),
+    resolvedKind: text("resolved_kind"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assistant_unanswered_text_idx").on(t.text), index("assistant_unanswered_status_idx").on(t.status, t.hits)],
+).enableRLS();
+
 /** Valoraciones 👍/👎 de las respuestas, sin el texto de la pregunta: solo para medir si mejora. */
 export const assistantFeedback = pgTable(
   "assistant_feedback",

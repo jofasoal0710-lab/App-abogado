@@ -281,6 +281,13 @@
       "when": 1797000149450,
       "tag": "0039_cierre_cobros_menciones_versiones",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797003640979,
+      "tag": "0040_asistente_sin_respuesta",
+      "breakpoints": true
     }
   ]
 }
