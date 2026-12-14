@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isDeadlineBase } from "@/lib/date-limits";
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Field, PageHeader } from "@/components/ui";
@@ -22,7 +23,7 @@ export default async function TemplatePage({ params, searchParams }: { params: P
   const matter = await requireMatterPage(user, Number(id));
   const today = todayISO();
   const t = sp.t ? getTemplate(sp.t) : null;
-  const base = sp.base && /^\d{4}-\d{2}-\d{2}$/.test(sp.base) ? sp.base : null;
+  const base = isDeadlineBase(sp.base) ? sp.base : null;
   const plan = t && base ? planTemplate(t, base, today) : null;
   const options = plan ? await eventFormOptions(user) : null;
   const assignable = options ? (await Promise.all(options.users.map(async (u) => ((await canUserIdAccessMatter(u.id, matter.id)) ? u : null)))).filter((u) => u !== null) : [];

@@ -5,17 +5,28 @@
 import { z } from "zod";
 import { ID_TYPES, MARITAL_STATUS, validateId, type IdType, type MaritalStatus } from "./cr-id";
 import { todayISO } from "./dates";
+import { isSaneISODate } from "./date-limits";
 import { optStr, str } from "./actions";
 import { missingClientFields, nameLooksLikeId } from "./client-rules";
+/** Teléfono: dígitos con espacios, +, guiones o paréntesis y, si acaso, una extensión («ext. 12»). Al menos 7 dígitos. */
+export function isValidPhone(v: string): boolean {
+  if (!/^\+?[\d\s().\-]+(\s*(ext\.?|x)\s*\d{1,6})?$/i.test(v.trim())) return false;
+  return v.replace(/\D/g, "").length >= 7;
+}
+
 const clientSchema = z.object({
   type: z.enum(["persona", "empresa"]),
-  name: z.string().min(2, "El nombre es obligatorio (mínimo 2 caracteres)").max(200),
+  name: z.string().min(2, "El nombre es obligatorio (mínimo 2 caracteres)").max(200, "El nombre no puede pasar de 200 caracteres"),
   idType: z.enum(Object.keys(ID_TYPES) as [IdType, ...IdType[]]).nullable(),
   taxId: z.string().max(40).nullable(),
-  birthDate: z.iso.date("La fecha de nacimiento no es válida").nullable(),
+  birthDate: z.iso.date("La fecha de nacimiento no es válida").refine((d) => isSaneISODate(d), "La fecha de nacimiento debe estar entre 1900 y hoy").nullable(),
   maritalStatus: z.enum(Object.keys(MARITAL_STATUS) as [MaritalStatus, ...MaritalStatus[]]).nullable(),
   email: z.union([z.literal(null), z.email("El correo electrónico no es válido")]),
-  phone: z.string().max(40).nullable(),
+  phone: z
+    .string()
+    .max(40, "El teléfono no puede pasar de 40 caracteres")
+    .refine(isValidPhone, "El teléfono no es válido: usa solo números, espacios, + y guiones (por ejemplo +506 8888-7777)")
+    .nullable(),
   address: z.string().max(500).nullable(),
   notes: z.string().max(5000).nullable(),
 });

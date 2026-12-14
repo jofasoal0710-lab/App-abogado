@@ -174,7 +174,7 @@ export default async function InvoicePage({
           </div>
         )}
 
-        <div className="overflow-x-auto py-2">
+        <div tabIndex={0} className="overflow-x-auto py-2">
           <table className="table">
             <thead>
               <tr>
@@ -330,7 +330,7 @@ export default async function InvoicePage({
             {inv.payments.length === 0 ? (
               <p className="px-5 py-6 text-sm text-ink-500">Todavía no se ha registrado ningún cobro.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
               <table className="table">
                 <tbody>
                   {inv.payments.map((p) => (
@@ -471,7 +471,7 @@ export default async function InvoicePage({
       )}
 
       {!isRectification && inv.rectifications.length > 0 && (
-        <section className="card no-print mt-6 overflow-x-auto">
+        <section tabIndex={0} className="card no-print mt-6 overflow-x-auto">
           <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Rectificaciones de esta factura</h2>
           <table className="table">
             <tbody>

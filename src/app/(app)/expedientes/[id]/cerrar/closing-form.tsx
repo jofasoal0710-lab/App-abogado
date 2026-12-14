@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import type { ActionState } from "@/lib/actions";
@@ -17,6 +18,7 @@ export function ClosingForm({
 }) {
   const [letter, setLetter] = useState(initialLetter);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   function printLetter() {
     const w = window.open("", "_blank", "width=800,height=900");
@@ -64,12 +66,13 @@ export function ClosingForm({
               type="button"
               className="btn-secondary btn-sm"
               onClick={async () => {
-                await navigator.clipboard.writeText(letter);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
+                const ok = await copyText(letter);
+                setCopied(ok);
+                setCopyFailed(!ok);
+                setTimeout(() => { setCopied(false); setCopyFailed(false); }, 2500);
               }}
             >
-              {copied ? "✓ Copiada" : "Copiar"}
+              {copied ? "✓ Copiada" : copyFailed ? "No se pudo copiar" : "Copiar"}
             </button>
             <button type="button" className="btn-secondary btn-sm" onClick={printLetter}>
               Imprimir

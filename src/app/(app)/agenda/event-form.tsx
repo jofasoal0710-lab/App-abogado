@@ -34,7 +34,7 @@ export function EventForm({
       <input type="hidden" name="returnTo" value={returnTo} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Título" className="sm:col-span-2">
-          <input className="input" name="title" defaultValue={event?.title} required maxLength={250} />
+          <input className="input" name="title" defaultValue={event?.title} required />
         </Field>
         <Field label="Tipo">
           <select className="input" name="kind" defaultValue={event?.kind ?? defaultKind ?? "plazo"}>
@@ -65,10 +65,10 @@ export function EventForm({
           </select>
         </Field>
         <Field label="Inicio / vencimiento">
-          <input className="input" type="datetime-local" name="startsAt" defaultValue={startDefault} required />
+          <input className="input" type="datetime-local" name="startsAt" min="2000-01-01T00:00" max="2100-12-31T23:59" defaultValue={startDefault} required />
         </Field>
         <Field label="Fin (opcional)">
-          <input className="input" type="datetime-local" name="endsAt" defaultValue={endDefault} />
+          <input className="input" type="datetime-local" name="endsAt" min="2000-01-01T00:00" max="2100-12-31T23:59" defaultValue={endDefault} />
         </Field>
         <Field label="Expediente" className="sm:col-span-2">
           <select className="input" name="matterId" defaultValue={event?.matterId ?? defaultMatterId ?? ""}>

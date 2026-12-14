@@ -113,13 +113,13 @@ export function CommandPalette() {
           aria-activedescendant={hits[active] ? `res-${active}` : undefined}
           className="h-14 w-full bg-transparent text-base outline-none placeholder:text-ink-400"
         />
-        <kbd className="hidden rounded border border-ink-200 px-1.5 py-0.5 text-[10px] text-ink-500 sm:block">Esc</kbd>
+        <kbd className="hidden rounded border border-ink-200 px-1.5 py-0.5 text-xs text-ink-500 sm:block">Esc</kbd>
       </div>
       <div id="busqueda-resultados" role="listbox" className="max-h-[60vh] overflow-y-auto py-2">
         {groups.length === 0 && <p className="px-4 py-6 text-center text-sm text-ink-500">{loading ? "Buscando…" : `Nada coincide con «${q}».`}</p>}
         {groups.map(([name, items]) => (
           <div key={name} className="mb-1">
-            <p className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-500">{name}</p>
+            <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-500">{name}</p>
             {items.map((h) => (
               <button
                 key={`${h.href}-${h.i}`}
@@ -137,7 +137,7 @@ export function CommandPalette() {
           </div>
         ))}
       </div>
-      <p className="flex gap-3 border-t border-ink-200 px-4 py-2 text-[11px] text-ink-500">
+      <p className="flex gap-3 border-t border-ink-200 px-4 py-2 text-xs text-ink-500">
         <span>↑ ↓ para moverte</span>
         <span>Enter para abrir</span>
         <span className="ml-auto">Ctrl K para abrir desde cualquier sitio</span>
@@ -152,7 +152,7 @@ export function SearchButton({ className = "" }: { className?: string }) {
     <button type="button" onClick={openCommandPalette} className={className}>
       <Icon name="buscar" className="h-4 w-4" />
       <span className="flex-1 text-left">Buscar…</span>
-      <kbd className="rounded border border-current/30 px-1.5 text-[10px] opacity-95">Ctrl K</kbd>
+      <kbd className="rounded border border-current/30 px-1.5 text-xs opacity-95">Ctrl K</kbd>
     </button>
   );
 }

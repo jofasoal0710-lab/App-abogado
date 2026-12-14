@@ -1,3 +1,4 @@
+import { isDeadlineBase } from "./date-limits";
 /**
  * «Llegó una notificación»: qué plazos corren según lo notificado. Solo plazos por días hábiles con su
  * artículo, los mismos que la calculadora de plazos ya cita (CPC, CPP y Código Procesal de Familia).
@@ -78,7 +79,7 @@ export type ProposedDeadline = NotifDeadline & { due: string; title: string; exp
 
 export function proposeDeadlines(kindId: string, notified: string, opts: { closure?: boolean } = {}): ProposedDeadline[] {
   const kind = getNotificationKind(kindId);
-  if (!kind || !/^\d{4}-\d{2}-\d{2}$/.test(notified) || Number.isNaN(Date.parse(notified))) return [];
+  if (!kind || !isDeadlineBase(notified)) return [];
   const closedDays = opts.closure ? judicialClosure(notified) : [];
   return kind.deadlines.map((d) => {
     const r = procedureDeadline({ notified, amount: d.days, unit: "dias", closedDays });

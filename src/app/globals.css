@@ -199,7 +199,12 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
   /* Botones de icono que no usan .btn (p. ej. «?» de ayuda): el área táctil crece aunque el círculo se vea igual. */
   .touch-44 { position: relative; }
   .touch-44::after { content: ""; position: absolute; inset: -10px -6px; }
+  /* Enlaces que van solos (migas de pan, «Ver todo», celdas de tabla, listas): 44 px de alto sin cambiar su aspecto. */
+  .tap, main td > a:not(.btn), main li > a:not(.btn):not(.tap) { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* El texto largo sin espacios (un código, un enlace pegado) se parte en vez de ensanchar la página. */
+main :where(h1, h2, h3, h4, p, li, dd, dt, td, th, a, label, summary) { overflow-wrap: anywhere; }
 
 /*
  * Movimiento: entradas suaves al cambiar de pantalla, tarjetas que aparecen escalonadas y se elevan al pasar

@@ -20,9 +20,9 @@ export function LegalDocument({ blocks }: { blocks: Block[] }) {
             );
           case "seccion":
             return (
-              <h3 key={i} className="mt-6 font-semibold">
+              <h2 key={i} className="mt-6 font-semibold">
                 {b.text}
-              </h3>
+              </h2>
             );
           case "p":
             return (

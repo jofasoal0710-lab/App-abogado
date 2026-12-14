@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 
 /**
@@ -15,13 +16,9 @@ export function OpenRegistry({ url, label, reference }: { url: string; label: st
       rel="noopener noreferrer"
       onClick={async () => {
         if (!reference) return;
-        try {
-          await navigator.clipboard.writeText(reference);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 4000);
-        } catch {
-          /* sin permiso para el portapapeles: se abre igualmente */
-        }
+        const ok = await copyText(reference);
+        setCopied(ok);
+        setTimeout(() => setCopied(false), 4000);
       }}
       className="btn-secondary btn-sm"
     >

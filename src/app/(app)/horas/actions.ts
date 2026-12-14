@@ -10,13 +10,17 @@ import { canAccessTimeEntry, getAccessibleMatter } from "@/lib/access";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
+import { isoDaysFromNow, isSaneISODate } from "@/lib/date-limits";
 import { parseDurationToMinutes, parseMoneyToCents } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { asSessionActor, asActor } from "@/lib/data-audit";
 
 const entrySchema = z.object({
   matterId: z.number({ error: "Selecciona un expediente" }).int().positive("Selecciona un expediente"),
-  workedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida"),
+  workedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida")
+    .refine((d) => isSaneISODate(d, "2000-01-01", isoDaysFromNow(1)), "La fecha del trabajo debe estar entre 2000 y hoy (no puede ser futura)"),
   minutes: z.number().int().min(1, "La duración debe ser de al menos 1 minuto").max(24 * 60, "La duración máxima por entrada es de 24 h"),
   description: z.string().min(3, "Describe el trabajo realizado").max(1000),
   rateCents: z.number().int().nonnegative(),
@@ -26,7 +30,7 @@ const entrySchema = z.object({
 /** Lee y valida los campos del formulario de horas (alta y edición). */
 function parseEntry(formData: FormData, defaultRateCents: number) {
   const minutes = parseDurationToMinutes(str(formData, "duration"));
-  if (minutes === null) return { error: "Duración no válida. Usa formatos como 1:30, 90m, 1h 15m o 1,5." } as const;
+  if (minutes === null) return { error: "Duración no válida. Usa 1:30, 90m, 1h 15m o 1,5 (horas). Un número solo del 1 al 12 es ambiguo: escribe 2h o 2m." } as const;
   const rateRaw = str(formData, "rate");
   const rateCents = rateRaw ? parseMoneyToCents(rateRaw) : defaultRateCents;
   if (rateCents === null || rateCents < 0) return { error: "La tarifa por hora no es un importe válido." } as const;
@@ -56,7 +60,7 @@ export async function addTimeEntryAction(_prev: ActionState, formData: FormData)
   const user = await requireUser();
 
   const minutes = parseDurationToMinutes(str(formData, "duration"));
-  if (minutes === null) return { error: "Duración no válida. Usa formatos como 1:30, 90m, 1h 15m o 1,5." };
+  if (minutes === null) return { error: "Duración no válida. Usa 1:30, 90m, 1h 15m o 1,5 (horas). Un número solo del 1 al 12 es ambiguo: escribe 2h o 2m." };
 
   const rateRaw = str(formData, "rate");
   // Sin tarifa escrita: la del expediente (si se cobra por horas con tarifa propia) o la del abogado.

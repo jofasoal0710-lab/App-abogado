@@ -67,7 +67,10 @@ describe("duraciones", () => {
   it.each([
     ["1:30", 90],
     ["90", 90],
+    ["45", 45],
+    ["13", 13],
     ["90m", 90],
+    ["2m", 2],
     ["2h", 120],
     ["1h 15m", 75],
     ["1,5", 90],
@@ -77,7 +80,7 @@ describe("duraciones", () => {
     expect(parseDurationToMinutes(input)).toBe(expected);
   });
 
-  it.each(["", "abc", "1:75", "-5"])("rechaza %j", (input) => {
+  it.each(["", "abc", "1:75", "-5", "1", "2", "12"])("rechaza %j (vacío, ilegible o número solo ambiguo)", (input) => {
     expect(parseDurationToMinutes(input)).toBeNull();
   });
 

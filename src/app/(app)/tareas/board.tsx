@@ -72,7 +72,7 @@ export function TaskBoard({ tasks }: { tasks: BoardTask[] }) {
                       <Link href={t.editHref} className={`text-sm font-medium text-ink-900 hover:text-brand-700 ${t.status === "hecha" ? "line-through" : ""}`}>
                         {t.title}
                       </Link>
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-100 text-[10px] font-semibold text-brand-800" title={t.assignee ?? "Sin asignar"}>
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800" title={t.assignee ?? "Sin asignar"}>
                         {t.initials}
                       </span>
                     </div>

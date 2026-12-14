@@ -144,7 +144,7 @@ export default async function PortalPage() {
                 </li>
               ))}
             </ul>
-            <div className="hidden overflow-x-auto sm:block">
+            <div tabIndex={0} className="hidden overflow-x-auto sm:block">
               <table className="table">
                 <thead>
                   <tr>

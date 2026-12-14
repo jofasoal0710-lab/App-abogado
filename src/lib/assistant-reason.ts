@@ -3,6 +3,7 @@
  * sacar datos (fechas, cantidades, salario, antigüedad) y escoger el fragmento que responde.
  * Todo es puro y determinista (se prueba en tests/assistant-reason.test.ts).
  */
+import { isDeadlineBase } from "./date-limits";
 import { normalize } from "./assistant-intent";
 
 /** Formas de preguntar → términos que aparecen en las leyes y en la base de conocimiento. */
@@ -87,6 +88,11 @@ export function detectProcedure(question: string) {
 
 /** Fecha mencionada: «20/11», «20/11/2026», «2026-11-20», «hoy», «ayer». */
 export function extractDate(question: string, today: string): string | null {
+  const d = extractDateRaw(question, today);
+  return d && isDeadlineBase(d) ? d : null;
+}
+
+function extractDateRaw(question: string, today: string): string | null {
   const n = normalize(question);
   if (/\bhoy\b/.test(n)) return today;
   if (/\bayer\b/.test(n)) {

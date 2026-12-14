@@ -46,7 +46,7 @@ export function Donut({ data, centerLabel, emptyText }: { data: Slice[]; centerL
           <text x="60" y="60" textAnchor="middle" className="fill-ink-900 font-serif text-[26px] font-semibold">
             {total}
           </text>
-          <text x="60" y="76" textAnchor="middle" className="fill-ink-500 text-[9px]">
+          <text x="60" y="76" textAnchor="middle" className="fill-ink-500 text-[10px]">
             {centerLabel}
           </text>
         </g>
@@ -105,7 +105,7 @@ export function Columns({ data, format, emptyText }: { data: { key: string; labe
       <div className="flex h-44 items-end gap-2 border-b border-ink-200 sm:gap-3" role="list">
         {data.map((d) => (
           <div key={d.key} role="listitem" className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-[11px] font-medium tabular-nums text-ink-600">{d.value > 0 ? format(d.value) : ""}</span>
+            <span className="text-xs font-medium tabular-nums text-ink-600">{d.value > 0 ? format(d.value) : ""}</span>
             <div
               className={`w-full max-w-10 rounded-t-md ${d.current ? "bg-brand-600" : "bg-brand-300"}`}
               style={{ height: max > 0 ? `${Math.max((d.value / max) * 78, d.value > 0 ? 2 : 0)}%` : "0%" }}

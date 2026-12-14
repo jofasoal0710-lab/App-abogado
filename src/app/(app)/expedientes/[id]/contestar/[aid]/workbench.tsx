@@ -79,7 +79,14 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
   const proc = PROCESSES[kind];
   const defenses = useMemo(() => defensesFor(kind), [kind]);
   const done = analysis.facts.filter((f) => ans.facts[String(f.n)]?.a).length;
-  const deadline = ans.notifiedOn ? procedureDeadline({ notified: ans.notifiedOn, amount: proc.days, unit: "dias" }) : null;
+  const deadline = (() => {
+    if (!ans.notifiedOn) return null;
+    try {
+      return procedureDeadline({ notified: ans.notifiedOn, amount: proc.days, unit: "dias" });
+    } catch {
+      return null;
+    }
+  })();
   const daysLeft = deadline ? Math.round((Date.parse(deadline.due) - Date.parse(today)) / 86_400_000) : null;
 
   const saveNow = useCallback(async () => {

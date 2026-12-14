@@ -249,7 +249,7 @@ export async function addItemAction(invoiceId: number, _prev: ActionState, formD
       error:
         quantity === null
           ? unit === "horas"
-            ? "Duración no válida (usa 1:30, 90m, 1,5…)."
+            ? "Duración no válida (usa 1:30, 90m, 1,5 horas… Un número solo del 1 al 12 es ambiguo: escribe 2h o 2m)."
             : "Cantidad no válida (usa números como 1 o 2,5)."
           : firstZodError(parsed.error),
     };

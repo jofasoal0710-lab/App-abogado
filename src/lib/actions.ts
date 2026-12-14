@@ -1,3 +1,5 @@
+import "./zod-es";
+
 export type ActionState = { error?: string; ok?: string } | undefined;
 
 /** Primer mensaje de error de un resultado de zod, en español legible. */

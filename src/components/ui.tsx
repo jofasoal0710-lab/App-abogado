@@ -190,7 +190,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
                 </span>
               )}
               {c.href && !last ? (
-                <Link href={c.href} title={c.title} className="max-w-[16rem] truncate hover:text-brand-700 hover:underline">
+                <Link href={c.href} title={c.title} className="tap max-w-[16rem] truncate hover:text-brand-700 hover:underline">
                   {c.label}
                 </Link>
               ) : (

@@ -149,7 +149,7 @@ export default async function ClientPage({
         </section>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <section className="card overflow-x-auto">
+          <section tabIndex={0} className="card overflow-x-auto">
             <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Expedientes</h2>
             {clientMatters.length === 0 ? (
               <EmptyState title="Sin expedientes" />
@@ -176,7 +176,7 @@ export default async function ClientPage({
           </section>
 
           {can(user, "facturacion.ver") && (
-          <section className="card overflow-x-auto">
+          <section tabIndex={0} className="card overflow-x-auto">
             <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Facturas</h2>
             {clientInvoices.length === 0 ? (
               <EmptyState title="Sin facturas" />

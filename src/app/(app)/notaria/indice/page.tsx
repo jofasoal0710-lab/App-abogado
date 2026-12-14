@@ -127,7 +127,7 @@ export default async function NotaryIndexPage({ searchParams }: { searchParams: 
         )}
       </section>
 
-      <section className="card overflow-x-auto">
+      <section tabIndex={0} className="card overflow-x-auto">
         <div className="border-b border-ink-100 px-5 py-3 text-sm text-ink-700">
           <p className="font-medium">{profile?.fullName ?? user.name}</p>
           <p className="text-xs text-ink-500">

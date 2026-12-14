@@ -97,7 +97,7 @@ export async function FundsSection({ matter, canCollect, canEmit }: { matter: Ma
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto sm:block">
+        <div tabIndex={0} className="hidden overflow-x-auto sm:block">
           <table className="table">
             <thead>
               <tr>

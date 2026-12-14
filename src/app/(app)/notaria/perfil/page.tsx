@@ -8,13 +8,19 @@ import { NotaryNav } from "../notary-nav";
 
 export const metadata: Metadata = { title: "Perfil de notario" };
 
-export default async function NotaryProfilePage() {
+export default async function NotaryProfilePage({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  const { aviso } = await searchParams;
   const user = await requirePermission("notaria.usar");
   const p = await getNotaryProfile(user.id);
   return (
     <>
       <PageHeader title="Gestor notarial" subtitle="Tus datos de notario: salen en las escrituras y en el índice." />
       <NotaryNav current="/notaria/perfil" />
+      {aviso === "sin-perfil" && (
+        <p role="status" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Para crear una escritura primero completa tus datos de notario: salen en cada escritura y en el índice.
+        </p>
+      )}
       <ActionForm action={saveNotaryProfileAction} className="card card-pad">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nombre completo">

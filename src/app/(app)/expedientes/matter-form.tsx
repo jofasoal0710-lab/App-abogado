@@ -39,7 +39,7 @@ export function MatterForm({
     <ActionForm action={action} className="card card-pad space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Título del expediente" className="sm:col-span-2">
-          <input className="input" name="title" defaultValue={matter?.title} required maxLength={250} />
+          <input className="input" name="title" defaultValue={matter?.title} required />
         </Field>
         <Field label="Cliente">
           <select className="input" name="clientId" defaultValue={matter?.clientId ?? defaultClientId ?? ""} required>
@@ -82,7 +82,7 @@ export function MatterForm({
           </select>
         </Field>
         <Field label="Fecha de apertura">
-          <input className="input" type="date" name="openedAt" defaultValue={matter?.openedAt ?? todayISO()} required />
+          <input className="input" type="date" name="openedAt" min="1980-01-01" max="2100-12-31" defaultValue={matter?.openedAt ?? todayISO()} required />
         </Field>
         <Field label="Juzgado o tribunal">
           <input className="input" name="court" defaultValue={matter?.court ?? ""} maxLength={250} />

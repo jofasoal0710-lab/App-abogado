@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import type { CollectionTone } from "@/lib/collections";
 
@@ -26,6 +27,7 @@ export function CollectionMessage({
   const [tone, setTone] = useState<CollectionTone>(suggested);
   const [text, setText] = useState(messages[suggested]);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const wa = `${phoneDigits ? `https://wa.me/${phoneDigits}` : "https://wa.me/"}?text=${encodeURIComponent(text)}`;
   const mail = `mailto:${email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
 
@@ -61,12 +63,13 @@ export function CollectionMessage({
           type="button"
           className="btn-ghost btn-sm"
           onClick={async () => {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+            const ok = await copyText(text);
+            setCopied(ok);
+            setCopyFailed(!ok);
+            setTimeout(() => { setCopied(false); setCopyFailed(false); }, 2500);
           }}
         >
-          {copied ? "✓ Copiado" : "Copiar"}
+          {copied ? "✓ Copiado" : copyFailed ? "No se pudo copiar" : "Copiar"}
         </button>
       </div>
     </div>

@@ -24,7 +24,7 @@ export default async function TestimoniesPage() {
     <>
       <PageHeader title="Gestor notarial" subtitle="Testimonios expedidos" />
       <NotaryNav current="/notaria/testimonios" />
-      <section className="card overflow-x-auto">
+      <section tabIndex={0} className="card overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState title="Aún no hay testimonios">Se registran desde cada escritura.</EmptyState>
         ) : (

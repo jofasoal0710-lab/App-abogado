@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -988,13 +989,9 @@ function TrayPanel({
   const copy = (text: boolean) =>
     startBusy(async () => {
       const t = text ? await trayTextAction(true) : trayBasisText(tray);
-      try {
-        await navigator.clipboard.writeText(t);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      } catch {
-        /* sin permiso para el portapapeles */
-      }
+      const ok = await copyText(t);
+      setCopied(ok);
+      setTimeout(() => setCopied(false), 2500);
     });
 
   if (tray.length === 0)

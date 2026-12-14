@@ -22,12 +22,14 @@ import { notifyTaskAssigned } from "@/lib/task-mail";
 const taskPriorityFrom = (f: FormData) => { const v = String(f.get("priority") ?? ""); return isTaskPriority(v) ? v : "normal"; };
 import { asSessionActor, asActor } from "@/lib/data-audit";
 
+const inEventRange = (d: Date) => d.getTime() >= new Date("2000-01-01T00:00:00").getTime() && d.getTime() <= new Date("2100-12-31T23:59:59").getTime();
+
 const eventSchema = z
   .object({
-    title: z.string().min(3, "El título es obligatorio (mínimo 3 caracteres)").max(250),
+    title: z.string().min(3, "El título es obligatorio (mínimo 3 caracteres)").max(250, "El título no puede pasar de 250 caracteres"),
     kind: z.enum(["audiencia", "plazo", "reunion", "tarea"]),
-    startsAt: z.date({ error: "La fecha y hora de inicio no son válidas" }),
-    endsAt: z.date().nullable(),
+    startsAt: z.date({ error: "La fecha y hora de inicio no son válidas" }).refine(inEventRange, "La fecha del evento debe estar entre 2000 y 2100"),
+    endsAt: z.date().nullable().refine((d) => !d || inEventRange(d), "La fecha de fin debe estar entre 2000 y 2100"),
     matterId: z.number().int().positive().nullable(),
     assignedId: z.number().int().positive().nullable(),
     location: z.string().max(250).nullable(),
@@ -185,7 +187,7 @@ export async function logEventTimeAction(id: number, duration: string): Promise<
   const matter = await getAccessibleMatter(user, ev.matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const minutes = parseDurationToMinutes(String(duration ?? ""));
-  if (minutes === null || minutes < 1 || minutes > 24 * 60) return { error: "Duración no válida. Usa formatos como 30m, 1:30 o 1,5." };
+  if (minutes === null || minutes < 1 || minutes > 24 * 60) return { error: "Duración no válida. Usa 30m, 1:30 o 1,5 (horas)." };
   const rateCents = matter.billingType === "por_horas" && matter.hourlyRateCents ? matter.hourlyRateCents : user.hourlyRateCents;
   const description = `${eventKindLabels[ev.kind] ?? "Evento"}: ${ev.title}`.slice(0, 1000);
   await db.insert(timeEntries).values({ matterId: ev.matterId, userId: user.id, workedOn: todayISO(), minutes, description, rateCents, billable: true });

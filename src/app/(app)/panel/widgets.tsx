@@ -39,7 +39,7 @@ function Card({ title, icon, href, linkText, children, pad = false }: { title: s
           {title}
         </h2>
         {href && (
-          <Link href={href} className="link shrink-0 text-sm">
+          <Link href={href} className="link tap shrink-0 text-sm">
             {linkText ?? "Ver todo"}
           </Link>
         )}
@@ -216,7 +216,7 @@ async function Proximos({ user }: { user: CurrentUser }) {
                 <Link href={e.matterId ? `/expedientes/${e.matterId}?tab=agenda` : "/agenda"} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-ink-50">
                   <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${isToday ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-800"}`}>
                     <span className="font-serif text-lg font-semibold tabular-nums">{d.getDate()}</span>
-                    <span className="text-[10px] font-medium">{d.toLocaleDateString(appLocale(), { month: "short" }).replace(".", "")}</span>
+                    <span className="text-xs font-medium">{d.toLocaleDateString(appLocale(), { month: "short" }).replace(".", "")}</span>
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-sm font-medium text-ink-900">

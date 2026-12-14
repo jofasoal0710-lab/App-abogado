@@ -45,7 +45,7 @@ export default async function TariffPage({ searchParams }: { searchParams: Promi
         </p>
       )}
 
-      <section className="card mb-6 overflow-x-auto">
+      <section tabIndex={0} className="card mb-6 overflow-x-auto">
         <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Servicios del despacho</h2>
         {services.length === 0 ? (
           <EmptyState title="Aún no hay servicios">Crea los tuyos o añádelos desde el arancel oficial (abajo) y ajusta el precio.</EmptyState>
@@ -117,7 +117,7 @@ export default async function TariffPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      <section className="card overflow-x-auto">
+      <section tabIndex={0} className="card overflow-x-auto">
         <div className="border-b border-ink-100 px-5 py-3">
           <h2 className="font-serif text-lg font-semibold">Arancel oficial (mínimos legales)</h2>
           <p className="text-xs text-ink-500">

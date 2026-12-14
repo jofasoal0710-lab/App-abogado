@@ -1,4 +1,5 @@
 import { ActionForm, SubmitButton } from "@/components/form";
+import { isoDaysFromNow } from "@/lib/date-limits";
 import { Field } from "@/components/ui";
 import { todayISO } from "@/lib/dates";
 import type { ActionState } from "@/lib/actions";
@@ -46,7 +47,7 @@ export function TimeEntryForm({
           </Field>
         )}
         <Field label="Fecha" className={matterId ? "sm:col-span-2" : "sm:col-span-1"}>
-          <input className="input" type="date" name="workedOn" defaultValue={entry?.workedOn ?? todayISO()} required />
+          <input className="input" type="date" name="workedOn" min="2000-01-01" max={isoDaysFromNow(1)} defaultValue={entry?.workedOn ?? todayISO()} required />
         </Field>
         <Field label="Duración" className="sm:col-span-1" hint="1:30 · 90m · 1,5">
           <input className="input" name="duration" placeholder="1:30" defaultValue={entry ? asDuration(entry.minutes) : undefined} required />

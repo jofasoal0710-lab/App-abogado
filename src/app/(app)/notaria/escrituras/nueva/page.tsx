@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Registrar escritura" };
 export default async function NewDeedPage() {
   const user = await requirePermission("notaria.usar");
   const profile = await getNotaryProfile(user.id);
-  if (!profile) redirect("/notaria/perfil");
+  if (!profile) redirect("/notaria/perfil?aviso=sin-perfil");
   return (
     <>
       <PageHeader title="Registrar escritura" subtitle="Anota en el protocolo una escritura otorgada (también las que no pasaron)." />

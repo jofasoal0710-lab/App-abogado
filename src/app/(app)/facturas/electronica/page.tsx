@@ -157,7 +157,7 @@ export default async function EinvoiceSettingsPage() {
         </div>
       </div>
 
-      <section className="card mt-6 overflow-x-auto">
+      <section tabIndex={0} className="card mt-6 overflow-x-auto">
         <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Últimos comprobantes enviados</h2>
         {recentDocs.length === 0 ? (
           <p className="px-5 py-6 text-sm text-ink-500">Todavía no se ha enviado ningún comprobante. Se envían desde cada factura emitida.</p>

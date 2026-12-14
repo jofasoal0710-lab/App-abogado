@@ -7,6 +7,7 @@
  * Es una lectura por reglas: funciona con demandas que siguen la estructura habitual. Todo lo que se detecta
  * se muestra para que el abogado o la abogada lo revise y lo corrija.
  */
+import { isDeadlineBase } from "./date-limits";
 import { articleNumbersFrom } from "./law-parser";
 
 /* ---------------- Tipos ---------------- */
@@ -693,7 +694,7 @@ export function sanitizeAnswers(raw: unknown, a: DemandAnalysis): Answers {
   out.ownEvidence = txt(r.ownEvidence, 20000);
   out.legalGrounds = txt(r.legalGrounds, 20000);
   out.estimatePosition = txt(r.estimatePosition, 3000);
-  out.notifiedOn = typeof r.notifiedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.notifiedOn) ? r.notifiedOn : "";
+  out.notifiedOn = typeof r.notifiedOn === "string" && isDeadlineBase(r.notifiedOn) ? r.notifiedOn : "";
   out.process = kind;
   return out;
 }

@@ -352,7 +352,7 @@ export default async function MatterPage({
       {tab === "cobro" && seesBilling && <BillingTab matter={matter} canEmit={can(user, "facturacion.emitir")} canCollect={can(user, "facturacion.cobros")} defaultRateCents={user.hourlyRateCents} />}
 
       {tab === "facturas" && seesBilling && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3">
             <h2 className="font-serif text-lg font-semibold">Facturas del expediente</h2>
             {can(user, "facturacion.emitir") && (
@@ -734,7 +734,7 @@ async function AccessTab({
       </section>
 
       {canManage && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Historial de cambios de acceso</h2>
           {log.length === 0 ? (
             <EmptyState title="Sin cambios registrados" />
@@ -755,7 +755,7 @@ async function AccessTab({
       )}
 
       {canManage && matter.visibility !== "abierto" && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Lecturas recientes (últimas 50)</h2>
           {reads.length === 0 ? (
             <EmptyState title="Aún no se ha registrado ninguna lectura">Se registran las aperturas de la ficha y las descargas de documentos.</EmptyState>

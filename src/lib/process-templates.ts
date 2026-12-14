@@ -151,7 +151,8 @@ export const getTemplate = (key: string) => PROCESS_TEMPLATES.find((t) => t.key 
 export function subtractBusinessDaysCR(date: string, n: number): string {
   let d = date;
   let count = 0;
-  while (count < n) {
+  for (let g = 0; count < n; g++) {
+    if (g > 20000) throw new RangeError("Cómputo sin resultado");
     const x = new Date(`${d}T12:00:00Z`);
     x.setUTCDate(x.getUTCDate() - 1);
     d = x.toISOString().slice(0, 10);

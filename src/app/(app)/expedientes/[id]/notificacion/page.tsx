@@ -6,6 +6,7 @@ import { Field, PageHeader } from "@/components/ui";
 import { getAccessibleMatter } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { formatDate, todayISO } from "@/lib/dates";
+import { saneISOOr } from "@/lib/date-limits";
 import { codeForArea, getNotificationKind, NOTIFICATION_KINDS, PROC_CODES, proposeDeadlines, type ProcCode } from "@/lib/notification-deadlines";
 import { saveNotificationAction } from "./actions";
 
@@ -22,7 +23,7 @@ export default async function NotificationPage({ params, searchParams }: { param
   const first = codeForArea(matter.area);
   const codes = [first, ...(Object.keys(PROC_CODES) as ProcCode[]).filter((c) => c !== first)];
   const kind = getNotificationKind(sp.tipo);
-  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha ?? "") ? sp.fecha! : todayISO();
+  const fecha = saneISOOr(sp.fecha, todayISO());
   const cierre = sp.cierre === "1";
   const proposed = kind ? proposeDeadlines(kind.id, fecha, { closure: cierre }) : [];
   const back = `/expedientes/${matterId}?tab=agenda`;
@@ -42,7 +43,7 @@ export default async function NotificationPage({ params, searchParams }: { param
           </select>
         </Field>
         <Field label="Fecha de la notificación">
-          <input type="date" name="fecha" className="input" defaultValue={fecha} required />
+          <input type="date" name="fecha" min="1990-01-01" max="2090-12-31" className="input" defaultValue={fecha} required />
         </Field>
         <button type="submit" className="btn-primary">Ver los plazos</button>
         <label className="flex items-center gap-2 text-sm sm:col-span-3">

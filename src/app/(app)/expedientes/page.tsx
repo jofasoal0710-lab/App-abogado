@@ -144,7 +144,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
         )}
       </form>
 
-      <div className="card overflow-x-auto">
+      <div tabIndex={0} className="card overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState title="No hay expedientes con estos filtros">
             <Link href="/expedientes/nuevo" className="link">

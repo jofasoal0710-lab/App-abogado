@@ -42,7 +42,7 @@ export function TimeEntriesTable({
   const selectable = rows.filter(editable).length;
 
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} className="overflow-x-auto">
       <BulkDeleteBar selectable={selectable} />
       <table className="table">
         <thead>

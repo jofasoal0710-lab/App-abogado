@@ -1,5 +1,6 @@
 "use server";
 
+import { isDeadlineBase, isSaneISODate } from "@/lib/date-limits";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { events } from "@/db/schema";
@@ -11,7 +12,6 @@ import { stampSessionActor } from "@/lib/data-audit";
 import { getTemplate } from "@/lib/process-templates";
 import { revalidatePath } from "next/cache";
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Crea los plazos y tareas de una plantilla en el expediente, tal como quedaron en la vista previa
@@ -23,7 +23,7 @@ export async function applyTemplateAction(matterId: number, _prev: ActionState, 
   const t = getTemplate(str(formData, "template"));
   if (!t) return { error: "Elige una plantilla." };
   const base = str(formData, "base");
-  if (!ISO.test(base)) return { error: "La fecha base no es válida." };
+  if (!isDeadlineBase(base)) return { error: "La fecha base no es válida (debe estar entre 1990 y 2090)." };
   const assignedId = Number(str(formData, "assignedId")) || null;
   if (assignedId && assignedId !== user.id && !(await canUserIdAccessMatter(assignedId, matterId))) return { error: "La persona asignada no tiene acceso a este expediente." };
 
@@ -34,7 +34,7 @@ export async function applyTemplateAction(matterId: number, _prev: ActionState, 
     const title = str(formData, `title_${i}`).trim().slice(0, 250);
     const date = str(formData, `date_${i}`);
     if (title.length < 3) return { error: `El paso ${i + 1} necesita un título.` };
-    if (!ISO.test(date)) return { error: `La fecha del paso ${i + 1} no es válida.` };
+    if (!isSaneISODate(date)) return { error: `La fecha del paso ${i + 1} no es válida.` };
     const note = str(formData, `note_${i}`).slice(0, 1000);
     rows.push({
       matterId,

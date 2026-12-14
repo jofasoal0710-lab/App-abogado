@@ -80,7 +80,7 @@ export default async function WorkloadPage() {
       <p className="mb-4 text-sm text-ink-600">
         Plazos, audiencias, tareas y reuniones sin completar, por persona asignada. Para repartir, abre la agenda de la persona y cambia el responsable del evento.
       </p>
-      <div className="card overflow-x-auto">
+      <div tabIndex={0} className="card overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <caption className="sr-only">Carga de trabajo por persona</caption>
           <thead>

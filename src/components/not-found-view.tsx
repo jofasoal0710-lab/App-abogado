@@ -2,8 +2,9 @@ import Link from "next/link";
 
 /** «Página no encontrada» con el diseño de la app y una salida clara (no la página en inglés por defecto). */
 export function NotFoundView({ inApp = false }: { inApp?: boolean }) {
+  const Wrapper = inApp ? "div" : "main";
   return (
-    <div className={`flex items-center justify-center px-4 ${inApp ? "py-16" : "min-h-screen py-10"}`}>
+    <Wrapper className={`flex items-center justify-center px-4 ${inApp ? "py-16" : "min-h-screen py-10"}`}>
       <div className="card card-pad w-full max-w-md text-center">
         <p className="font-serif text-5xl font-semibold text-brand-700">404</p>
         <h1 className="mt-3 font-serif text-2xl font-semibold text-ink-900">No encontramos esta página</h1>
@@ -19,6 +20,6 @@ export function NotFoundView({ inApp = false }: { inApp?: boolean }) {
           </Link>
         </div>
       </div>
-    </div>
+    </Wrapper>
   );
 }

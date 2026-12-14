@@ -1,3 +1,4 @@
+import { isDeadlineBase } from "./date-limits";
 /**
  * Cálculos jurídicos deterministas (sin IA): liquidación laboral y vencimiento de plazos procesales.
  * Cada resultado explica de dónde sale cada cifra y qué artículo lo respalda.
@@ -143,10 +144,13 @@ export type Deadline = { start: string; due: string; skipped: string[]; explanat
  * del mes); si el último día es inhábil, se prorroga al siguiente hábil.
  */
 export function procedureDeadline(input: DeadlineInput): Deadline {
+  if (!isDeadlineBase(input.notified)) throw new RangeError("La fecha de notificación está fuera del rango admitido (1990-2090)");
+  if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 3650) throw new RangeError("La duración del plazo no es válida");
   const closed = new Set(input.closedDays ?? []);
   const skipped: string[] = [];
   let start = addDays(input.notified, 1);
-  while (!isWorkingDay(start, closed)) {
+  for (let g = 0; !isWorkingDay(start, closed); g++) {
+    if (g > 400) throw new RangeError("No se encontró un día hábil");
     skipped.push(start);
     start = addDays(start, 1);
   }
@@ -154,7 +158,8 @@ export function procedureDeadline(input: DeadlineInput): Deadline {
   if (input.unit === "dias") {
     let count = 1;
     due = start;
-    while (count < input.amount) {
+    for (let g = 0; count < input.amount; g++) {
+      if (g > 20000) throw new RangeError("Cómputo sin resultado");
       due = addDays(due, 1);
       if (isWorkingDay(due, closed)) count++;
       else skipped.push(due);
@@ -172,7 +177,8 @@ export function procedureDeadline(input: DeadlineInput): Deadline {
     input.unit === "dias" ? `Se cuentan ${input.amount} días hábiles (sin fines de semana ni feriados).` : `Por ${input.unit === "meses" ? "meses" : "años"} se cuenta de fecha a fecha.`,
   ];
   if (!isWorkingDay(due, closed)) explanation.push("El último día era inhábil: se prorroga al siguiente día hábil.");
-  while (!isWorkingDay(due, closed)) {
+  for (let g = 0; !isWorkingDay(due, closed); g++) {
+    if (g > 400) throw new RangeError("No se encontró un día hábil");
     skipped.push(due);
     due = addDays(due, 1);
   }

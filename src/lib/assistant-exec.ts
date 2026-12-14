@@ -377,7 +377,7 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
     }
     case "horas": {
       const minutes = parseDurationToMinutes(c.duration);
-      if (minutes === null || minutes <= 0 || minutes > 24 * 60) return { text: "La duración no es válida (por ejemplo 1:30 o 2h)." };
+      if (minutes === null || minutes <= 0 || minutes > 24 * 60) return { text: "La duración no es válida (por ejemplo 1:30, 2h o 90m)." };
       if (c.date > todayISO()) return { text: "No se pueden registrar horas en una fecha futura." };
       const matter = await getAccessibleMatter(user, c.matterId);
       if (!matter) return DENIED;

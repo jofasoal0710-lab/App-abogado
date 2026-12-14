@@ -109,7 +109,7 @@ export default async function InvoicesPage({
           </Link>
         )}
       </form>
-      <div className="card overflow-x-auto">
+      <div tabIndex={0} className="card overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState title="No hay facturas con estos filtros" />
         ) : (

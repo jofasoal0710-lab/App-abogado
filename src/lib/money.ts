@@ -122,9 +122,17 @@ export function parseDurationToMinutes(input: string): number | null {
   let m = s.match(/^(\d+):([0-5]?\d)$/);
   if (m) return Number(m[1]) * 60 + Number(m[2]);
 
+  // Un número solo del 1 al 12 es ambiguo (¿horas o minutos?): se rechaza y se pide la unidad.
+  // Del 13 en adelante solo puede ser minutos ("45", "90").
+  m = s.match(/^\d+$/);
+  if (m) {
+    const n = Number(s);
+    return n >= 13 ? n : null;
+  }
+
   m = s.match(/^(?:(\d+)h)?(?:(\d+)(?:m|min)?)?$/);
   if (m && (m[1] || m[2])) {
-    // "90" a secas se interpreta como minutos; "2h" y "1h15" como horas/minutos.
+    // "2h" y "1h15" son horas/minutos; "90m" son minutos.
     return Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
   }
 

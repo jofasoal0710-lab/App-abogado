@@ -77,7 +77,7 @@ export default async function ClientsPage({
           </Link>
         )}
       </form>
-      <div className="card overflow-x-auto">
+      <div tabIndex={0} className="card overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState title={q ? "Sin resultados" : "Aún no hay clientes"}>
             {q ? "Prueba con otro término de búsqueda." : "Crea el primero con el botón «Nuevo cliente»."}

@@ -125,7 +125,7 @@ export default async function SecurityLogPage({ searchParams }: { searchParams: 
         <button className="btn-secondary">Filtrar</button>
       </form>
 
-      <div className="card overflow-x-auto">
+      <div tabIndex={0} className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-500">
             <tr>

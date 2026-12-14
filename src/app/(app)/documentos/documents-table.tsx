@@ -32,7 +32,7 @@ export function DocumentsTable({
 }) {
   if (rows.length === 0) return <EmptyState title="Sin documentos" />;
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} className="overflow-x-auto">
       <table className="table">
         <thead>
           <tr>

@@ -22,6 +22,7 @@ import { actionPrescription, fmtYears, PENALTY_KIND_LABELS, penaltyPrescription,
 export const metadata: Metadata = { title: "Herramientas" };
 
 type SP = Record<string, string | undefined>;
+import { isDeadlineBase } from "@/lib/date-limits";
 const isoOk = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 const colones = (n: number) => formatMoney(Math.round(n * 100));
 
@@ -103,7 +104,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
   if (sp.calc === "plazo") {
     const n = Number(sp.cantidad);
     const unit = sp.unidad === "meses" || sp.unidad === "anos" ? sp.unidad : "dias";
-    if (!isoOk(sp.notificado)) deadlineError = "Indica la fecha de notificación.";
+    if (!isoOk(sp.notificado) || !isDeadlineBase(sp.notificado)) deadlineError = "Indica la fecha de notificación (entre 1990 y 2090).";
     else if (!Number.isInteger(n) || n < 1 || n > (unit === "dias" ? 365 : 60)) deadlineError = "La duración del plazo no es válida.";
     else {
       const closed: string[] = [];

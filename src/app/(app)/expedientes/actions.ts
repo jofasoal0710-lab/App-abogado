@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -15,23 +15,22 @@ import { logAccessChange } from "@/lib/access-log";
 import { ACCESS_DENIED, CLIENT_ACCESS_DENIED, canManageMatterAccess, describeVisibility, minimumMatterVisibility } from "@/lib/access-rules";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
+import { isSaneISODate } from "@/lib/date-limits";
 import { parseMoneyToCents } from "@/lib/money";
 import { nextMatterNumber } from "@/lib/matter-number";
 import { deleteFile } from "@/lib/storage";
 import { can } from "@/lib/permissions";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida");
-
 const matterSchema = z
   .object({
-    title: z.string().min(3, "El título es obligatorio (mínimo 3 caracteres)").max(250),
+    title: z.string().min(3, "El título es obligatorio (mínimo 3 caracteres)").max(250, "El título no puede pasar de 250 caracteres"),
     clientId: z.number({ error: "Selecciona un cliente" }).int().positive("Selecciona un cliente"),
     area: z.enum(["civil", "penal", "laboral", "mercantil", "familia", "administrativo", "fiscal", "inmobiliario", "otros"]),
     responsibleId: z.number().int().positive().nullable(),
-    court: z.string().max(250).nullable(),
+    court: z.string().max(250, "El juzgado no puede pasar de 250 caracteres").nullable(),
     courtCaseNumber: z.string().max(100).nullable(),
-    opposingParty: z.string().max(250).nullable(),
+    opposingParty: z.string().max(250, "La contraparte no puede pasar de 250 caracteres").nullable(),
     description: z.string().max(10000).nullable(),
     billingType: z.enum(["por_horas", "tarifa_fija"]),
     fixedFeeCents: z.number().int().nonnegative().nullable(),
@@ -39,7 +38,10 @@ const matterSchema = z
     feeBaseCents: z.number().int().nonnegative().nullable(),
     suggestedFeeCents: z.number().int().nonnegative().nullable(),
     hourlyRateCents: z.number().int().nonnegative().max(2_000_000_000).nullable(),
-    openedAt: isoDate,
+    openedAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida")
+      .refine((d) => isSaneISODate(d, "1980-01-01"), "La fecha de apertura debe estar entre 1980 y 2100"),
     visibility: z.enum(["abierto", "restringido", "confidencial"]).optional(),
   })
   .refine((v) => v.billingType !== "tarifa_fija" || (v.fixedFeeCents ?? 0) > 0, {
@@ -96,6 +98,13 @@ export async function createMatterAction(_prev: ActionState, formData: FormData)
   if (!client) return { error: CLIENT_ACCESS_DENIED };
   const service = await serviceFor(result.data.serviceId);
   if (service === false) return { error: "El servicio elegido ya no existe en el tarifario." };
+  // Mismo cliente y mismo título: casi seguro es un doble clic o un expediente repetido. Se avisa con su número.
+  const [dup] = await db
+    .select({ number: matters.number })
+    .from(matters)
+    .where(and(eq(matters.clientId, result.data.clientId), sql`lower(${matters.title}) = lower(${result.data.title})`))
+    .limit(1);
+  if (dup) return { error: `Este cliente ya tiene un expediente con ese título (${dup.number}). Si es otro proceso, cambia el título para distinguirlo.` };
   const visibility = minimumMatterVisibility(client, result.data.visibility ?? "abierto");
   if (visibility === "confidencial") {
     if (result.data.responsibleId === null) return { error: "Un expediente confidencial necesita un responsable." };

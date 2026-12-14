@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { saveToolResultAction, type SaveResultState } from "./actions";
@@ -24,6 +25,7 @@ export function ResultBox({ ctx, due, title, children }: { ctx: ResultContext; d
   const [plazoTitle, setPlazoTitle] = useState(title);
   const [state, setState] = useState<SaveResultState>();
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [pending, start] = useTransition();
   const ids = { matter: useId(), title: useId() };
   const text = () => ref.current?.innerText ?? "";
@@ -76,16 +78,13 @@ export function ResultBox({ ctx, due, title, children }: { ctx: ResultContext; d
             type="button"
             className="btn-ghost btn-sm"
             onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(text().trim());
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              } catch {
-                setCopied(false);
-              }
+              const ok = await copyText(text().trim());
+              setCopied(ok);
+              setCopyFailed(!ok);
+              setTimeout(() => { setCopied(false); setCopyFailed(false); }, 2500);
             }}
           >
-            {copied ? "✓ Copiado" : "Copiar resultado"}
+            {copied ? "✓ Copiado" : copyFailed ? "No se pudo copiar" : "Copiar resultado"}
           </button>
         </div>
         {!matterId && !ctx.matter && <p className="mt-2 text-xs text-ink-600">Elige el expediente para guardar el resultado o crear el plazo.</p>}

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -16,10 +16,27 @@ import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
 
 import { parseClient } from "@/lib/client-parse";
 
+/** Mensaje si ya existe otro cliente con la misma identificación (solo nombra a quien la persona puede ver). */
+async function duplicateIdMessage(user: Awaited<ReturnType<typeof requireUser>>, taxId: string | null, exceptId?: number): Promise<string | null> {
+  if (!taxId) return null;
+  const [dup] = await db
+    .select({ id: clients.id, name: clients.name })
+    .from(clients)
+    .where(and(eq(clients.taxId, taxId), exceptId ? ne(clients.id, exceptId) : undefined))
+    .limit(1);
+  if (!dup) return null;
+  const visible = await getAccessibleClient(user, dup.id);
+  return visible
+    ? `Ya existe un cliente con esa identificación: «${visible.name}». Búscalo en Mis clientes en lugar de crearlo de nuevo.`
+    : "Ya existe un cliente con esa identificación, pero no tienes acceso a su ficha. Pide acceso a quien lo registró.";
+}
+
 export async function createClientAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = parseClient(formData);
   if (!parsed.success) return { error: firstZodError(parsed.error) };
+  const dupMsg = await duplicateIdMessage(user, parsed.data.taxId);
+  if (dupMsg) return { error: dupMsg };
 
   // Solo con el permiso «gestionar clientes» se puede dar de alta un cliente confidencial.
   const visibility = str(formData, "visibility") === "confidencial" && can(user, "clientes.gestionar") ? "confidencial" : "abierto";
@@ -42,6 +59,8 @@ export async function updateClientAction(
   if (!(await getAccessibleClient(user, id))) return { error: CLIENT_ACCESS_DENIED };
   const parsed = parseClient(formData);
   if (!parsed.success) return { error: firstZodError(parsed.error) };
+  const dupMsg = await duplicateIdMessage(user, parsed.data.taxId, id);
+  if (dupMsg) return { error: dupMsg };
 
   await asSessionActor((tx) => tx.update(clients).set(parsed.data).where(eq(clients.id, id)));
   revalidatePath("/clientes");

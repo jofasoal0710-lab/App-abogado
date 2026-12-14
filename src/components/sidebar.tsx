@@ -112,7 +112,7 @@ export function Sidebar({
                   onClick={() => toggle(g.title!)}
                   aria-expanded={!isCollapsed}
                   aria-controls={listId}
-                  className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-side-muted hover:text-side-fg"
+                  className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-side-muted hover:text-side-fg"
                 >
                   {g.title}
                   <Icon name="flecha" className={`h-3.5 w-3.5 transition-transform ${isCollapsed ? "" : "rotate-90"}`} />
@@ -184,7 +184,7 @@ export function Sidebar({
         <button type="button" onClick={() => setOpen(true)} className="btn-ghost" aria-label="Abrir el menú" aria-expanded={open}>
           <Icon name="menu" className="h-6 w-6" />
         </button>
-        <Link href="/" className="min-w-0 flex-1 truncate font-serif text-base font-semibold text-ink-900" title={firmName} aria-label={`${firmName}: ir al panel`}>
+        <Link href="/" className="tap min-w-0 flex-1 truncate font-serif text-base font-semibold text-ink-900" title={firmName} aria-label={`${firmName}: ir al panel`}>
           {firmShortName ?? firmName}
         </Link>
         <span data-testid="nuevo-movil">

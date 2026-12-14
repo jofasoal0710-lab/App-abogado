@@ -56,7 +56,7 @@ export default async function DataAuditPage({ searchParams }: { searchParams: Pr
         <Link className={sp.tipo === "borrado" ? "btn-primary btn-sm" : "btn-secondary btn-sm"} href={q({ tipo: "borrado" })}>Solo borrados</Link>
         <Link className={sp.tipo === "cambio" ? "btn-primary btn-sm" : "btn-secondary btn-sm"} href={q({ tipo: "cambio" })}>Solo cambios</Link>
       </div>
-      <div className="card overflow-x-auto">
+      <div tabIndex={0} className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-ink-50 text-left text-xs uppercase text-ink-500">
             <tr><th className="px-4 py-2">N.º</th><th className="px-4 py-2">Cuándo</th><th className="px-4 py-2">Quién</th><th className="px-4 py-2">Qué</th><th className="px-4 py-2">Detalle</th></tr>

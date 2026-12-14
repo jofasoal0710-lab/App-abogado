@@ -118,7 +118,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <summary className="cursor-pointer list-none px-5 py-3 font-semibold">+ Nueva tarea</summary>
         <ActionForm action={quickTaskAction} resetOnSuccess className="grid gap-3 border-t border-ink-100 px-5 py-4 sm:grid-cols-6 sm:items-end">
           <Field label="Tarea" className="sm:col-span-6">
-            <input className="input" name="title" required minLength={3} maxLength={250} placeholder="Llamar al perito, preparar prueba testimonial…" />
+            <input className="input" name="title" required minLength={3} placeholder="Llamar al perito, preparar prueba testimonial…" />
           </Field>
           <Field label="Expediente" className="sm:col-span-2">
             <select className="input" name="matterId" defaultValue={matterId ?? ""}>

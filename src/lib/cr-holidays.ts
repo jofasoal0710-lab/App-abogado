@@ -1,3 +1,4 @@
+import { isSaneISODate, MAX_DATE } from "./date-limits";
 /**
  * Feriados de Costa Rica (art. 148 del Código de Trabajo, texto vigente), para cualquier año:
  * 1 de enero, 11 de abril, Jueves y Viernes Santos, 1 de mayo, 25 de julio, 2 y 15 de agosto,
@@ -92,18 +93,27 @@ export function isBusinessDayCR(date: string): boolean {
 
 /** Suma n días hábiles a partir del día siguiente a `date`. */
 export function addBusinessDaysCR(date: string, n: number): string {
+  // Solo fechas razonables y cantidades acotadas: fuera de eso el bucle no termina o produce fechas inválidas.
+  if (!isSaneISODate(date)) throw new RangeError(`Fecha fuera de rango: ${String(date).slice(0, 20)}`);
+  if (!Number.isInteger(n) || n < 0 || n > 3650) throw new RangeError("Cantidad de días hábiles fuera de rango");
   let d = date;
   let count = 0;
+  let guard = 0;
   while (count < n) {
     d = shift(d, 1);
     if (isBusinessDayCR(d)) count++;
+    if (++guard > 20000) throw new RangeError("Cómputo de días hábiles sin resultado");
   }
+  if (!isSaneISODate(d)) throw new RangeError("El plazo cae fuera del rango de fechas admitido");
   return d;
 }
 
 /** Días hábiles desde mañana hasta `to` (incluido). 0 si `to` es hoy o anterior. */
 export function businessDaysUntil(from: string, to: string): number {
-  if (to <= from) return 0;
+  // Nunca lanza: una fecha ilegible cuenta 0 y una muy lejana se acota al límite (así un dato raro no tumba el panel).
+  if (!isSaneISODate(from)) return 0;
+  if (to > MAX_DATE) to = MAX_DATE;
+  if (!isSaneISODate(to) || to <= from) return 0;
   let d = from;
   let n = 0;
   while (d < to) {

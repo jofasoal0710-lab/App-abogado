@@ -47,7 +47,7 @@ function Section({ id, title, subtitle, csv, children }: { id: string; title: st
           </a>
         )}
       </div>
-      <div className="overflow-x-auto px-5 py-4">{children}</div>
+      <div tabIndex={0} className="overflow-x-auto px-5 py-4">{children}</div>
     </section>
   );
 }

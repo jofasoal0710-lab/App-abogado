@@ -1,5 +1,6 @@
 "use server";
 
+import { isDeadlineBase } from "@/lib/date-limits";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -131,7 +132,7 @@ export async function addAnswerDeadlineAction(id: number, _prev: ActionState, fo
   if (!ctx) return { error: ACCESS_DENIED };
   const { user, row, matter, analysis } = ctx;
   const notified = String(formData.get("notifiedOn") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(notified)) return { error: "Indica la fecha en que se notificó la demanda." };
+  if (!isDeadlineBase(notified)) return { error: "Indica la fecha en que se notificó la demanda (entre 1990 y 2090)." };
   const answers = sanitizeAnswers({ ...(row.answers as object), notifiedOn: notified }, analysis);
   const proc = PROCESSES[answers.process ?? analysis.process];
   const due = procedureDeadline({ notified, amount: proc.days, unit: "dias" }).due;

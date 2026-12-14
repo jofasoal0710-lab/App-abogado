@@ -10,7 +10,7 @@ const TABS = [
 /** Pestañas del gestor notarial. */
 export function NotaryNav({ current }: { current: (typeof TABS)[number][0] }) {
   return (
-    <nav className="no-print mb-6 flex gap-1 overflow-x-auto border-b border-ink-200" aria-label="Gestor notarial">
+    <nav className="no-print mb-6 flex flex-wrap gap-1 border-b border-ink-200" aria-label="Gestor notarial">
       {TABS.map(([href, label]) => (
         <Link
           key={href}
