@@ -42,7 +42,7 @@ export function DocumentsTable({
             <th>Subido por</th>
             <th>Fecha</th>
             <th className="text-right">Tamaño</th>
-            <th className="w-px" />
+            <th className="w-px max-sm:sticky max-sm:right-0 max-sm:bg-surface" />
           </tr>
         </thead>
         <tbody>
@@ -65,7 +65,7 @@ export function DocumentsTable({
               <td>{d.uploader ?? "—"}</td>
               <td className="whitespace-nowrap">{formatDate(d.createdAt)}</td>
               <td className="whitespace-nowrap text-right tabular-nums">{formatBytes(d.sizeBytes)}</td>
-              <td className="whitespace-nowrap">
+              <td className="whitespace-nowrap max-sm:sticky max-sm:right-0 max-sm:bg-surface max-sm:shadow-[-10px_0_10px_-10px_rgba(0,0,0,0.25)]">
                 <div className="flex items-center gap-1">
                 <a className="btn-ghost btn-sm" href={`/api/documentos/${d.id}`} aria-label={`Descargar ${d.name}`}>
                   Descargar

@@ -90,7 +90,7 @@ export default async function DocumentViewerPage({
         subtitle={
           <span>
             <Link
-              className="link"
+              className="link tap"
               href={`/expedientes/${d.matterId}?tab=documentos`}
             >
               {row.matterNumber}

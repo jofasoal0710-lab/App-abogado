@@ -201,7 +201,7 @@ async function Proximos({ user }: { user: CurrentUser }) {
     <Card title="Mis próximos 14 días" icon="agenda" href="/agenda?mios=1" linkText="Ver agenda">
       {rows.length === 0 ? (
         <EmptyState title="Nada en tu agenda">
-          <Link href="/agenda/nuevo" className="link">
+          <Link href="/agenda/nuevo" className="link tap">
             Añadir un evento o plazo
           </Link>
         </EmptyState>
@@ -261,7 +261,7 @@ async function MisTareas({ user }: { user: CurrentUser }) {
       </div>
       {list.length === 0 ? (
         <EmptyState title="Sin tareas pendientes">
-          <Link href="/tareas" className="link">
+          <Link href="/tareas" className="link tap">
             Crear una tarea
           </Link>
         </EmptyState>

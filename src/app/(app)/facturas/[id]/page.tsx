@@ -92,7 +92,7 @@ export default async function InvoicePage({
             {s.overdue && <span className="badge-red">Vencida</span>}
             {s.rectified && <span className="badge-amber">Rectificada</span>}
             {inv.matter && (
-              <Link className="link" href={`/expedientes/${inv.matter.id}`}>
+              <Link className="link tap" href={`/expedientes/${inv.matter.id}`}>
                 {inv.matter.number}
               </Link>
             )}

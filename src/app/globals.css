@@ -200,6 +200,9 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
   .touch-44 { position: relative; }
   .touch-44::after { content: ""; position: absolute; inset: -10px -6px; }
   /* Enlaces que van solos (migas de pan, «Ver todo», celdas de tabla, listas): 44 px de alto sin cambiar su aspecto. */
+  /* Casillas y opciones: toda la fila-etiqueta es el objetivo táctil. */
+  label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 0.5rem; }
+  input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; }
   .tap, main td > a:not(.btn), main li > a:not(.btn):not(.tap) { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
