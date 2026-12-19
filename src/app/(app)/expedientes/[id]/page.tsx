@@ -190,6 +190,11 @@ export default async function MatterPage({
             <Link href={`${base}/mensaje`} className="btn-secondary" data-testid="mensaje-cliente">
               Mensaje al cliente
             </Link>
+            {can(user, "videocitas.usar") && (
+              <Link href={`${base}/video`} className="btn-secondary" data-testid="cita-video">
+                Cita en video
+              </Link>
+            )}
             <Link href={`${base}/editar`} className="btn-secondary">
               Editar
             </Link>

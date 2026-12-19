@@ -1,0 +1,307 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { consentText, formatDuration } from "@/lib/video-core";
+import { CallController } from "./call-controller";
+
+export type VideoRoomProps = {
+  roomId: number;
+  side: "host" | "guest";
+  title: string;
+  firm: string;
+  lawyerName: string;
+  matterLabel?: string;
+  /** Adónde vuelve el abogado al terminar. */
+  endHref?: string;
+};
+
+/** La pantalla de la cita (abogado y cliente): sala de espera con vista previa y sala con video, controles y consentimiento. */
+export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref }: VideoRoomProps) {
+  const [ctl] = useState(() => new CallController(roomId, side, endHref));
+  const snap = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot, ctl.getSnapshot);
+  const [name, setName] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const lobbyVideo = useRef<HTMLVideoElement>(null);
+  const localVideo = useRef<HTMLVideoElement>(null);
+  const remoteVideo = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    void ctl.startMedia();
+    return () => ctl.dispose();
+  }, [ctl]);
+
+  // Cada vez que cambian las pistas, se conectan al elemento de video correspondiente.
+  useEffect(() => {
+    for (const el of [lobbyVideo.current, localVideo.current]) if (el && el.srcObject !== ctl.localStream) el.srcObject = ctl.localStream;
+  }, [ctl, snap.localVer, snap.phase]);
+  useEffect(() => {
+    const el = remoteVideo.current;
+    if (el && el.srcObject !== ctl.remoteStream) {
+      el.srcObject = ctl.remoteStream;
+      void el.play().catch(() => {});
+    }
+  }, [ctl, snap.remoteVer, snap.phase]);
+
+  // Reloj de la pantalla (temporizador de la cita y de la grabación).
+  useEffect(() => {
+    if (snap.phase !== "room") return;
+    const i = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(i);
+  }, [snap.phase]);
+
+  const { view, conn, phase, busy, notice, error } = snap;
+  const consent = view?.consent ?? "ninguno";
+  const clock = now + snap.skewMs;
+  const recSecs = view?.recording ? (clock - new Date(view.recording.since).getTime()) / 1000 : 0;
+  const callSecs = view?.startedAt ? (clock - new Date(view.startedAt).getTime()) / 1000 : 0;
+  const text = consentText(firm, lawyerName);
+  const otherName = side === "host" ? (view?.guestName ?? "el cliente") : lawyerName;
+  const otherHere = side === "host" ? !!view?.guestPresent : !!view?.hostPresent;
+  const recording = consent === "aceptado" || !!view?.recording;
+
+  if (phase === "ended" || phase === "left") {
+    return (
+      <div className="card card-pad mx-auto max-w-xl text-center" data-testid="cita-terminada">
+        <h2 className="font-serif text-xl font-semibold">{phase === "left" ? "Salió de la cita" : "La cita terminó"}</h2>
+        <p className="mt-2 text-sm text-ink-600">{phase === "left" ? "Puede volver a entrar con el mismo enlace mientras siga vigente." : side === "host" ? "Se guardó una nota en el expediente." : "Gracias. Ya puede cerrar esta página."}</p>
+        {side === "host" && endHref && (
+          <Link href={endHref} className="btn-primary mt-4 inline-flex">
+            Volver a las citas
+          </Link>
+        )}
+        {phase === "left" && (
+          <button
+            className="btn-secondary mt-4"
+            onClick={() => {
+              window.location.reload();
+            }}
+          >
+            Volver a entrar
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (phase === "lobby") {
+    return (
+      <div className="mx-auto max-w-2xl" data-testid="cita-sala-espera">
+        <p className="mb-4 text-ink-700">
+          <strong>Revise su cámara y su micrófono.</strong> <span className="text-ink-500">La sala es privada: solo usted y la otra persona de la cita.</span>
+        </p>
+        <div className="relative overflow-hidden rounded-2xl bg-ink-900 shadow-lg">
+          <video ref={lobbyVideo} autoPlay playsInline muted className="aspect-video w-full -scale-x-100 object-cover" aria-label="Vista previa de su cámara" data-testid="vista-previa" />
+          <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-800">Vista previa de su cámara</span>
+          <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2">
+            <button type="button" onClick={() => ctl.toggleTrack("audio")} className={`btn-sm rounded-full px-4 ${snap.micOn ? "bg-white text-ink-900" : "bg-red-600 text-white"}`} aria-pressed={!snap.micOn}>
+              {snap.micOn ? "Micrófono activo" : "Micrófono apagado"}
+            </button>
+            <button type="button" onClick={() => ctl.toggleTrack("video")} className={`btn-sm rounded-full px-4 ${snap.camOn ? "bg-white text-ink-900" : "bg-red-600 text-white"}`} aria-pressed={!snap.camOn}>
+              {snap.camOn ? "Cámara activa" : "Cámara apagada"}
+            </button>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="label">Cámara</span>
+            <select className="input" onChange={(e) => void ctl.switchDevice("video", e.target.value)} defaultValue="">
+              <option value="" disabled>
+                {snap.cams[0]?.label || "Cámara predeterminada"}
+              </option>
+              {snap.cams.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm">
+            <span className="label">Micrófono</span>
+            <select className="input" onChange={(e) => void ctl.switchDevice("audio", e.target.value)} defaultValue="">
+              <option value="" disabled>
+                {snap.mics[0]?.label || "Micrófono predeterminado"}
+              </option>
+              {snap.mics.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {side === "guest" && (
+          <label className="mt-4 block text-sm">
+            <span className="label">Su nombre</span>
+            <input className="input" name="guestName" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" placeholder="Para que el licenciado sepa quién se conecta" data-testid="nombre-cliente" />
+          </label>
+        )}
+        {error && (
+          <p className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert" data-testid="cita-error">
+            {error}
+          </p>
+        )}
+        {notice && !error && <p className="mt-4 text-sm text-ink-600">{notice.text}</p>}
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button className="btn-primary px-6 py-3 text-base" onClick={() => void ctl.enter(name)} disabled={busy || !snap.hasLocal || (side === "guest" && name.trim().length < 2)} data-testid="entrar-sala">
+            {busy ? "Entrando…" : "Entrar a la sala"}
+          </button>
+          {side === "guest" && name.trim().length < 2 && <span className="text-xs text-ink-500">Escriba su nombre para entrar.</span>}
+          {!snap.hasLocal && !error && <span className="text-xs text-ink-500">Activando la cámara…</span>}
+          {!snap.hasLocal && error && (
+            <button className="btn-secondary" onClick={() => void ctl.startMedia()}>
+              Reintentar
+            </button>
+          )}
+        </div>
+        <p className="mt-6 rounded-xl border border-ink-100 bg-surface p-4 text-sm text-ink-600">
+          <strong className="text-ink-900">Sala privada.</strong> No necesita cuenta ni aplicación. La imagen y el sonido van directo entre su navegador y el de la otra persona. Solo se graba si usted lo acepta durante la cita.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl" data-testid="cita-sala" data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
+      {/* Aviso permanente mientras se graba */}
+      {recording && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-700 px-4 py-2 text-white" role="status" aria-live="polite" data-testid="aviso-grabando">
+          <span className="flex items-center gap-2 font-medium">
+            <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-white" aria-hidden />
+            {view?.recording ? `Grabando · ${formatDuration(recSecs)}` : "Permiso dado: la grabación empieza en un momento"}
+          </span>
+          {side === "guest" ? (
+            <button className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-red-800" onClick={() => void ctl.consentAction("revocar")} disabled={busy} data-testid="detener-grabacion-cliente">
+              Detener la grabación
+            </button>
+          ) : (
+            <button className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-red-800" onClick={() => void ctl.stopRecordingByHost()} disabled={busy} data-testid="detener-grabacion">
+              Detener la grabación
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div>
+          <div className="font-serif text-lg font-semibold text-ink-900">{title}</div>
+          {matterLabel && <div className="text-ink-500">{matterLabel}</div>}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={conn === "connected" ? "badge-green" : conn === "failed" ? "badge-red" : "badge-amber"} data-testid="estado-conexion">
+            {conn === "connected" ? "Conectados" : conn === "failed" ? "Sin conexión" : otherHere ? "Conectando…" : `Esperando a ${otherName}…`}
+          </span>
+          {view?.startedAt && <span className="badge-gray">{formatDuration(callSecs)}</span>}
+        </div>
+      </div>
+
+      {snap.netErr && (
+        <p className="mb-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900" role="status">
+          Se perdió la conexión con el servidor. Reintentando…
+        </p>
+      )}
+      {snap.gaveUp && (
+        <p className="mb-2 rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">
+          No se pudo conectar el video entre los dos navegadores. Pruebe con otra red (por ejemplo, datos móviles en lugar de wifi) o vuelva a entrar.
+        </p>
+      )}
+
+      <div className="relative overflow-hidden rounded-2xl bg-ink-900 shadow-lg">
+        <video ref={remoteVideo} autoPlay playsInline className="aspect-video w-full object-cover" data-testid="video-remoto" aria-label={`Video de ${otherName}`} />
+        {!snap.remoteHasVideo && (
+          <div className="absolute inset-0 grid place-items-center bg-ink-900 text-center text-white">
+            <div>
+              <div className="text-lg font-medium">{otherHere ? (conn === "connected" ? `${otherName} no tiene la cámara activa` : "Conectando…") : `Esperando a ${otherName}…`}</div>
+              {!otherHere && side === "host" && <div className="mt-1 text-sm text-white/70">Envíele el enlace de la cita si aún no lo hizo.</div>}
+            </div>
+          </div>
+        )}
+        <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-900">{otherName}</span>
+        <video ref={localVideo} autoPlay playsInline muted className="absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 -scale-x-100 rounded-xl border-2 border-white object-cover shadow-md" data-testid="video-local" aria-label="Su cámara" />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-ink-100 bg-surface p-3">
+        <button type="button" onClick={() => ctl.toggleTrack("audio")} className={snap.micOn ? "btn-secondary" : "btn-danger"} aria-pressed={!snap.micOn} data-testid="alternar-microfono">
+          {snap.micOn ? "Silenciar" : "Activar micrófono"}
+        </button>
+        <button type="button" onClick={() => ctl.toggleTrack("video")} className={snap.camOn ? "btn-secondary" : "btn-danger"} aria-pressed={!snap.camOn} data-testid="alternar-camara">
+          {snap.camOn ? "Apagar cámara" : "Encender cámara"}
+        </button>
+        {side === "host" && !recording && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => void ctl.consentAction("solicitar")}
+            disabled={busy || !otherHere || consent === "solicitado" || conn !== "connected"}
+            title={!otherHere ? "El cliente aún no está en la sala" : undefined}
+            data-testid="pedir-permiso"
+          >
+            {consent === "solicitado" ? "Esperando la respuesta del cliente…" : "Pedir permiso para grabar"}
+          </button>
+        )}
+        {side === "host" ? (
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => {
+              if (window.confirm("¿Terminar la cita? Si se está grabando, la grabación se guarda en el expediente.")) void ctl.endCall();
+            }}
+            disabled={busy}
+            data-testid="terminar-cita"
+          >
+            Terminar la cita
+          </button>
+        ) : (
+          <button type="button" className="btn-danger" onClick={() => void ctl.leave()} disabled={busy} data-testid="salir-cita">
+            Salir
+          </button>
+        )}
+      </div>
+
+      {side === "host" && consent === "rechazado" && !notice && (
+        <p className="mt-3 rounded-md bg-ink-50 p-3 text-sm text-ink-700" role="status" data-testid="aviso-rechazo">
+          El cliente no aceptó la grabación. La cita continúa sin grabar.
+        </p>
+      )}
+      {notice && (
+        <p className="mt-3 rounded-md bg-ink-50 p-3 text-sm text-ink-700" role="status" data-testid="aviso-cita">
+          {notice.text}{" "}
+          {notice.docId && (
+            <Link href={`/documentos/${notice.docId}`} className="link" target="_blank">
+              Ver la grabación
+            </Link>
+          )}
+        </p>
+      )}
+      {error && (
+        <p className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">
+          {error}
+        </p>
+      )}
+
+      {/* El cliente decide: ventana con la explicación completa */}
+      {side === "guest" && consent === "solicitado" && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink-900/60 p-4" role="dialog" aria-modal="true" aria-labelledby="consent-title" data-testid="consentimiento">
+          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl">
+            <h2 id="consent-title" className="font-serif text-xl font-semibold text-ink-900">
+              {text.title}
+            </h2>
+            <div className="mt-3 space-y-2 text-sm text-ink-700">
+              {text.paragraphs.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+            </div>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+              <button className="btn-primary flex-1 py-3" onClick={() => void ctl.consentAction("aceptar")} disabled={busy} data-testid="aceptar-grabacion">
+                {text.accept}
+              </button>
+              <button className="btn-secondary flex-1 py-3" onClick={() => void ctl.consentAction("rechazar")} disabled={busy} data-testid="rechazar-grabacion" autoFocus>
+                {text.reject}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

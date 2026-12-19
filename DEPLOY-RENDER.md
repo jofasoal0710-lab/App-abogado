@@ -181,6 +181,15 @@ Comportamiento:
 
 Para poner **toda** la app detrás de Cloudflare (cortafuegos WAF, límite de peticiones, protección DDoS) hace falta un **dominio propio** en Cloudflare apuntando a Render con el proxy activado; con `*.onrender.com` no es posible.
 
+## 7c. Citas en video con grabación
+
+Las citas en video van de navegador a navegador (WebRTC); el servidor solo hace de buzón de señales y guarda las grabaciones como documentos del expediente (con el mismo almacenamiento cifrado). No hay que contratar nada para empezar.
+
+- **Redes estrictas:** sin servidor TURN algunas redes (NAT estricto, ciertos datos móviles) no logran conectar. Si pasa, define `VIDEO_ICE_SERVERS` (JSON) con un TURN.
+- **Tope de grabación:** `VIDEO_MAX_RECORDING_MB` (100 por defecto). En Render gratuito el disco se borra al reiniciar: para conservar las grabaciones configura el almacenamiento S3 (sección de documentos) antes de usar la función con clientes reales.
+- **Permiso:** el permiso `videocitas.usar` lo tienen las abogadas; se puede dar a otros roles en Equipo → Roles.
+- **Consentimiento:** el cliente acepta o rechaza en su pantalla antes de que empiece cada grabación, y el servidor rechaza cualquier trozo si el permiso no está vigente.
+
 ## 8. Qué está verificado y qué no
 
 **Verificado en local**, simulando Render con la mayor fidelidad posible: una **copia limpia del repositorio** (como un clon nuevo), `npm ci --include=dev` con `NODE_ENV=production`, el `buildCommand` y el `startCommand` exactos de `render.yaml`, `PORT=10000`, las variables de entorno de producción y un emulador S3:

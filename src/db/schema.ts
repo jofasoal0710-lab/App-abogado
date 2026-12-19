@@ -1395,3 +1395,114 @@ export const writingVersions = pgTable(
   },
   (t) => [index("writing_versions_writing_idx").on(t.writingId)],
 ).enableRLS();
+
+/* ---------- Citas en video (navegador a navegador, con grabación solo con consentimiento) ---------- */
+
+/** Una sala de cita en video con un cliente, ligada a un expediente. El enlace del cliente se guarda solo como hash. */
+export const videoRooms = pgTable(
+  "video_rooms",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    title: text().notNull().default("Cita en video"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    tokenHash: text("token_hash").notNull().unique(),
+    linkExpiresAt: timestamp("link_expires_at", { withTimezone: true }).notNull(),
+    linkRevokedAt: timestamp("link_revoked_at", { withTimezone: true }),
+    /** abierta | finalizada | cancelada */
+    status: text().notNull().default("abierta"),
+    guestName: text("guest_name"),
+    /** Identificador de la visita del cliente que ocupa la sala (cambia al volver a entrar tras quedar libre). */
+    guestPeerId: text("guest_peer_id"),
+    guestSeenAt: timestamp("guest_seen_at", { withTimezone: true }),
+    hostSeenAt: timestamp("host_seen_at", { withTimezone: true }),
+    /** ninguno | solicitado | aceptado | rechazado | revocado: el servidor solo admite grabación en «aceptado». */
+    consentState: text("consent_state").notNull().default("ninguno"),
+    activeRecordingId: integer("active_recording_id"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("video_rooms_matter_idx").on(t.matterId)],
+).enableRLS();
+export type VideoRoom = typeof videoRooms.$inferSelect;
+
+/** Señales de conexión (ofertas, respuestas y candidatos) que se pasan los dos navegadores. Se borran al terminar la cita. */
+export const videoSignals = pgTable(
+  "video_signals",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    roomId: integer("room_id")
+      .notNull()
+      .references(() => videoRooms.id, { onDelete: "cascade" }),
+    /** host | guest: quién la envió. */
+    side: text().notNull(),
+    kind: text().notNull(),
+    payload: text().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("video_signals_room_idx").on(t.roomId, t.id)],
+).enableRLS();
+
+/** Registro de todo lo ocurrido con el permiso de grabar: qué se pidió, qué respondió el cliente y con qué texto. Es la prueba del consentimiento. */
+export const videoConsentLog = pgTable(
+  "video_consent_log",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    roomId: integer("room_id")
+      .notNull()
+      .references(() => videoRooms.id, { onDelete: "cascade" }),
+    /** solicitada | aceptada | rechazada | revocada | detenida | finalizada */
+    event: text().notNull(),
+    side: text().notNull(),
+    textVersion: text("text_version").notNull(),
+    guestName: text("guest_name"),
+    recordingId: integer("recording_id"),
+    ip: text(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("video_consent_room_idx").on(t.roomId)],
+).enableRLS();
+
+/** Una grabación (un archivo). Se arma con trozos que sube el navegador del abogado y al terminar queda como documento del expediente. */
+export const videoRecordings = pgTable(
+  "video_recordings",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    roomId: integer("room_id")
+      .notNull()
+      .references(() => videoRooms.id, { onDelete: "cascade" }),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    /** grabando | completa | incompleta (se cortó antes de poder cerrarla bien) */
+    status: text().notNull().default("grabando"),
+    part: integer().notNull().default(1),
+    ext: text().notNull(),
+    nextSeq: integer("next_seq").notNull().default(0),
+    sizeBytes: integer("size_bytes").notNull().default(0),
+    consentLogId: integer("consent_log_id"),
+    documentId: integer("document_id").references(() => documents.id, { onDelete: "set null" }),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [index("video_recordings_room_idx").on(t.roomId)],
+).enableRLS();
+
+export const videoRecordingParts = pgTable(
+  "video_recording_parts",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    recordingId: integer("recording_id")
+      .notNull()
+      .references(() => videoRecordings.id, { onDelete: "cascade" }),
+    seq: integer().notNull(),
+    storageKey: text("storage_key").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+  },
+  (t) => [uniqueIndex("video_recording_parts_uq").on(t.recordingId, t.seq)],
+).enableRLS();

@@ -1,0 +1,580 @@
+/**
+ * Motor de la cita en video en el navegador: cámara y micrófono, conexión directa entre los dos navegadores
+ * (WebRTC), consulta periódica al servidor y grabación (solo el navegador del abogado). Es código normal de
+ * TypeScript, sin React: la pantalla solo lee su estado (`getSnapshot`) y le pide acciones.
+ *
+ * Reglas que cumple:
+ *  - el servidor es el árbitro del consentimiento: aquí solo se empieza a grabar cuando él lo permite y se
+ *    deja de grabar en cuanto deja de permitirlo;
+ *  - cada oferta de conexión nueva rehace la conexión desde cero en los dos lados (más simple y robusto).
+ */
+import {
+  RECORDER_AUDIO_BPS,
+  RECORDER_TIMESLICE_MS,
+  RECORDER_VIDEO_BPS,
+  pickRecorderMime,
+  type ConsentState,
+  type IceServer,
+} from "@/lib/video-core";
+
+export type View = {
+  status: string;
+  consent: ConsentState;
+  recording: { id: number; since: string; part: number } | null;
+  guestName: string | null;
+  guestPresent: boolean;
+  hostPresent: boolean;
+  startedAt: string | null;
+  linkActive: boolean;
+  now: string;
+};
+type Signal = { id: number; kind: string; payload: string };
+export type Phase = "lobby" | "room" | "ended" | "left";
+export type Conn = "idle" | "connecting" | "connected" | "failed";
+export type Notice = { text: string; docId?: number };
+
+export type Snapshot = {
+  phase: Phase;
+  conn: Conn;
+  view: View | null;
+  error: string | null;
+  notice: Notice | null;
+  netErr: boolean;
+  micOn: boolean;
+  camOn: boolean;
+  cams: { id: string; label: string }[];
+  mics: { id: string; label: string }[];
+  busy: boolean;
+  remoteHasVideo: boolean;
+  gaveUp: boolean;
+  hasLocal: boolean;
+  skewMs: number;
+  localVer: number;
+  remoteVer: number;
+};
+
+type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string };
+
+const mediaOk = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== "undefined";
+
+function mediaErrorMessage(e: unknown): string {
+  const name = (e as { name?: string })?.name ?? "";
+  if (name === "NotAllowedError" || name === "SecurityError") return "No se permitió el acceso a la cámara y al micrófono. Permítalo en su navegador (el candado junto a la dirección) y vuelva a intentarlo.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No se encontró una cámara o un micrófono. Conéctelo y vuelva a intentarlo.";
+  if (name === "NotReadableError") return "La cámara o el micrófono están siendo usados por otra aplicación. Ciérrela y vuelva a intentarlo.";
+  return "No se pudo activar la cámara y el micrófono.";
+}
+
+const INITIAL: Snapshot = {
+  phase: "lobby",
+  conn: "idle",
+  view: null,
+  error: null,
+  notice: null,
+  netErr: false,
+  micOn: true,
+  camOn: true,
+  cams: [],
+  mics: [],
+  busy: false,
+  remoteHasVideo: false,
+  gaveUp: false,
+  hasLocal: false,
+  skewMs: 0,
+  localVer: 0,
+  remoteVer: 0,
+};
+
+export class CallController {
+  localStream: MediaStream | null = null;
+  remoteStream: MediaStream | null = null;
+
+  private snap: Snapshot = INITIAL;
+  private listeners = new Set<() => void>();
+  private pc: RTCPeerConnection | null = null;
+  private iceServers: IceServer[] | null = null;
+  private pendingIce: RTCIceCandidateInit[] = [];
+  private peer: string | null = null;
+  private retries = 0;
+  private rec: Recorder | null = null;
+  private recBusy = false;
+  private disposed = false;
+  private polling = false;
+  private after = 0;
+  private fails = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    private readonly roomId: number,
+    private readonly side: "host" | "guest",
+    private readonly endHref?: string,
+  ) {}
+
+  /* ---------- Estado observable ---------- */
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  };
+  getSnapshot = () => this.snap;
+  private set(patch: Partial<Snapshot>) {
+    this.snap = { ...this.snap, ...patch };
+    this.listeners.forEach((f) => f());
+  }
+
+  /* ---------- Llamadas al servidor ---------- */
+  private async api(path: string, init?: { method?: string; body?: unknown; raw?: Blob; headers?: Record<string, string> }) {
+    const headers: Record<string, string> = { ...(init?.headers ?? {}) };
+    if (!init?.raw) headers["Content-Type"] = "application/json";
+    if (this.side === "guest" && this.peer) headers["x-peer"] = this.peer;
+    const res = await fetch(`/api/video/${this.roomId}/${path}`, {
+      method: init?.method ?? (init?.body !== undefined || init?.raw ? "POST" : "GET"),
+      headers,
+      body: init?.raw ?? (init?.body !== undefined ? JSON.stringify(init.body) : undefined),
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    let data: Record<string, unknown> = {};
+    try {
+      data = await res.json();
+    } catch {
+      /* sin cuerpo */
+    }
+    return { ok: res.ok, status: res.status, data };
+  }
+  private postSignal(kind: string, payload: unknown) {
+    return this.api("senal", { body: { kind, payload: JSON.stringify(payload) } });
+  }
+
+  /* ---------- Cámara y micrófono ---------- */
+  private async refreshDevices() {
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const pick = (kind: MediaDeviceKind) => all.filter((d) => d.kind === kind).map((d, i) => ({ id: d.deviceId, label: d.label || `${kind === "videoinput" ? "Cámara" : "Micrófono"} ${i + 1}` }));
+      this.set({ cams: pick("videoinput"), mics: pick("audioinput") });
+    } catch {
+      /* sin lista */
+    }
+  }
+
+  async startMedia(): Promise<boolean> {
+    this.set({ error: null });
+    if (!mediaOk()) {
+      this.set({ error: "Este navegador no permite hacer videollamadas. Use una versión reciente de Chrome, Edge, Firefox o Safari, y abra la página con https://." });
+      return false;
+    }
+    this.localStream?.getTracks().forEach((t) => t.stop());
+    try {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch (e) {
+        // Sin cámara se puede entrar solo con audio.
+        if ((e as { name?: string })?.name === "NotFoundError") stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        else throw e;
+      }
+      if (this.disposed) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+      this.localStream = stream;
+      this.set({
+        micOn: stream.getAudioTracks()[0]?.enabled ?? false,
+        camOn: stream.getVideoTracks()[0]?.enabled ?? false,
+        hasLocal: true,
+        localVer: this.snap.localVer + 1,
+        notice: stream.getVideoTracks().length === 0 ? { text: "No se detectó cámara: entrará solo con audio." } : this.snap.notice,
+      });
+      await this.refreshDevices();
+      return true;
+    } catch (e) {
+      this.set({ error: mediaErrorMessage(e), hasLocal: false });
+      return false;
+    }
+  }
+
+  toggleTrack(kind: "audio" | "video") {
+    const t = (kind === "audio" ? this.localStream?.getAudioTracks() : this.localStream?.getVideoTracks())?.[0];
+    if (!t) return;
+    t.enabled = !t.enabled;
+    this.set(kind === "audio" ? { micOn: t.enabled } : { camOn: t.enabled });
+  }
+
+  async switchDevice(kind: "audio" | "video", deviceId: string) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: { deviceId: { exact: deviceId } } } : { video: { deviceId: { exact: deviceId } } });
+      const fresh = s.getTracks()[0];
+      const stream = this.localStream ?? new MediaStream();
+      for (const old of kind === "audio" ? stream.getAudioTracks() : stream.getVideoTracks()) {
+        stream.removeTrack(old);
+        old.stop();
+      }
+      stream.addTrack(fresh);
+      this.localStream = stream;
+      await this.pc?.getSenders().find((x) => x.track?.kind === fresh.kind)?.replaceTrack(fresh);
+      this.set({ ...(kind === "audio" ? { micOn: true } : { camOn: true }), localVer: this.snap.localVer + 1 });
+    } catch (e) {
+      this.set({ error: mediaErrorMessage(e) });
+    }
+  }
+
+  /* ---------- Conexión entre navegadores ---------- */
+  private closePc() {
+    const pc = this.pc;
+    this.pc = null;
+    this.pendingIce = [];
+    if (pc) {
+      pc.onicecandidate = null;
+      pc.ontrack = null;
+      pc.onconnectionstatechange = null;
+      pc.close();
+    }
+  }
+
+  private async newPc(): Promise<RTCPeerConnection> {
+    this.closePc();
+    if (!this.iceServers) {
+      const r = await this.api("config");
+      this.iceServers = (r.data.iceServers as IceServer[] | undefined) ?? [{ urls: "stun:stun.l.google.com:19302" }];
+    }
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers as RTCIceServer[] });
+    this.pc = pc;
+    this.set({ conn: "connecting" });
+    this.localStream?.getTracks().forEach((t) => pc.addTrack(t, this.localStream!));
+    pc.onicecandidate = (e) => {
+      if (e.candidate && this.pc === pc) void this.postSignal("ice", e.candidate.toJSON());
+    };
+    pc.ontrack = (e) => {
+      if (this.pc !== pc) return;
+      const incoming = e.streams[0] ?? new MediaStream([e.track]);
+      this.remoteStream = this.remoteStream && this.remoteStream.id === incoming.id ? this.remoteStream : incoming;
+      this.set({ remoteHasVideo: this.remoteStream.getVideoTracks().length > 0, remoteVer: this.snap.remoteVer + 1 });
+    };
+    pc.onconnectionstatechange = () => {
+      if (this.pc !== pc) return;
+      if (pc.connectionState === "connected") {
+        this.retries = 0;
+        this.set({ conn: "connected", gaveUp: false, remoteHasVideo: (this.remoteStream?.getVideoTracks().length ?? 0) > 0, remoteVer: this.snap.remoteVer + 1 });
+      } else if (pc.connectionState === "failed") {
+        this.set({ conn: "failed" });
+        // Rehacer la conexión: el abogado manda una oferta nueva; el cliente la pide.
+        if (this.retries < 5) {
+          this.retries++;
+          setTimeout(() => {
+            if (this.disposed || this.snap.phase !== "room" || this.pc !== pc) return;
+            if (this.side === "host") void this.startOffer();
+            else void this.postSignal("hello", { t: Date.now() });
+          }, 1500);
+        } else this.set({ gaveUp: true });
+      }
+    };
+    return pc;
+  }
+
+  private async startOffer() {
+    const pc = await this.newPc();
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await this.postSignal("offer", pc.localDescription);
+  }
+
+  private async flushIce(pc: RTCPeerConnection) {
+    for (const c of this.pendingIce.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+  }
+
+  private async handleSignals(signals: Signal[]) {
+    // Varias señales «hello» acumuladas (el cliente recargó): basta con atender la última.
+    const lastHello = [...signals].reverse().find((s) => s.kind === "hello");
+    for (const s of signals) {
+      try {
+        const data = JSON.parse(s.payload);
+        if (s.kind === "hello" && this.side === "host" && s === lastHello) {
+          await this.startOffer();
+        } else if (s.kind === "offer" && this.side === "guest") {
+          const pc = await this.newPc();
+          await pc.setRemoteDescription(data);
+          await this.flushIce(pc);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await this.postSignal("answer", pc.localDescription);
+        } else if (s.kind === "answer" && this.side === "host") {
+          const pc = this.pc;
+          if (pc && pc.signalingState === "have-local-offer") {
+            await pc.setRemoteDescription(data);
+            await this.flushIce(pc);
+          }
+        } else if (s.kind === "ice") {
+          if (this.pc?.remoteDescription) await this.pc.addIceCandidate(data).catch(() => {});
+          else this.pendingIce.push(data);
+        }
+      } catch {
+        /* una señal vieja o repetida no debe romper la cita */
+      }
+    }
+  }
+
+  /* ---------- Consulta periódica ---------- */
+  private startPolling() {
+    if (this.polling) return;
+    this.polling = true;
+    this.after = 0;
+    this.fails = 0;
+    void this.loop();
+  }
+
+  private async loop() {
+    if (this.disposed || this.snap.phase !== "room") {
+      this.polling = false;
+      return;
+    }
+    try {
+      const r = await this.api(`senal?after=${this.after}`);
+      const st = r.data.state as View | undefined;
+      if (r.status === 410 || r.status === 404 || st?.status === "finalizada" || st?.status === "cancelada") {
+        this.finish("ended");
+        return;
+      }
+      if (r.status === 403 && r.data.rejoin) {
+        this.polling = false;
+        this.closePc();
+        this.set({ error: String(r.data.error), phase: "lobby", conn: "idle" });
+        return;
+      }
+      if (r.ok && st) {
+        this.fails = 0;
+        const signals = (r.data.signals as Signal[]) ?? [];
+        if (signals.length) this.after = signals[signals.length - 1].id;
+        this.set({ view: st, netErr: false, skewMs: new Date(st.now).getTime() - Date.now() });
+        await this.handleSignals(signals);
+        if (this.side === "host") await this.reconcileRecording(st);
+      } else if (++this.fails >= 3) this.set({ netErr: true });
+    } catch {
+      if (++this.fails >= 3) this.set({ netErr: true });
+    }
+    if (!this.disposed && this.snap.phase === "room") this.timer = setTimeout(() => void this.loop(), this.snap.conn === "connected" ? 1200 : 500);
+    else this.polling = false;
+  }
+
+  private finish(phase: "ended" | "left") {
+    this.polling = false;
+    clearTimeout(this.timer);
+    this.haltRecorder();
+    this.closePc();
+    this.localStream?.getTracks().forEach((t) => t.stop());
+    this.localStream = null;
+    this.remoteStream = null;
+    this.set({ phase, conn: "idle", hasLocal: false, remoteHasVideo: false, localVer: this.snap.localVer + 1, remoteVer: this.snap.remoteVer + 1 });
+  }
+
+  /* ---------- Entrar y salir ---------- */
+  async enter(name: string) {
+    this.set({ error: null, busy: true });
+    try {
+      const live = this.localStream?.getTracks().some((t) => t.readyState === "live");
+      if (!live && !(await this.startMedia())) return;
+      if (this.side === "guest") {
+        const key = `cita-peer-${this.roomId}`;
+        let saved: string | null = null;
+        try {
+          saved = sessionStorage.getItem(key);
+        } catch {
+          /* sin almacenamiento */
+        }
+        const r = await fetch(`/api/video/${this.roomId}/unirse`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, peer: saved }), credentials: "same-origin", cache: "no-store" });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          if (r.status === 410) this.finish("ended");
+          else this.set({ error: String(d.error ?? "No se pudo entrar a la cita.") });
+          return;
+        }
+        this.peer = d.peer;
+        try {
+          sessionStorage.setItem(key, d.peer);
+        } catch {
+          /* sin almacenamiento */
+        }
+        this.set({ view: d.state });
+      }
+      this.iceServers = null;
+      this.retries = 0;
+      this.set({ phase: "room", conn: "idle", gaveUp: false });
+      this.startPolling();
+      if (this.side === "guest") await this.postSignal("hello", { t: Date.now() }); // «ya estoy aquí: mándame la oferta»
+    } finally {
+      this.set({ busy: false });
+    }
+  }
+
+  async leave() {
+    this.set({ busy: true });
+    await this.haltAndWait();
+    await this.api("salir", { method: "POST", body: {} }).catch(() => {});
+    this.finish("left");
+    this.set({ busy: false });
+  }
+
+  async endCall() {
+    this.set({ busy: true });
+    await this.haltAndWait();
+    await this.api("terminar", { method: "POST", body: {} });
+    this.finish("ended");
+    this.set({ busy: false });
+    if (this.endHref) window.location.assign(this.endHref);
+  }
+
+  dispose() {
+    this.disposed = true;
+    clearTimeout(this.timer);
+    this.haltRecorder();
+    this.closePc();
+    this.localStream?.getTracks().forEach((t) => t.stop());
+    this.listeners.clear();
+  }
+
+  /* ---------- Grabación (solo el navegador del abogado) ---------- */
+  private haltRecorder() {
+    const r = this.rec;
+    if (!r) return;
+    r.halted = true;
+    this.rec = null;
+    try {
+      if (r.recorder.state !== "inactive") r.recorder.stop();
+    } catch {
+      /* ya parado */
+    }
+    void r.ctx.close().catch(() => {});
+  }
+
+  /** Para el grabador y espera a que termine de subir lo pendiente. */
+  private async haltAndWait() {
+    const r = this.rec;
+    if (!r) return;
+    await new Promise<void>((resolve) => {
+      if (r.recorder.state === "inactive") return resolve();
+      r.recorder.addEventListener("stop", () => resolve(), { once: true });
+      try {
+        r.recorder.stop();
+      } catch {
+        resolve();
+      }
+    });
+    await r.chain.catch(() => {});
+    this.rec = null;
+    void r.ctx.close().catch(() => {});
+  }
+
+  private async uploadChunk(id: number, seq: number, blob: Blob): Promise<boolean> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const r = await this.api(`grabacion/${id}`, { method: "PUT", raw: blob, headers: { "Content-Type": "application/octet-stream", "x-seq": String(seq) } });
+        if (r.ok) return true;
+        if (r.status === 409 || r.status === 413 || r.status === 400) return false; // el servidor cortó la grabación (permiso retirado, tope…)
+      } catch {
+        /* red caída: se reintenta */
+      }
+      await new Promise((res) => setTimeout(res, 1000 * 2 ** attempt));
+    }
+    return false;
+  }
+
+  private async beginRecording(rotate: boolean) {
+    if (this.recBusy || this.side !== "host") return;
+    const remote = this.remoteStream;
+    if (!remote || typeof MediaRecorder === "undefined") {
+      this.set({ notice: { text: "Este navegador no puede grabar. Use una versión reciente de Chrome, Edge, Firefox o Safari." } });
+      return;
+    }
+    const picked = pickRecorderMime((t) => MediaRecorder.isTypeSupported(t));
+    if (!picked) {
+      this.set({ notice: { text: "Este navegador no puede grabar video." } });
+      return;
+    }
+    this.recBusy = true;
+    try {
+      const started = await this.api("grabacion", { body: { ext: picked.ext, rotate } });
+      if (!started.ok) {
+        this.set({ notice: { text: String(started.data.error ?? "No se pudo empezar a grabar.") } });
+        return;
+      }
+      const id = Number(started.data.id);
+      // Audio: la voz del cliente y la propia, mezcladas. Video: la imagen del cliente.
+      const ctx = new AudioContext();
+      await ctx.resume().catch(() => {});
+      const dest = ctx.createMediaStreamDestination();
+      if (remote.getAudioTracks().length) ctx.createMediaStreamSource(new MediaStream(remote.getAudioTracks())).connect(dest);
+      if (this.localStream?.getAudioTracks().length) ctx.createMediaStreamSource(new MediaStream(this.localStream.getAudioTracks())).connect(dest);
+      const stream = new MediaStream([...remote.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      const recorder = new MediaRecorder(stream, { mimeType: picked.mime, videoBitsPerSecond: RECORDER_VIDEO_BPS, audioBitsPerSecond: RECORDER_AUDIO_BPS });
+      const state: Recorder = { id, recorder, chain: Promise.resolve(), ctx, halted: false, remoteId: remote.id };
+      let seq = 0;
+      recorder.ondataavailable = (e) => {
+        if (!e.data || e.data.size === 0 || state.halted) return;
+        const n = seq++;
+        state.chain = state.chain.then(async () => {
+          if (state.halted) return;
+          const ok = await this.uploadChunk(id, n, e.data);
+          if (!ok && !state.halted) {
+            // El servidor ya no admite la grabación o no hay red: se deja de grabar y se avisa.
+            this.haltRecorder();
+            this.set({ notice: { text: "La grabación se detuvo. Se guardó lo grabado hasta ese momento." } });
+          }
+        });
+      };
+      this.rec = state;
+      recorder.start(RECORDER_TIMESLICE_MS);
+      this.set({ notice: null });
+    } finally {
+      this.recBusy = false;
+    }
+  }
+
+  /** El abogado reacciona al estado del servidor: empieza al aceptar el cliente y para si el servidor la cortó. */
+  private async reconcileRecording(v: View) {
+    const r = this.rec;
+    if (v.consent === "aceptado" && !v.recording && !r && this.snap.conn === "connected" && this.remoteStream) {
+      await this.beginRecording(false);
+    } else if (r && (!v.recording || v.recording.id !== r.id)) {
+      // El servidor cortó la grabación (el cliente la retiró, salió o se llegó al tope).
+      this.haltRecorder();
+      this.set({
+        notice: { text: v.consent === "revocado" ? "El cliente retiró el permiso: la grabación se detuvo y se guardó lo grabado hasta ese momento." : "La grabación se detuvo y se guardó en el expediente." },
+      });
+    } else if (r && v.recording && this.remoteStream && r.remoteId !== this.remoteStream.id && this.snap.conn === "connected") {
+      // La conexión se rehízo mientras se grababa: las pistas anteriores ya no existen; se sigue en una parte nueva.
+      await this.haltAndWait();
+      await this.beginRecording(true);
+    }
+  }
+
+  async stopRecordingByHost() {
+    this.set({ busy: true });
+    try {
+      await this.haltAndWait();
+      const r = await this.api("consentimiento", { body: { accion: "detener" } });
+      const docId = (r.data.documentId as number | null | undefined) ?? undefined;
+      this.set({ notice: { text: docId ? "Grabación guardada en el expediente." : "La grabación se detuvo.", docId } });
+    } finally {
+      this.set({ busy: false });
+    }
+  }
+
+  /* ---------- Consentimiento ---------- */
+  async consentAction(accion: "solicitar" | "aceptar" | "rechazar" | "revocar") {
+    this.set({ busy: true });
+    try {
+      const r = await this.api("consentimiento", { body: { accion } });
+      if (!r.ok) {
+        this.set({ notice: { text: String(r.data.error ?? "No se pudo completar la acción.") } });
+        return;
+      }
+      const v = this.snap.view;
+      this.set({
+        notice: accion === "rechazar" ? { text: "No se grabará la cita. Puede seguir sin problema." } : accion === "revocar" ? { text: "Se detuvo la grabación. La cita continúa sin grabar." } : this.snap.notice,
+        view: v ? { ...v, consent: r.data.consent as ConsentState, recording: accion === "revocar" ? null : v.recording } : v,
+      });
+    } finally {
+      this.set({ busy: false });
+    }
+  }
+}

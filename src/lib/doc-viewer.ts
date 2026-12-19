@@ -10,7 +10,7 @@ import { extensionOf } from "./file-types";
  *  - oldword: .doc (Word 97-2003) y .rtf, leídos en el servidor y mostrados como texto (sin formato).
  * El resto (xls, msg…) se descarga.
  */
-export type ViewKind = "pdf" | "image" | "word" | "oldword" | "text" | null;
+export type ViewKind = "pdf" | "image" | "word" | "oldword" | "text" | "video" | null;
 export const MAX_VIEW_BYTES = 25 * 1024 * 1024;
 
 export function viewKind(name: string): ViewKind {
@@ -20,6 +20,8 @@ export function viewKind(name: string): ViewKind {
   if (ext === "docx") return "word";
   if (ext === "doc" || ext === "rtf") return "oldword";
   if (ext === "txt" || ext === "csv") return "text";
+  // Grabaciones de las citas en video (las genera la app; no se admiten como subida manual).
+  if (ext === "webm" || ext === "mp4") return "video";
   return null;
 }
 
@@ -52,6 +54,11 @@ export function matchesSignature(
         head.subarray(0, 4).toString("latin1") === "RIFF" &&
         head.subarray(8, 12).toString("latin1") === "WEBP"
       );
+    return false;
+  }
+  if (kind === "video") {
+    if (ext === "webm") return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3; // EBML (Matroska/WebM)
+    if (ext === "mp4") return head.subarray(4, 8).toString("latin1") === "ftyp";
     return false;
   }
   return kind === "text";

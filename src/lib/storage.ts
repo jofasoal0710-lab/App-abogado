@@ -69,6 +69,17 @@ export function openFile(key: string) {
   return createReadStream(localPath(key));
 }
 
+/** Un tramo del fichero (para reproducir video con saltos), con el driver local. Ambos extremos incluidos. */
+export function openFileRange(key: string, start: number, end: number) {
+  return createReadStream(localPath(key), { start, end });
+}
+
+/** URL de 5 minutos para reproducir el objeto dentro de la página (sin forzar descarga), con el driver S3. */
+export async function presignInline(key: string, mimeType: string): Promise<string> {
+  assertKey(key);
+  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: key, ResponseContentDisposition: "inline", ResponseContentType: mimeType }), { expiresIn: 300 });
+}
+
 /** Contenido completo de un documento (para verlo dentro de la app). null si falta o supera el límite. */
 export async function readStoredFile(key: string, maxBytes: number): Promise<Buffer | null> {
   assertKey(key);

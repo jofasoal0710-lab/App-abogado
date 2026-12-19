@@ -23,8 +23,24 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
+      },
+      {
+        // Cámara y micrófono apagados en toda la app salvo en la sala de las citas en video (abogado y cliente).
+        source: "/((?!video/|cita(?:/|$)).*)",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }],
+      },
+      {
+        source: "/video/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" }],
+      },
+      {
+        source: "/cita/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" }],
+      },
+      {
+        source: "/cita",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" }],
       },
       {
         // Visores: solo se pueden incrustar en páginas de la propia app.

@@ -41,6 +41,8 @@ export function buildCsp(nonce: string, env: Env = process.env): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
+    // Reproducir las grabaciones de las citas en video (desde la app o, con S3, desde el bucket).
+    `media-src ${["'self'", "blob:", ...s3Origins(env)].join(" ")}`,
     // Hacienda: consulta pública de contribuyentes desde el navegador si rechaza al servidor (ver lib/hacienda-lookup.ts).
     `connect-src ${["'self'", "https://api.hacienda.go.cr", ...s3Origins(env), ...(dev ? ["ws:"] : [])].join(" ")}`,
     // Solo el service worker propio (public/sw.js), que no guarda datos privados.

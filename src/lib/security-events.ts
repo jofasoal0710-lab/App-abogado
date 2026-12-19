@@ -28,6 +28,12 @@ export const SECURITY_EVENT_LABELS = {
   portal_enlace_revocado: "Enlace del portal del cliente revocado",
   portal_entrada: "Un cliente entró en su portal",
   portal_descarga: "Un cliente descargó un documento o factura desde su portal",
+  video_sala_creada: "Sala de cita en video creada",
+  video_enlace_nuevo: "Enlace de una cita en video renovado",
+  video_cliente_entro: "Un cliente entró a su cita en video",
+  video_grabacion_iniciada: "Grabación de una cita en video iniciada (con el consentimiento del cliente)",
+  video_grabacion_guardada: "Grabación de una cita en video guardada en el expediente",
+  video_cita_cancelada: "Cita en video cancelada",
   antirobots_rechazado: "Verificación anti-robots (Turnstile) no superada",
   antirobots_no_disponible: "Cloudflare Turnstile no respondió: se dejó entrar sin verificación",
 } as const;

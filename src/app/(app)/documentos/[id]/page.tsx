@@ -138,6 +138,14 @@ export default async function DocumentViewerPage({
           </p>
         </div>
       )}
+      {kind === "video" && (
+        <div className="card p-4" data-testid="visor-video">
+          <video controls preload="metadata" className="mx-auto max-h-[75vh] w-full rounded-lg bg-black" src={`/api/documentos/${d.id}/reproducir`} aria-label={`Grabación: ${d.name}`} />
+          <p className="mt-3 text-xs text-ink-500">
+            Grabación de una cita en video, hecha con el consentimiento del cliente. Contiene la imagen del cliente y el audio de ambos. Solo la ven quienes tienen acceso a este expediente y cada vez que se abre queda registrado.
+          </p>
+        </div>
+      )}
       {kind === "image" && (
         <div className="card flex justify-center p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -173,7 +181,7 @@ export default async function DocumentViewerPage({
       )}
       {kind === null && (
         <EmptyState title="Este tipo de archivo no se puede ver aquí">
-          Se pueden ver PDF, imágenes, Word (.doc y .docx), RTF y texto.
+          Se pueden ver PDF, imágenes, Word (.doc y .docx), RTF, texto y grabaciones de citas.
           Descárgalo para abrirlo con su programa.
         </EmptyState>
       )}

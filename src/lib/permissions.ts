@@ -55,6 +55,11 @@ export const PERMISSIONS = {
     label: "Usar el gestor notarial",
     hint: "Su propio protocolo, índice, testimonios y perfil de notario. Nadie ve el protocolo de otro notario.",
   },
+  "videocitas.usar": {
+    group: "Clientes",
+    label: "Hacer citas en video con clientes",
+    hint: "Crear la sala y el enlace para el cliente y entrar a la cita. La grabación solo es posible si el cliente la acepta en el momento; queda como documento del expediente.",
+  },
   "equipo.gestionar": {
     group: "Administración",
     label: "Gestionar el equipo y los roles",
@@ -102,7 +107,7 @@ export const SYSTEM_ROLES = {
   abogado: {
     name: "Abogado/a",
     description: "Lleva expedientes y factura.",
-    permissions: normalizePermissions(["clientes.gestionar", "solicitudes.gestionar", "documentos.borrar", "plantillas.gestionar", "facturacion.cobros", "facturacion.emitir", "facturacion.exportar", "notaria.usar"]),
+    permissions: normalizePermissions(["clientes.gestionar", "solicitudes.gestionar", "documentos.borrar", "plantillas.gestionar", "facturacion.cobros", "facturacion.emitir", "facturacion.exportar", "notaria.usar", "videocitas.usar"]),
   },
   asistente: {
     name: "Asistente",

@@ -288,6 +288,13 @@
       "when": 1797003640979,
       "tag": "0040_asistente_sin_respuesta",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797721323385,
+      "tag": "0041_videocitas",
+      "breakpoints": true
     }
   ]
 }
