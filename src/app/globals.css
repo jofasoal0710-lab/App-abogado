@@ -288,3 +288,8 @@ main :where(h1, h2, h3, h4, p, li, dd, dt, td, th, a, label, summary) { overflow
   :root[data-theme="system"] .diff-add { background: rgb(22 101 52 / 0.45); color: #bbf7d0; }
   :root[data-theme="system"] .diff-del { background: rgb(153 27 27 / 0.45); color: #fecaca; }
 }
+
+/* Punto de la presentación del expediente: cambia de tono apenas perceptible, solo para que la captura siga enviando imagen. */
+@keyframes share-keepalive { 0% { background: #ffffff; } 50% { background: #fdfdfd; } 100% { background: #ffffff; } }
+.share-keepalive { animation: share-keepalive 0.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .share-keepalive { animation-duration: 0.4s; } }

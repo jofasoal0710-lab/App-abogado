@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       {
         // Todo salvo los visores (PDF e imágenes que se muestran dentro de la propia app, en un marco).
-        source: "/((?!api/(?:documentos|escritos)/\\d+/ver|api/video/\\d+/presentacion).*)",
+        source: "/((?!api/(?:documentos|escritos)/\\d+/ver|api/video/\\d+/presentacion|(?:expedientes|documentos|escritos)(?:/|$)).*)",
         headers: [
           // HSTS: el navegador solo usará HTTPS con este dominio durante 2 años, también en la primera
           // petición de las visitas siguientes (evita que en una red hostil se intercepte el login por HTTP).
@@ -50,6 +50,17 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        // Expedientes, documentos y escritos: se pueden incrustar solo en páginas de la propia app (el expediente que se
+        // presenta dentro de la cita en video). Siguen sin poder incrustarse en ningún otro sitio.
+        source: "/:section(expedientes|documentos|escritos)/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
       {

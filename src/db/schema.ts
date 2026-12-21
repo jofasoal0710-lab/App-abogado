@@ -1428,6 +1428,8 @@ export const videoRooms = pgTable(
     presentingDocumentId: integer("presenting_document_id").references(() => documents.id, { onDelete: "set null" }),
     presentingPage: integer("presenting_page").notNull().default(1),
     presentingSince: timestamp("presenting_since", { withTimezone: true }),
+    /** Desde cuándo la abogada presenta el expediente (pantalla) al cliente; null = no presenta. */
+    sharingSince: timestamp("sharing_since", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

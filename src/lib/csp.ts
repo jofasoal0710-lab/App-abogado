@@ -29,7 +29,11 @@ export function s3Origins(env: Env): string[] {
   }
 }
 
-export function buildCsp(nonce: string, env: Env = process.env): string {
+/**
+ * `frameSelf`: la página puede incrustarse en otra página DE LA MISMA APP (expedientes, documentos y escritos: es lo que se
+ * presenta dentro de la cita en video). Nunca en otro sitio.
+ */
+export function buildCsp(nonce: string, env: Env = process.env, frameSelf = false): string {
   const dev = env.NODE_ENV === "development";
   // Cloudflare Turnstile (anti-robots), solo si está configurado: su script y su marco.
   const turnstile = env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim() ? " https://challenges.cloudflare.com" : "";
@@ -51,6 +55,6 @@ export function buildCsp(nonce: string, env: Env = process.env): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameSelf ? "'self'" : "'none'"}`,
   ].join("; ");
 }

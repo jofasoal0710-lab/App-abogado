@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
 import { renewLinkAction, viewRoomLinkAction, type RoomLinkView } from "@/app/(app)/expedientes/[id]/video/actions";
 import { copyText } from "@/lib/clipboard";
+import { blockedWhere, canShareHere, isAllowedTarget, type ShareScope } from "@/lib/video-screen-core";
 import { consentText, formatDuration } from "@/lib/video-core";
 import { presentationSrc, type Presenting } from "@/lib/video-present-core";
 import { formatBytes } from "@/lib/file-types";
@@ -223,6 +224,251 @@ function InvitePanel({ roomId, clientHere, onClose }: { roomId: number; clientHe
   );
 }
 
+
+type SharePhase = "cargando" | "lista" | "error";
+
+/**
+ * Presentar el expediente al cliente: la abogada trabaja dentro de un marco con SOLO el expediente de esta cita, y lo que el
+ * cliente ve es ese marco y nada más (el navegador captura solo ese elemento, no la pantalla). Si se abre otra cosa
+ * (otro expediente, clientes, facturas…), el marco se oculta al instante y el cliente ve «Pantalla en pausa».
+ */
+function SharePanel({ ctl, sharing, remoteVer, onClose }: { ctl: CallController; sharing: boolean; remoteVer: number; onClose: () => void }) {
+  const [phase, setPhase] = useState<SharePhase>("cargando");
+  const [scope, setScope] = useState<ShareScope | null>(null);
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [reload, setReload] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLVideoElement>(null);
+  const sharingRef = useRef(sharing);
+  useEffect(() => {
+    sharingRef.current = sharing;
+  }, [sharing]);
+  // La hoja va en la capa superior del navegador (si no la tiene, se muestra igual, a pantalla completa).
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    try {
+      el.showPopover();
+    } catch {
+      el.style.display = "block";
+    }
+    return () => {
+      try {
+        el.hidePopover();
+      } catch {
+        /* ya cerrada */
+      }
+    };
+  }, []);
+  // Vista pequeña del cliente mientras se presenta (la hoja tapa el video de la sala).
+  useEffect(() => {
+    const el = preview.current;
+    if (el && el.srcObject !== ctl.remoteStream) el.srcObject = ctl.remoteStream;
+  }, [ctl, remoteVer]);
+  useEffect(() => {
+    let live = true;
+    void ctl.loadShareScope().then((sc) => {
+      if (!live) return;
+      if (sc) {
+        setScope(sc);
+        setPhase("lista");
+      } else setPhase("error");
+    });
+    return () => {
+      live = false;
+      void ctl.stopShare();
+    };
+  }, [ctl]);
+
+  // La guardia: nada fuera del expediente de la cita llega a mostrarse en el marco.
+  useEffect(() => {
+    if (!scope) return;
+    const frame = frameRef.current;
+    if (!frame) return;
+    const origin = window.location.origin;
+    let off = false;
+    const block = (href: string, committed: boolean) => {
+      if (off) return;
+      frame.style.visibility = "hidden"; // al instante, antes de que se pinte
+      if (committed) {
+        try {
+          frame.contentWindow?.location.replace("about:blank");
+        } catch {
+          frame.src = "about:blank";
+        }
+      }
+      const where = blockedWhere(href, origin);
+      setBlocked((cur) => cur ?? where);
+      if (sharingRef.current) void ctl.reportShareBlocked(where);
+    };
+    const ok = (href: string) => isAllowedTarget(href, origin, scope);
+    const marked = new WeakSet<Document>();
+    const attach = () => {
+      let win: Window | null = null;
+      let doc: Document | null = null;
+      try {
+        win = frame.contentWindow;
+        doc = frame.contentDocument;
+        if (!win || !doc) return;
+        if (!ok(win.location.href)) return block(win.location.href, true);
+      } catch {
+        return block("https://otro.sitio/", true); // otro origen: no se puede ni leer
+      }
+      if (marked.has(doc)) return;
+      marked.add(doc);
+      doc.addEventListener(
+        "click",
+        (e) => {
+          const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+          if (!a) return;
+          const t = a.target;
+          if (t === "_blank") return; // otra pestaña: no es lo que se captura
+          if (!ok(a.href) || t === "_top" || t === "_parent") {
+            e.preventDefault();
+            e.stopPropagation();
+            block(a.href, false);
+          }
+        },
+        true,
+      );
+      doc.addEventListener(
+        "submit",
+        (e) => {
+          const f = e.target as HTMLFormElement;
+          const action = f.getAttribute("action");
+          if (action && !ok(f.action)) {
+            e.preventDefault();
+            e.stopPropagation();
+            block(f.action, false);
+          }
+        },
+        true,
+      );
+      const nav = (win as unknown as { navigation?: { addEventListener(t: string, f: (e: { destination: { url: string }; cancelable: boolean; preventDefault(): void }) => void): void } }).navigation;
+      nav?.addEventListener("navigate", (e) => {
+        if (ok(e.destination.url)) return;
+        if (e.cancelable) e.preventDefault();
+        block(e.destination.url, !e.cancelable);
+      });
+    };
+    frame.addEventListener("load", attach);
+    attach();
+    // Red de seguridad: redirecciones y navegaciones que no pasan por un enlace.
+    const timer = window.setInterval(() => {
+      try {
+        const href = frame.contentWindow?.location.href;
+        if (href && !ok(href)) block(href, true);
+      } catch {
+        block("https://otro.sitio/", true);
+      }
+    }, 120);
+    return () => {
+      off = true;
+      window.clearInterval(timer);
+      frame.removeEventListener("load", attach);
+    };
+  }, [scope, ctl, reload]);
+
+  async function start() {
+    setError(null);
+    setStarting(true);
+    const el = stageRef.current;
+    const r = el ? await ctl.startShare(el) : ({ ok: false, error: "No se pudo preparar la presentación." } as const);
+    setStarting(false);
+    if (!r.ok) setError(r.error);
+  }
+
+  return (
+    // Hoja a pantalla completa en la «capa superior» del navegador: nada de la app (asistente, buscador, avisos…) puede quedar
+    // encima del recuadro que se captura, y el recuadro siempre está entero a la vista.
+    <div ref={sheetRef} popover="manual" className="fixed inset-0 m-0 h-dvh w-screen max-w-none overflow-hidden border-0 bg-surface p-0 text-ink-900" aria-label="Presentar el expediente" data-testid="panel-pantalla">
+      <div className="flex h-full flex-col gap-2 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              <Icon name="pantalla" className="h-4 w-4" />
+              Presentar el expediente{scope ? ` ${scope.number}` : ""}
+              {sharing && (
+                <span className="badge-green" data-testid="presentando-pantalla">
+                  Presentando al cliente
+                </span>
+              )}
+            </h2>
+            <p className="mt-1 text-xs text-ink-600">
+              {sharing
+                ? "El cliente ve solo el recuadro blanco de abajo. Si abre otra sección de la app, la pantalla se pausa y el cliente no ve nada de eso."
+                : "Trabaje aquí dentro con el expediente de esta cita. Al empezar, el navegador le pedirá compartir «Esta pestaña»; el cliente verá solo el recuadro."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <video ref={preview} autoPlay playsInline muted className="h-14 w-24 rounded-md bg-ink-900 object-cover" aria-label="Video del cliente" data-testid="vista-cliente" />
+            {!sharing ? (
+              <button type="button" className="btn-primary btn-sm tap inline-flex items-center gap-2" onClick={() => void start()} disabled={starting || phase !== "lista" || !!blocked} data-testid="empezar-pantalla">
+                <Icon name="presentar" className="h-4 w-4" />
+                {starting ? "Preparando…" : "Empezar a presentar"}
+              </button>
+            ) : (
+              <button type="button" className="btn-secondary btn-sm tap" onClick={() => void ctl.stopShare()} data-testid="dejar-pantalla">
+                Dejar de presentar
+              </button>
+            )}
+            <button type="button" className="btn-ghost btn-sm tap" onClick={onClose} data-testid="cerrar-pantalla">
+              Cerrar
+            </button>
+          </div>
+        </div>
+        {phase === "error" && (
+          <p className="text-sm text-red-700" role="alert">
+            No se pudo cargar el expediente de la cita.
+          </p>
+        )}
+        {error && (
+          <p className="rounded-md bg-red-50 p-2 text-sm text-red-800" role="alert" data-testid="error-pantalla">
+            {error}
+          </p>
+        )}
+        {blocked && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900" role="alert" data-testid="aviso-bloqueo">
+            <span>
+              Se pausó la pantalla: se intentó abrir {blocked}. {sharing ? "El cliente no lo vio." : "Aquí solo se muestra el expediente de esta cita."}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary btn-sm tap"
+              onClick={() => {
+                setBlocked(null);
+                setReload((n) => n + 1);
+              }}
+              data-testid="volver-expediente"
+            >
+              Volver al expediente
+            </button>
+          </div>
+        )}
+        <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-ink-200 bg-white" data-testid="escenario">
+          {scope && !blocked && <iframe key={reload} ref={frameRef} title="Expediente que se presenta" src={`/expedientes/${scope.matterId}?embed=1`} className="h-full w-full bg-white" data-testid="marco-expediente" />}
+          {scope && blocked && <iframe key={`b${reload}`} ref={frameRef} title="Pantalla en pausa" src="about:blank" className="hidden" />}
+          {blocked && (
+            <div className="absolute inset-0 grid place-items-center bg-ink-900 p-4 text-center text-white" data-testid="pantalla-pausada">
+              <div>
+                <p className="text-lg font-medium">Pantalla en pausa</p>
+                <p className="mt-1 text-sm text-white/70">Un momento, enseguida continuamos.</p>
+              </div>
+            </div>
+          )}
+          {phase === "cargando" && <div className="grid h-full place-items-center text-sm text-ink-600">Cargando el expediente…</div>}
+          {/* La captura solo envía imagen cuando algo cambia: un punto casi invisible que parpadea mantiene viva la imagen aunque el expediente esté quieto. */}
+          <span aria-hidden="true" className="share-keepalive pointer-events-none absolute bottom-0 right-0 h-1 w-1" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type Mirada = "ambos" | "cliente" | "yo";
 
 export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref }: VideoRoomProps) {
@@ -232,6 +478,13 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   const [now, setNow] = useState(() => Date.now());
   const [picking, setPicking] = useState(false);
   const [invite, setInvite] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  // Lo que el navegador sabe hacer no cambia; en el servidor se supone que no (así no hay diferencias al hidratar).
+  const canShare = useSyncExternalStore(
+    () => () => {},
+    () => canShareHere(navigator, window as unknown as { RestrictionTarget?: unknown; CropTarget?: unknown }),
+    () => false,
+  );
   const [mirada, setMirada] = useState<Mirada>("ambos");
   const lobbyVideo = useRef<HTMLVideoElement>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
@@ -375,7 +628,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   }
 
   return (
-    <div className={`mx-auto ${view?.presenting ? "max-w-5xl" : "max-w-3xl"}`} data-testid="cita-sala" data-presenting={view?.presenting ? "si" : "no"} data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
+    <div className={`mx-auto ${view?.presenting || shareOpen ? "max-w-5xl" : "max-w-3xl"}`} data-testid="cita-sala" data-presenting={view?.presenting ? "si" : "no"} data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
       {/* Aviso permanente mientras se graba */}
       {recording && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-700 px-4 py-2 text-white" role="status" aria-live="polite" data-testid="aviso-grabando">
@@ -437,7 +690,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </p>
       )}
 
-      <div className={`mx-auto mb-2 flex items-center justify-end gap-1 ${view?.presenting ? "max-w-sm" : ""}`} role="group" aria-label="Qué quiere ver">
+      <div className={`mx-auto mb-2 flex items-center justify-end gap-1 ${view?.presenting || shareOpen ? "max-w-sm" : ""}`} role="group" aria-label="Qué quiere ver">
         <span className="mr-1 text-xs text-ink-600">Ver:</span>
         {(
           [
@@ -460,12 +713,12 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         ))}
       </div>
 
-      <div className={`relative mx-auto aspect-video overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${view?.presenting ? "max-w-sm" : ""}`}>
+      <div className={`relative mx-auto aspect-video overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${view?.presenting || shareOpen ? "max-w-sm" : ""}`}>
         <video
           ref={remoteVideo}
           autoPlay
           playsInline
-          className={mirada === "yo" ? "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 rounded-xl border-2 border-white object-cover shadow-md" : "absolute inset-0 h-full w-full object-cover"}
+          className={mirada === "yo" ? "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 rounded-xl border-2 border-white object-cover shadow-md" : `absolute inset-0 h-full w-full ${side === "guest" && view?.sharing ? "bg-black object-contain" : "object-cover"}`}
           data-testid="video-remoto"
           aria-label={`Video de ${otherName}`}
         />
@@ -477,7 +730,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             </div>
           </div>
         )}
-        <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-900">{mirada === "yo" ? "Usted" : otherLabel}</span>
+        <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-900">{mirada === "yo" ? "Usted" : side === "guest" && view?.sharing ? "Pantalla del expediente" : otherLabel}</span>
         <video
           ref={localVideo}
           autoPlay
@@ -526,6 +779,28 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           </button>
         )}
         {side === "host" && (
+          <button
+            type="button"
+            className="btn-secondary inline-flex items-center gap-2"
+            onClick={() => {
+              if (shareOpen) {
+                setShareOpen(false);
+              } else {
+                setPicking(false);
+                if (view?.presenting) void ctl.stopPresenting();
+                setShareOpen(true);
+              }
+            }}
+            disabled={busy || !otherHere || !canShare}
+            title={!canShare ? "Necesita Chrome o Edge en una computadora" : !otherHere ? "El cliente aún no está en la sala" : undefined}
+            aria-expanded={shareOpen}
+            data-testid="presentar-expediente"
+          >
+            <Icon name="pantalla" className="h-4 w-4" />
+            {snap.sharing ? "Presentando el expediente" : "Presentar expediente"}
+          </button>
+        )}
+        {side === "host" && (
           <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={() => setInvite((v) => !v)} aria-expanded={invite} data-testid="ver-enlace">
             <Icon name="enlace" className="h-4 w-4" />
             Enlace de la cita
@@ -553,6 +828,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
       </div>
 
       {side === "host" && invite && <InvitePanel roomId={roomId} clientHere={otherHere} onClose={() => setInvite(false)} />}
+      {side === "host" && shareOpen && <SharePanel ctl={ctl} sharing={snap.sharing} remoteVer={snap.remoteVer} onClose={() => setShareOpen(false)} />}
       {side === "host" && picking && !view?.presenting && <PresentPicker ctl={ctl} onClose={() => setPicking(false)} />}
       {view?.presenting && <PresentPanel ctl={ctl} roomId={roomId} side={side} presenting={view.presenting} lawyerName={lawyerName} />}
 

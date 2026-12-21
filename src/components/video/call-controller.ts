@@ -17,10 +17,13 @@ import {
   type IceServer,
 } from "@/lib/video-core";
 import type { Presenting } from "@/lib/video-present-core";
+import { canShareHere, type ShareScope } from "@/lib/video-screen-core";
 
 export type View = {
   status: string;
   presenting: Presenting | null;
+  /** La abogada está presentando el expediente (pantalla). */
+  sharing: boolean;
   consent: ConsentState;
   recording: { id: number; since: string; part: number } | null;
   guestName: string | null;
@@ -57,6 +60,8 @@ export type Snapshot = {
   skewMs: number;
   localVer: number;
   remoteVer: number;
+  /** Este navegador (la abogada) está enviando la pantalla del expediente. */
+  sharing: boolean;
 };
 
 type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string; cleanup: () => void };
@@ -76,6 +81,7 @@ const INITIAL: Snapshot = {
   phase: "lobby",
   conn: "idle",
   view: null,
+  sharing: false,
   error: null,
   notice: null,
   netErr: false,
@@ -99,6 +105,8 @@ export class CallController {
   private snap: Snapshot = INITIAL;
   private listeners = new Set<() => void>();
   private pc: RTCPeerConnection | null = null;
+  /** Pista de la pantalla del expediente (solo la abogada, mientras presenta). Reemplaza a la cámara en lo que se envía. */
+  private shareTrack: MediaStreamTrack | null = null;
   private iceServers: IceServer[] | null = null;
   private pendingIce: RTCIceCandidateInit[] = [];
   /**
@@ -268,6 +276,8 @@ export class CallController {
     pc.onicegatheringstatechange = syncDiag;
     pc.onsignalingstatechange = syncDiag;
     this.localStream?.getTracks().forEach((t) => pc.addTrack(t, this.localStream!));
+    // Si se rehace la conexión mientras se presenta, el cliente sigue viendo la pantalla y no la cámara.
+    if (this.shareTrack) void this.videoSender(pc)?.replaceTrack(this.shareTrack).catch(() => {});
     pc.onicecandidate = (e) => {
       if (!e.candidate || this.pc !== pc) return;
       const ty = e.candidate.type;
@@ -512,22 +522,143 @@ export class CallController {
     if (r.ok && v?.presenting) this.set({ view: { ...v, presenting: { ...v.presenting, page } } });
   }
 
+
+  /* ---------- Presentar el expediente (pantalla limitada a un elemento) ---------- */
+  private videoSender(pc: RTCPeerConnection | null = this.pc): RTCRtpSender | undefined {
+    return pc?.getSenders().find((x) => x.track?.kind === "video" || x.track === this.shareTrack);
+  }
+
+  /** Lo que se puede mostrar: el expediente de la cita y sus documentos y escritos. */
+  async loadShareScope(): Promise<ShareScope | null> {
+    const r = await this.api("pantalla");
+    return r.ok ? (r.data.scope as ShareScope) : null;
+  }
+
+  /**
+   * Empieza a presentar: se captura SOLO este elemento de la pestaña (nada más de la pantalla, de otras pestañas ni de
+   * otras ventanas) y se envía al cliente en lugar de la cámara. Si el navegador no sabe limitar la captura a un
+   * elemento, no se presenta nada.
+   */
+  async startShare(stage: HTMLElement): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (this.side !== "host" || this.shareTrack) return { ok: false, error: "Ya se está presentando." };
+    const w = window as unknown as { RestrictionTarget?: { fromElement(e: Element): Promise<unknown> }; CropTarget?: { fromElement(e: Element): Promise<unknown> } };
+    if (!canShareHere(navigator, w)) return { ok: false, error: "Presentar el expediente necesita Chrome o Edge en una computadora. En este navegador puede usar «Presentar documento»." };
+    if (!this.pc || this.snap.conn !== "connected") return { ok: false, error: "Todavía no hay conexión con el cliente." };
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 24 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" } as DisplayMediaStreamOptions);
+    } catch (e) {
+      const n = (e as { name?: string })?.name;
+      return { ok: false, error: n === "NotAllowedError" ? "No se dio permiso para compartir. Vuelva a pulsar «Presentar expediente» y acepte compartir esta pestaña." : "No se pudo iniciar la presentación." };
+    }
+    const track = stream.getVideoTracks()[0];
+    const fail = (error: string) => {
+      stream.getTracks().forEach((t) => t.stop());
+      return { ok: false as const, error };
+    };
+    if (!track) return fail("No se pudo iniciar la presentación.");
+    if (track.getSettings().displaySurface !== "browser") return fail("Hay que compartir «Esta pestaña», no la pantalla completa ni una ventana: así el cliente ve solo el expediente.");
+    try {
+      const t = track as MediaStreamTrack & { restrictTo?: (x: unknown) => Promise<void>; cropTo?: (x: unknown) => Promise<void> };
+      // Captura de región (recorta la pestaña a ese recuadro) y, si no existe, captura de elemento. La hoja del recuadro va
+      // en la capa superior del navegador, así que nada de la app puede quedar encima de lo que se envía.
+      if (typeof t.cropTo === "function" && w.CropTarget) await t.cropTo(await w.CropTarget.fromElement(stage));
+      else if (typeof t.restrictTo === "function" && w.RestrictionTarget) await t.restrictTo(await w.RestrictionTarget.fromElement(stage));
+      else return fail("Este navegador no puede limitar lo que se comparte al expediente, así que no se presenta nada.");
+    } catch {
+      return fail("Este navegador no puede limitar lo que se comparte al expediente, así que no se presenta nada.");
+    }
+    // Comprobar que llega imagen del recuadro antes de enviarla (si no, el cliente vería la cámara congelada).
+    if (!(await this.firstFrame(track, 4000))) return fail("No se pudo capturar el recuadro del expediente. Intente de nuevo.");
+    track.contentHint = "detail";
+    const sender = this.videoSender();
+    if (!sender) return fail("Todavía no hay conexión con el cliente.");
+    try {
+      await sender.replaceTrack(track);
+      const p = sender.getParameters();
+      if (p.encodings?.[0]) {
+        p.encodings[0].maxBitrate = 1_500_000;
+        await sender.setParameters(p).catch(() => {});
+      }
+    } catch {
+      return fail("No se pudo enviar la pantalla al cliente.");
+    }
+    this.shareTrack = track;
+    track.onended = () => void this.stopShare();
+    const r = await this.api("pantalla", { body: { action: "iniciar" } });
+    if (!r.ok) {
+      await this.stopShare(false);
+      return { ok: false, error: "No se pudo avisar al cliente que se presenta." };
+    }
+    this.set({ sharing: true });
+    return { ok: true };
+  }
+
+  private firstFrame(track: MediaStreamTrack, ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.srcObject = new MediaStream([track]);
+      v.style.cssText = "position:fixed;left:-9999px;width:16px;height:16px";
+      document.body.appendChild(v);
+      const done = (ok: boolean) => {
+        clearTimeout(timer);
+        v.srcObject = null;
+        v.remove();
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), ms);
+      if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(() => done(true));
+      else v.onloadeddata = () => done(true);
+      void v.play().catch(() => {});
+    });
+  }
+
+  /** Deja de presentar: el cliente vuelve a ver la cámara. */
+  async stopShare(notify = true): Promise<void> {
+    const t = this.shareTrack;
+    if (!t) return;
+    this.shareTrack = null;
+    t.onended = null;
+    t.stop();
+    const cam = this.localStream?.getVideoTracks()[0] ?? null;
+    await this.pc?.getSenders().find((x) => x.track === t || x.track?.kind === "video")?.replaceTrack(cam).catch(() => {});
+    this.set({ sharing: false });
+    if (notify) await this.api("pantalla", { body: { action: "detener" } });
+  }
+
+  /** La pantalla se bloqueó porque se abrió algo fuera del expediente: solo se anota el tipo de lugar. */
+  reportShareBlocked(where: string): Promise<unknown> {
+    return this.api("pantalla", { body: { action: "bloqueo", where } });
+  }
+
   /** Al salir de la pantalla de la cita (otra sección de la app, cerrar la pestaña), la abogada deja de presentar. */
   private stopPresentingOnExit = () => {
     // Sin mirar si la pantalla ya sabe que se presenta: puede haber un cambio que aún no llegó, y avisar de más no hace daño.
     if (this.side !== "host" || this.snap.phase === "lobby") return;
-    const url = `/api/video/${this.roomId}/presentar`;
-    const body = JSON.stringify({ documentId: null });
-    // Dos intentos: un aviso de salida puede perderse si la conexión estaba cerrándose. Repetirlo no hace daño.
-    try {
-      navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
-    } catch {
-      /* ver abajo */
+    // Al salir también se corta la pantalla que se estaba enviando.
+    if (this.shareTrack) {
+      this.shareTrack.onended = null;
+      this.shareTrack.stop();
+      this.shareTrack = null;
     }
-    try {
-      void fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true, credentials: "same-origin", cache: "no-store" }).catch(() => {});
-    } catch {
-      /* el servidor también deja de presentar cuando la abogada deja de consultar (8 s) */
+    const sends: [string, unknown][] = [
+      [`/api/video/${this.roomId}/presentar`, { documentId: null }],
+      [`/api/video/${this.roomId}/pantalla`, { action: "detener" }],
+    ];
+    for (const [url, payload] of sends) {
+      const body = JSON.stringify(payload);
+      // Dos intentos: un aviso de salida puede perderse si la conexión estaba cerrándose. Repetirlo no hace daño.
+      try {
+        navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
+      } catch {
+        /* ver abajo */
+      }
+      try {
+        void fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true, credentials: "same-origin", cache: "no-store" }).catch(() => {});
+      } catch {
+        /* el servidor también deja de presentar cuando la abogada deja de consultar (8 s) */
+      }
     }
   };
 

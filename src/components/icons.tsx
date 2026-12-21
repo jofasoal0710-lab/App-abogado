@@ -249,6 +249,12 @@ const paths = {
       <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
     </>
   ),
+  pantalla: (
+    <>
+      <rect x="2.5" y="4" width="19" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4M12 13V8M9.5 10.5 12 8l2.5 2.5" />
+    </>
+  ),
   copiar: (
     <>
       <rect x="8.5" y="8.5" width="12" height="12" rx="2" />

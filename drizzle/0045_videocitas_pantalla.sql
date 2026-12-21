@@ -1,0 +1,1 @@
+ALTER TABLE "video_rooms" ADD COLUMN "sharing_since" timestamp with time zone;

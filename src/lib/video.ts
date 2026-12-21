@@ -26,6 +26,7 @@ import {
 } from "./video-core";
 import { clearPresenting, presentingOf } from "./video-present";
 import { PRESENT_HOST_FRESH_MS, type Presenting } from "./video-present-core";
+import { SHARE_HOST_FRESH_MS } from "./video-screen-core";
 import { hashRoomToken } from "./video-token";
 
 export type Actor = { side: "host"; user: CurrentUser; room: VideoRoom } | { side: "guest"; room: VideoRoom };
@@ -59,6 +60,12 @@ export function guestMayAct(room: VideoRoom, peer: string | null, now = new Date
 }
 
 /** La abogada sigue en la sala (su navegador consultó hace poco). */
+/** Deja de presentar la pantalla del expediente. */
+export async function clearSharing(roomId: number): Promise<boolean> {
+  const r = await db.update(videoRooms).set({ sharingSince: null }).where(and(eq(videoRooms.id, roomId), eq(videoRooms.status, "abierta"))).returning({ id: videoRooms.id });
+  return r.length > 0;
+}
+
 export function hostIsFresh(room: VideoRoom, now = new Date(), maxMs = GUEST_STALE_MS): boolean {
   return !!room.hostSeenAt && now.getTime() - room.hostSeenAt.getTime() <= maxMs;
 }
@@ -179,7 +186,7 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
   const endedAt = new Date();
   const claimed = await db
     .update(videoRooms)
-    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, guestPeerId: null, guestSeenAt: null })
+    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, sharingSince: null, guestPeerId: null, guestSeenAt: null })
     .where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")))
     .returning();
   if (!claimed[0]) return;
@@ -239,9 +246,16 @@ export async function roomView(actor: Actor) {
     if (!hostIsFresh(room, now, PRESENT_HOST_FRESH_MS)) await clearPresenting(room.id);
     else presenting = await presentingOf(room);
   }
+  // Pantalla del expediente: igual, solo mientras la abogada siga en la sala.
+  let sharing = false;
+  if (room.sharingSince) {
+    if (!hostIsFresh(room, now, SHARE_HOST_FRESH_MS)) await clearSharing(room.id);
+    else sharing = true;
+  }
   return {
     status: room.status,
     presenting,
+    sharing,
     consent: room.consentState,
     recording: rec ? { id: rec.id, since: rec.startedAt.toISOString(), part: rec.part } : null,
     guestName: room.guestName,

@@ -316,6 +316,13 @@
       "when": 1797884660479,
       "tag": "0044_videocitas_enlace_visible",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797885549214,
+      "tag": "0045_videocitas_pantalla",
+      "breakpoints": true
     }
   ]
 }

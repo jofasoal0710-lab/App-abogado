@@ -3,6 +3,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { Sidebar, type NavGroup, type NavItem } from "@/components/sidebar";
 import { TimerBar } from "@/components/timer/timer-bar";
 import { TourRunner } from "@/components/help/tour-runner";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { users } from "@/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -17,6 +18,16 @@ import { currentTheme } from "@/lib/theme-server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Dentro del marco de una cita en video (se presenta el expediente al cliente): solo el contenido, sin menú, buscador ni
+  // asistente, para que desde ahí no se pueda ir a otras secciones. La sesión y los permisos se comprueban igual.
+  const reqHeaders = await headers();
+  if (reqHeaders.get("x-embed") === "1" || reqHeaders.get("sec-fetch-dest") === "iframe") {
+    return (
+      <main id="contenido" data-embed="true" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-10 pt-4 outline-none sm:px-6">
+        {children}
+      </main>
+    );
+  }
   const theme = await currentTheme();
   // Tareas abiertas asignadas a mí (y si alguna está vencida) para el contador del menú.
   const [myTasks] = await db

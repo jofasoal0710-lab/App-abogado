@@ -16,6 +16,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
+  // Los marcos (p. ej. el expediente que se presenta en una cita en video) los carga el navegador directamente.
+  if (event.request.mode !== "navigate" || event.request.destination === "iframe") return;
   event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
 });

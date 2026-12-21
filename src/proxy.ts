@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/csp";
 
+/** Páginas que se pueden incrustar en la propia app: lo que se presenta en una cita en video. */
+const FRAMEABLE = /^\/(?:expedientes|documentos|escritos)(?:\/|$)/;
+
 /**
  * Añade la política de seguridad de contenido con un nonce nuevo en cada página (ver lib/csp.ts).
  * Next.js lee el nonce de la cabecera de la petición y lo pone en sus propios scripts.
@@ -10,9 +13,12 @@ import { buildCsp } from "@/lib/csp";
  */
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, process.env, FRAMEABLE.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  // «?embed=1»: la página se carga dentro del marco de una cita en video (sin menú ni buscador). No se fía de lo que traiga la petición.
+  requestHeaders.delete("x-embed");
+  if (request.nextUrl.searchParams.get("embed") === "1") requestHeaders.set("x-embed", "1");
   requestHeaders.set("Content-Security-Policy", csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
