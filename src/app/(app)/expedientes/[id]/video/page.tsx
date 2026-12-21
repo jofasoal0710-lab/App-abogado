@@ -80,6 +80,12 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                       <td>
                         <div className="font-medium">{r.title}</div>
                         <div className="text-xs text-ink-500">{r.scheduledAt ? `Programada ${formatDateTime(r.scheduledAt)} · ${r.durationMinutes} min${r.status === "abierta" ? ` · ${untilText(r.scheduledAt, now)}` : ""}` : `Creada ${formatDateTime(r.createdAt)}`}</div>
+                        {r.status === "abierta" && (
+                          // En el teléfono la tabla se desplaza hacia el lado y los botones quedan lejos: «Entrar» va aquí, a la vista.
+                          <a href={`/video/${r.id}`} className="btn-primary btn-sm mt-2 inline-flex sm:hidden" data-testid={`entrar-movil-${r.id}`}>
+                            Entrar a la sala
+                          </a>
+                        )}
                         {r.scheduledAt && r.status === "abierta" && (
                           <div className="mt-1" data-testid={`confirmacion-${r.id}`}>
                             {r.guestConfirmation === "confirmada" ? <span className="badge-green">{confirmationLabel(r.guestConfirmation)}</span> : r.guestConfirmation === "otra_hora" ? <span className="badge-amber">{confirmationLabel(r.guestConfirmation)}</span> : <span className="badge-gray">{confirmationLabel(r.guestConfirmation)}</span>}

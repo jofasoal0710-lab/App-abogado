@@ -42,9 +42,9 @@ function InviteBox({ state, heading }: { state: NonNullable<VideoLinkState>; hea
           </a>
         )}
         {/* Carga completa (no <Link>): la política de permisos de cámara es del documento. */}
-        {state.roomId && !state.when && (
-          <a className="btn-primary btn-sm" href={`/video/${state.roomId}`}>
-            Entrar a la sala
+        {state.roomId && (
+          <a className="btn-primary btn-sm" href={`/video/${state.roomId}`} data-testid="entrar-sala-ahora">
+            {state.when ? "Iniciar la cita ahora" : "Entrar a la sala"}
           </a>
         )}
       </div>
