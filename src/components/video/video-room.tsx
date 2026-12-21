@@ -522,7 +522,6 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   const text = consentText(firm, lawyerName);
   const otherName = side === "host" ? (view?.guestName ?? "el cliente") : lawyerName;
   const otherLabel = otherName === "el cliente" ? "Cliente" : otherName;
-  const waitingFor = otherName === "el cliente" ? "al cliente" : otherName;
   const otherHere = side === "host" ? !!view?.guestPresent : !!view?.hostPresent;
   const recording = consent === "aceptado" || !!view?.recording;
 
@@ -655,7 +654,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </div>
         <div className="flex items-center gap-2">
           <span className={conn === "connected" ? "badge-green" : conn === "failed" ? "badge-red" : "badge-amber"} data-testid="estado-conexion">
-            {conn === "connected" ? "Conectados" : conn === "failed" ? "Sin conexión" : otherHere ? "Conectando…" : `Esperando a ${waitingFor}…`}
+            {conn === "connected" ? "Conectados" : conn === "failed" ? "Sin conexión" : otherHere ? "Conectando…" : `Esperando ${otherName === "el cliente" ? "al cliente" : "a " + otherName}…`}
           </span>
           {view?.startedAt && <span className="badge-gray">{formatDuration(callSecs)}</span>}
         </div>
@@ -725,7 +724,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         {!snap.remoteHasVideo && mirada !== "yo" && (
           <div className="absolute inset-0 grid place-items-center bg-ink-900 text-center text-white">
             <div>
-              <div className="text-lg font-medium">{otherHere ? (conn === "connected" ? `${otherLabel} no tiene la cámara activa` : "Conectando…") : `Esperando a ${waitingFor}…`}</div>
+              <div className="text-lg font-medium">{otherHere ? (conn === "connected" ? `${otherLabel} no tiene la cámara activa` : "Conectando…") : `Esperando ${otherName === "el cliente" ? "al cliente" : "a " + otherName}…`}</div>
               {!otherHere && side === "host" && <div className="mt-1 text-sm text-white/70">Envíele el enlace de la cita si aún no lo hizo.</div>}
             </div>
           </div>
