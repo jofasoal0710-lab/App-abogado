@@ -162,8 +162,12 @@ describe("señales", () => {
 });
 
 describe("servidores ICE", () => {
-  it("por defecto, solo STUN público", () => {
-    expect(parseIceServers(undefined)).toEqual([{ urls: "stun:stun.l.google.com:19302" }]);
+  it("por defecto, STUN público y un TURN de respaldo", () => {
+    const d = parseIceServers(undefined);
+    expect(d.length).toBeGreaterThanOrEqual(2);
+    expect(d.some((x) => [x.urls].flat().some((u) => u.startsWith("stun:")))).toBe(true);
+    expect(d.some((x) => [x.urls].flat().some((u) => u.startsWith("turn:") || u.startsWith("turns:")))).toBe(true);
+    expect(d.every((x) => [x.urls].flat().every((u) => /^(stun|turn|turns):/.test(u)))).toBe(true);
     expect(parseIceServers("")).toEqual(parseIceServers(undefined));
     expect(parseIceServers("no es json")).toEqual(parseIceServers(undefined));
     expect(parseIceServers("{}")).toEqual(parseIceServers(undefined));

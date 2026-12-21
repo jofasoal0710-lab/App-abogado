@@ -131,7 +131,20 @@ export function validSignalPayload(payload: unknown): payload is string {
 /* ---------------- Servidores ICE ---------------- */
 
 export type IceServer = { urls: string | string[]; username?: string; credential?: string };
-export const DEFAULT_ICE: IceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
+/**
+ * Sin VIDEO_ICE_SERVERS: STUN público y un TURN público compartido (Open Relay, con credenciales publicadas por el
+ * propio servicio). El TURN solo retransmite paquetes ya cifrados de extremo a extremo (DTLS-SRTP), pero es
+ * gratuito y compartido: puede ser lento o desaparecer. Para uso real, definir VIDEO_ICE_SERVERS con un TURN propio.
+ */
+export const DEFAULT_ICE: IceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+  {
+    urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:80?transport=tcp", "turn:openrelay.metered.ca:443", "turns:openrelay.metered.ca:443?transport=tcp"],
+    username: "openrelayproject",
+    credential: "openrelayproject",
+  },
+];
 
 /**
  * Servidores STUN/TURN desde la variable VIDEO_ICE_SERVERS (JSON). Sin configurar, solo STUN público:

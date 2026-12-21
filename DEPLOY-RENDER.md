@@ -185,7 +185,7 @@ Para poner **toda** la app detrás de Cloudflare (cortafuegos WAF, límite de pe
 
 Las citas en video van de navegador a navegador (WebRTC); el servidor solo hace de buzón de señales y guarda las grabaciones como documentos del expediente (con el mismo almacenamiento cifrado). No hay que contratar nada para empezar.
 
-- **Redes estrictas:** sin servidor TURN algunas redes (NAT estricto, ciertos datos móviles) no logran conectar. Si pasa, define `VIDEO_ICE_SERVERS` (JSON) con un TURN.
+- **Redes estrictas:** entre redes distintas (datos móviles con CGNAT, wifi de empresa) la conexión directa suele fallar y hace falta un relevo TURN. Por defecto se usa un TURN público compartido (Open Relay), que es gratuito pero sin garantía: puede ser lento o dejar de funcionar. Para uso real, define `VIDEO_ICE_SERVERS` (JSON) con un TURN propio o de pago (Metered, Cloudflare, coturn).
 - **Tope de grabación:** `VIDEO_MAX_RECORDING_MB` (100 por defecto). En Render gratuito el disco se borra al reiniciar: para conservar las grabaciones configura el almacenamiento S3 (sección de documentos) antes de usar la función con clientes reales.
 - **Permiso:** el permiso `videocitas.usar` lo tienen las abogadas; se puede dar a otros roles en Equipo → Roles.
 - **Consentimiento:** el cliente acepta o rechaza en su pantalla antes de que empiece cada grabación, y el servidor rechaza cualquier trozo si el permiso no está vigente.

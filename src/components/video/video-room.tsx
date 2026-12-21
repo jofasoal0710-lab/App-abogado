@@ -202,7 +202,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
       )}
       {snap.gaveUp && (
         <p className="mb-2 rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">
-          No se pudo conectar el video entre los dos navegadores. Pruebe con otra red (por ejemplo, datos móviles en lugar de wifi) o vuelva a entrar.
+          No se pudo conectar el video entre los dos navegadores. Pruebe con otra red (si uno está con datos móviles, que el otro use wifi, o los dos la misma wifi), cierre y vuelva a abrir el enlace, o use otro navegador.
         </p>
       )}
 
