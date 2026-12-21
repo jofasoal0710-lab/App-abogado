@@ -57,7 +57,7 @@ export type Snapshot = {
   remoteVer: number;
 };
 
-type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string };
+type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string; cleanup: () => void };
 
 const mediaOk = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== "undefined";
 
@@ -515,6 +515,60 @@ export class CallController {
       /* ya parado */
     }
     void r.ctx.close().catch(() => {});
+    r.cleanup();
+  }
+
+  /** Une la imagen del cliente (izquierda) y la propia (derecha) en un solo video, dibujándolas en un lienzo. */
+  private composeVideo(remote: MediaStream): { stream: MediaStream; stop: () => void } {
+    const W = 1280;
+    const H = 540;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const g = canvas.getContext("2d")!;
+    const mk = (tracks: MediaStreamTrack[]) => {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.srcObject = new MediaStream(tracks);
+      void v.play().catch(() => {});
+      return v;
+    };
+    const rv = mk(remote.getVideoTracks());
+    const lv = mk(this.localStream?.getVideoTracks() ?? []);
+    const draw = (v: HTMLVideoElement, x: number, label: string) => {
+      const tw = W / 2;
+      g.fillStyle = "#0b1220";
+      g.fillRect(x, 0, tw, H);
+      if (v.videoWidth > 0 && v.videoHeight > 0) {
+        const k = Math.min(tw / v.videoWidth, H / v.videoHeight);
+        const w = v.videoWidth * k;
+        const h = v.videoHeight * k;
+        g.drawImage(v, x + (tw - w) / 2, (H - h) / 2, w, h);
+      }
+      g.font = "600 22px sans-serif";
+      g.fillStyle = "rgba(0,0,0,.55)";
+      g.fillRect(x + 12, H - 44, g.measureText(label).width + 20, 32);
+      g.fillStyle = "#fff";
+      g.fillText(label, x + 22, H - 20);
+    };
+    const name = this.snap.view?.guestName?.trim() || "Cliente";
+    const tick = () => {
+      draw(rv, 0, name);
+      draw(lv, W / 2, "Abogado/a");
+    };
+    tick();
+    const timer = setInterval(tick, 1000 / 15);
+    const stream = canvas.captureStream(15);
+    return {
+      stream,
+      stop: () => {
+        clearInterval(timer);
+        stream.getTracks().forEach((t) => t.stop());
+        rv.srcObject = null;
+        lv.srcObject = null;
+      },
+    };
   }
 
   /** Para el grabador y espera a que termine de subir lo pendiente. */
@@ -569,15 +623,17 @@ export class CallController {
         return;
       }
       const id = Number(started.data.id);
-      // Audio: la voz del cliente y la propia, mezcladas. Video: la imagen del cliente.
+      // Audio: la voz del cliente y la propia, mezcladas.
       const ctx = new AudioContext();
       await ctx.resume().catch(() => {});
       const dest = ctx.createMediaStreamDestination();
       if (remote.getAudioTracks().length) ctx.createMediaStreamSource(new MediaStream(remote.getAudioTracks())).connect(dest);
       if (this.localStream?.getAudioTracks().length) ctx.createMediaStreamSource(new MediaStream(this.localStream.getAudioTracks())).connect(dest);
-      const stream = new MediaStream([...remote.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      // Video: la imagen del cliente y la de la abogada, lado a lado, para que quede constancia de que estaban las dos.
+      const comp = this.composeVideo(remote);
+      const stream = new MediaStream([...comp.stream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
       const recorder = new MediaRecorder(stream, { mimeType: picked.mime, videoBitsPerSecond: RECORDER_VIDEO_BPS, audioBitsPerSecond: RECORDER_AUDIO_BPS });
-      const state: Recorder = { id, recorder, chain: Promise.resolve(), ctx, halted: false, remoteId: remote.id };
+      const state: Recorder = { id, recorder, chain: Promise.resolve(), ctx, halted: false, remoteId: remote.id, cleanup: comp.stop };
       let seq = 0;
       recorder.ondataavailable = (e) => {
         if (!e.data || e.data.size === 0 || state.halted) return;

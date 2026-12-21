@@ -1506,3 +1506,28 @@ export const videoRecordingParts = pgTable(
   },
   (t) => [uniqueIndex("video_recording_parts_uq").on(t.recordingId, t.seq)],
 ).enableRLS();
+
+/**
+ * Enlace para que un cliente vea una grabación de cita en video: caduca, se puede revocar y puede llevar contraseña
+ * (solo se guarda su hash; el enlace y la contraseña se muestran una vez al abogado, que se los envía al cliente).
+ */
+export const videoShares = pgTable(
+  "video_shares",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    documentId: integer("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    passwordHash: text("password_hash"),
+    /** Para quién es (p. ej. «Ana Mora»): solo para reconocer el enlace en la lista. */
+    label: text().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    views: integer().notNull().default(0),
+    lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("video_shares_document_idx").on(t.documentId)],
+).enableRLS();

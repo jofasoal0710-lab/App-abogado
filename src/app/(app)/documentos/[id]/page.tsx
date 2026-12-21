@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/db";
-import { documents, matters, users } from "@/db/schema";
+import { documents, matters, users, videoShares } from "@/db/schema";
 import { matterAccessSql } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
+import { can } from "@/lib/permissions";
+import { shareStatus } from "@/lib/video-share-core";
+import { SharePanel, type ShareRow } from "./share-panel";
+import { formatDate, formatDateTime } from "@/lib/dates";
 import {
   docxToSafeHtml,
   matchesSignature,
@@ -51,6 +54,12 @@ export default async function DocumentViewerPage({
   });
 
   const kind = viewKind(d.name);
+  let shareRows: ShareRow[] | null = null;
+  if (kind === "video" && d.category === "Cita en video" && can(user, "videocitas.usar")) {
+    const now = new Date();
+    const list = await db.select().from(videoShares).where(eq(videoShares.documentId, d.id)).orderBy(desc(videoShares.createdAt));
+    shareRows = list.map((x) => ({ id: x.id, label: x.label, status: shareStatus(x, now), hasPassword: !!x.passwordHash, expires: formatDate(x.expiresAt), views: x.views, lastView: x.lastViewedAt ? formatDateTime(x.lastViewedAt) : null }));
+  }
   let wordHtml: string | null = null;
   let text: string | null = null;
   let oldText: string | null = null;
@@ -142,10 +151,11 @@ export default async function DocumentViewerPage({
         <div className="card p-4" data-testid="visor-video">
           <video controls preload="metadata" className="mx-auto max-h-[75vh] w-full rounded-lg bg-black" src={`/api/documentos/${d.id}/reproducir`} aria-label={`Grabación: ${d.name}`} />
           <p className="mt-3 text-xs text-ink-500">
-            Grabación de una cita en video, hecha con el consentimiento del cliente. Contiene la imagen del cliente y el audio de ambos. Solo la ven quienes tienen acceso a este expediente y cada vez que se abre queda registrado.
+            Grabación de una cita en video, hecha con el consentimiento del cliente. Contiene la imagen y el audio de las dos personas. Solo la ven quienes tienen acceso a este expediente y cada vez que se abre queda registrado.
           </p>
         </div>
       )}
+      {shareRows && <SharePanel documentId={d.id} rows={shareRows} />}
       {kind === "image" && (
         <div className="card flex justify-center p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}

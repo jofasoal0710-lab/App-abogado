@@ -34,6 +34,10 @@ export const SECURITY_EVENT_LABELS = {
   video_grabacion_iniciada: "Grabación de una cita en video iniciada (con el consentimiento del cliente)",
   video_grabacion_guardada: "Grabación de una cita en video guardada en el expediente",
   video_cita_cancelada: "Cita en video cancelada",
+  video_enlace_grabacion: "Enlace para que un cliente vea una grabación creado",
+  video_enlace_grabacion_revocado: "Enlace para ver una grabación revocado",
+  video_grabacion_vista: "Un cliente vio una grabación con su enlace",
+  video_grabacion_clave_mal: "Contraseña incorrecta al abrir una grabación compartida",
   antirobots_rechazado: "Verificación anti-robots (Turnstile) no superada",
   antirobots_no_disponible: "Cloudflare Turnstile no respondió: se dejó entrar sin verificación",
 } as const;

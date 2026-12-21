@@ -198,7 +198,7 @@ export function maxRecordingBytes(env: Record<string, string | undefined> = proc
 }
 
 /** Calidad moderada (unos 3-4 MB por minuto): una conversación se entiende bien y 30 minutos caben en el tope. */
-export const RECORDER_VIDEO_BPS = 450_000;
+export const RECORDER_VIDEO_BPS = 700_000;
 export const RECORDER_AUDIO_BPS = 48_000;
 export const RECORDER_TIMESLICE_MS = 5_000;
 
