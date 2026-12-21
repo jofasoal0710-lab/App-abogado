@@ -94,6 +94,12 @@ export class CallController {
   private pc: RTCPeerConnection | null = null;
   private iceServers: IceServer[] | null = null;
   private pendingIce: RTCIceCandidateInit[] = [];
+  /**
+   * Los candidatos de red (ICE) propios solo se envían cuando la oferta o la respuesta ya llegó al servidor: el
+   * servidor borra los candidatos anteriores de ese lado al recibir una descripción nueva, así que uno que se
+   * adelante a ella (pasa en redes móviles lentas) se perdería y las dos partes quedarían en «Conectando…».
+   */
+  private iceOut: { pc: RTCPeerConnection | null; open: boolean; queue: unknown[] } = { pc: null, open: false, queue: [] };
   private peer: string | null = null;
   private retries = 0;
   private rec: Recorder | null = null;
@@ -240,10 +246,13 @@ export class CallController {
     }
     const pc = new RTCPeerConnection({ iceServers: this.iceServers as RTCIceServer[] });
     this.pc = pc;
+    this.iceOut = { pc, open: false, queue: [] };
     this.set({ conn: "connecting" });
     this.localStream?.getTracks().forEach((t) => pc.addTrack(t, this.localStream!));
     pc.onicecandidate = (e) => {
-      if (e.candidate && this.pc === pc) void this.postSignal("ice", e.candidate.toJSON());
+      if (!e.candidate || this.pc !== pc) return;
+      if (this.iceOut.pc === pc && this.iceOut.open) void this.postSignal("ice", e.candidate.toJSON());
+      else if (this.iceOut.pc === pc) this.iceOut.queue.push(e.candidate.toJSON());
     };
     pc.ontrack = (e) => {
       if (this.pc !== pc) return;
@@ -272,11 +281,20 @@ export class CallController {
     return pc;
   }
 
+  /** Tras enviar la oferta o la respuesta: ya se pueden mandar (y se mandan los que se acumularon) los candidatos. */
+  private async openIceGate(pc: RTCPeerConnection) {
+    if (this.iceOut.pc !== pc) return;
+    this.iceOut.open = true;
+    const queued = this.iceOut.queue.splice(0);
+    await Promise.all(queued.map((c) => this.postSignal("ice", c)));
+  }
+
   private async startOffer() {
     const pc = await this.newPc();
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     await this.postSignal("offer", pc.localDescription);
+    await this.openIceGate(pc);
   }
 
   private async flushIce(pc: RTCPeerConnection) {
@@ -298,6 +316,7 @@ export class CallController {
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await this.postSignal("answer", pc.localDescription);
+          await this.openIceGate(pc);
         } else if (s.kind === "answer" && this.side === "host") {
           const pc = this.pc;
           if (pc && pc.signalingState === "have-local-offer") {
