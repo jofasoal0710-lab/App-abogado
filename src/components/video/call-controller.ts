@@ -33,7 +33,11 @@ export type Phase = "lobby" | "room" | "ended" | "left";
 export type Conn = "idle" | "connecting" | "connected" | "failed";
 export type Notice = { text: string; docId?: number };
 
+export type Diag = { ice: string; gather: string; sig: string; host: number; srflx: number; relay: number; remoteIn: number; turn: "" | "probando" | "ok" | "falla"; turnMsg: string };
+const DIAG0: Diag = { ice: "-", gather: "-", sig: "-", host: 0, srflx: 0, relay: 0, remoteIn: 0, turn: "", turnMsg: "" };
+
 export type Snapshot = {
+  diag: Diag;
   phase: Phase;
   conn: Conn;
   view: View | null;
@@ -66,6 +70,7 @@ function mediaErrorMessage(e: unknown): string {
 }
 
 const INITIAL: Snapshot = {
+  diag: DIAG0,
   phase: "lobby",
   conn: "idle",
   view: null,
@@ -234,6 +239,9 @@ export class CallController {
       pc.onicecandidate = null;
       pc.ontrack = null;
       pc.onconnectionstatechange = null;
+      pc.oniceconnectionstatechange = null;
+      pc.onicegatheringstatechange = null;
+      pc.onsignalingstatechange = null;
       pc.close();
     }
   }
@@ -247,10 +255,20 @@ export class CallController {
     const pc = new RTCPeerConnection({ iceServers: this.iceServers as RTCIceServer[] });
     this.pc = pc;
     this.iceOut = { pc, open: false, queue: [] };
-    this.set({ conn: "connecting" });
+    this.set({ conn: "connecting", diag: { ...DIAG0, turn: this.snap.diag.turn, turnMsg: this.snap.diag.turnMsg } });
+    const syncDiag = () => {
+      if (this.pc !== pc) return;
+      this.set({ diag: { ...this.snap.diag, ice: pc.iceConnectionState, gather: pc.iceGatheringState, sig: pc.signalingState } });
+    };
+    pc.oniceconnectionstatechange = syncDiag;
+    pc.onicegatheringstatechange = syncDiag;
+    pc.onsignalingstatechange = syncDiag;
     this.localStream?.getTracks().forEach((t) => pc.addTrack(t, this.localStream!));
     pc.onicecandidate = (e) => {
       if (!e.candidate || this.pc !== pc) return;
+      const ty = e.candidate.type;
+      const d = this.snap.diag;
+      if (ty === "host" || ty === "srflx" || ty === "relay") this.set({ diag: { ...d, [ty]: d[ty] + 1 } });
       if (this.iceOut.pc === pc && this.iceOut.open) void this.postSignal("ice", e.candidate.toJSON());
       else if (this.iceOut.pc === pc) this.iceOut.queue.push(e.candidate.toJSON());
     };
@@ -289,6 +307,39 @@ export class CallController {
     await Promise.all(queued.map((c) => this.postSignal("ice", c)));
   }
 
+  /** Prueba si este navegador logra llegar a un servidor de relevo (TURN): pide solo candidatos de relevo. */
+  async testRelay() {
+    if (this.snap.diag.turn === "probando") return;
+    const put = (turn: Diag["turn"], turnMsg: string) => this.set({ diag: { ...this.snap.diag, turn, turnMsg } });
+    put("probando", "");
+    try {
+      if (!this.iceServers) {
+        const r = await this.api("config");
+        this.iceServers = (r.data.iceServers as IceServer[] | undefined) ?? [];
+      }
+      const pc = new RTCPeerConnection({ iceServers: this.iceServers as RTCIceServer[], iceTransportPolicy: "relay" });
+      pc.createDataChannel("t");
+      let found = 0;
+      const done = new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 9000);
+        pc.onicecandidate = (e) => {
+          if (e.candidate?.type === "relay") found++;
+          if (!e.candidate) {
+            clearTimeout(timer);
+            resolve();
+          }
+        };
+      });
+      await pc.setLocalDescription(await pc.createOffer());
+      await done;
+      pc.close();
+      if (found > 0) put("ok", `El relevo responde (${found} direcciones).`);
+      else put("falla", "Ningún servidor de relevo respondió desde esta red.");
+    } catch {
+      put("falla", "No se pudo probar el relevo.");
+    }
+  }
+
   private async startOffer() {
     const pc = await this.newPc();
     const offer = await pc.createOffer();
@@ -324,6 +375,7 @@ export class CallController {
             await this.flushIce(pc);
           }
         } else if (s.kind === "ice") {
+          this.set({ diag: { ...this.snap.diag, remoteIn: this.snap.diag.remoteIn + 1 } });
           if (this.pc?.remoteDescription) await this.pc.addIceCandidate(data).catch(() => {});
           else this.pendingIce.push(data);
         }

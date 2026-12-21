@@ -200,6 +200,24 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           Se perdió la conexión con el servidor. Reintentando…
         </p>
       )}
+      {otherHere && conn !== "connected" && (
+        <details className="mb-2 rounded-md border border-ink-200 bg-white p-2 text-sm text-ink-700" data-testid="detalles-tecnicos">
+          <summary className="cursor-pointer font-medium">Detalles técnicos de la conexión</summary>
+          <div className="mt-2 space-y-1 font-mono text-xs" data-testid="diag">
+            <div>Estado de red: {snap.diag.ice} · búsqueda: {snap.diag.gather} · negociación: {snap.diag.sig}</div>
+            <div>Direcciones propias: directas {snap.diag.host}, por NAT {snap.diag.srflx}, relevo {snap.diag.relay}</div>
+            <div>Direcciones recibidas de la otra persona: {snap.diag.remoteIn}</div>
+            {snap.diag.turn && (
+              <div data-testid="diag-relevo">
+                Relevo: {snap.diag.turn === "probando" ? "probando…" : snap.diag.turn === "ok" ? "✓" : "✗"} {snap.diag.turnMsg}
+              </div>
+            )}
+          </div>
+          <button type="button" className="btn-secondary btn-sm tap mt-2" onClick={() => void ctl.testRelay()} disabled={snap.diag.turn === "probando"}>
+            Probar el relevo
+          </button>
+        </details>
+      )}
       {snap.gaveUp && (
         <p className="mb-2 rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">
           No se pudo conectar el video entre los dos navegadores. Pruebe con otra red (si uno está con datos móviles, que el otro use wifi, o los dos la misma wifi), cierre y vuelva a abrir el enlace, o use otro navegador.
