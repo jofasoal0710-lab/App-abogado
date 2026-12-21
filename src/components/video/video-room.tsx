@@ -285,10 +285,10 @@ function LivePicker({ ctl, current, onClose }: { ctl: CallController; current: {
         </div>
         <button type="button" className="btn-ghost btn-sm tap" onClick={onClose}>Cerrar</button>
       </div>
-      <fieldset className="mt-3 space-y-2">
+      <fieldset className="mt-3 min-w-0 space-y-2">
         <legend className="sr-only">Partes del expediente</legend>
         {LIVE_SECTIONS.map((s) => (
-          <label key={s} className="flex items-start gap-3 rounded-lg border border-ink-100 p-3 text-sm">
+          <label key={s} className="flex w-full items-start gap-3 rounded-lg border border-ink-100 p-3 text-sm">
             <input type="checkbox" className="mt-1 h-5 w-5" checked={sections.includes(s)} onChange={() => toggle(s)} data-testid={`parte-${s}`} />
             <span>
               <span className="block font-medium text-ink-900">{LIVE_SECTION_LABELS[s].title}</span>
