@@ -1422,6 +1422,10 @@ export const videoRooms = pgTable(
     /** ninguno | solicitado | aceptado | rechazado | revocado: el servidor solo admite grabación en «aceptado». */
     consentState: text("consent_state").notNull().default("ninguno"),
     activeRecordingId: integer("active_recording_id"),
+    /** Documento del expediente que la abogada está presentando al cliente (null = ninguno). Se borra al salir de la sala. */
+    presentingDocumentId: integer("presenting_document_id").references(() => documents.id, { onDelete: "set null" }),
+    presentingPage: integer("presenting_page").notNull().default(1),
+    presentingSince: timestamp("presenting_since", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

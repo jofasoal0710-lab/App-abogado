@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       {
         // Todo salvo los visores (PDF e imágenes que se muestran dentro de la propia app, en un marco).
-        source: "/((?!api/(?:documentos|escritos)/\\d+/ver).*)",
+        source: "/((?!api/(?:documentos|escritos)/\\d+/ver|api/video/\\d+/presentacion).*)",
         headers: [
           // HSTS: el navegador solo usará HTTPS con este dominio durante 2 años, también en la primera
           // petición de las visitas siguientes (evita que en una red hostil se intercepte el login por HTTP).
@@ -43,8 +43,17 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" }],
       },
       {
-        // Visores: solo se pueden incrustar en páginas de la propia app.
+        // Visores: solo se pueden incrustar en páginas de la propia app (también el documento que se presenta en una cita).
         source: "/api/:kind(documentos|escritos)/:id/ver",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/api/video/:id/presentacion",
         headers: [
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },

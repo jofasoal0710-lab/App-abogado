@@ -34,6 +34,8 @@ export const SECURITY_EVENT_LABELS = {
   video_grabacion_iniciada: "Grabación de una cita en video iniciada (con el consentimiento del cliente)",
   video_grabacion_guardada: "Grabación de una cita en video guardada en el expediente",
   video_cita_cancelada: "Cita en video cancelada",
+  video_presentacion_iniciada: "Documento presentado al cliente en una cita en video",
+  video_presentacion_detenida: "Se dejó de presentar el documento en una cita en video",
   video_enlace_grabacion: "Enlace para que un cliente vea una grabación creado",
   video_enlace_grabacion_revocado: "Enlace para ver una grabación revocado",
   video_grabacion_vista: "Un cliente vio una grabación con su enlace",

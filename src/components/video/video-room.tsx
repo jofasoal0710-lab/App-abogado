@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { consentText, formatDuration } from "@/lib/video-core";
+import { presentationSrc, type Presenting } from "@/lib/video-present-core";
+import { formatBytes } from "@/lib/file-types";
 import { CallController } from "./call-controller";
 
 export type VideoRoomProps = {
@@ -16,12 +18,132 @@ export type VideoRoomProps = {
   endHref?: string;
 };
 
+type PresentDoc = { id: number; name: string; category: string; sizeBytes: number };
+
+/** El documento que se está presentando: lo mismo lo ve la abogada y el cliente. La abogada además lo controla. */
+function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: CallController; roomId: number; side: "host" | "guest"; presenting: Presenting; lawyerName: string }) {
+  const src = presentationSrc(roomId, presenting, side === "guest" ? ctl.peerId : null);
+  const [pageText, setPageText] = useState<string | null>(null);
+  const shown = pageText ?? String(presenting.page);
+  const go = (n: number) => {
+    if (!Number.isInteger(n) || n < 1 || n > 9999) return;
+    setPageText(null);
+    void ctl.setPresentPage(n);
+  };
+  return (
+    <section className="mt-3 rounded-2xl border border-ink-200 bg-white p-3" data-testid="documento-presentado" data-doc={presenting.documentId} data-page={presenting.page} aria-label="Documento presentado">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div className="min-w-0">
+          <div className="text-xs font-medium uppercase tracking-wide text-ink-500">{side === "host" ? "Estás presentando" : `${lawyerName} te está mostrando`}</div>
+          <div className="truncate font-medium text-ink-900" title={presenting.name}>{presenting.name}</div>
+        </div>
+        {side === "host" && (
+          <div className="flex flex-wrap items-center gap-2">
+            {presenting.kind === "pdf" && (
+              <div className="flex items-center gap-1" role="group" aria-label="Página que ve el cliente">
+                <button type="button" className="btn-secondary btn-sm tap" onClick={() => go(presenting.page - 1)} disabled={presenting.page <= 1} aria-label="Página anterior">‹</button>
+                <label className="sr-only" htmlFor="pres-page">Página</label>
+                <input
+                  id="pres-page"
+                  className="input w-16 text-center"
+                  inputMode="numeric"
+                  value={shown}
+                  onChange={(e) => setPageText(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  onBlur={() => go(Number(shown))}
+                  onKeyDown={(e) => e.key === "Enter" && go(Number(shown))}
+                  data-testid="pagina-presentada"
+                />
+                <button type="button" className="btn-secondary btn-sm tap" onClick={() => go(presenting.page + 1)} aria-label="Página siguiente">›</button>
+              </div>
+            )}
+            <button type="button" className="btn-danger btn-sm tap" onClick={() => void ctl.stopPresenting()} data-testid="dejar-de-presentar">
+              Dejar de presentar
+            </button>
+          </div>
+        )}
+      </div>
+      {presenting.kind === "pdf" ? (
+        <iframe key={presenting.documentId + ":" + presenting.since} title={`Documento: ${presenting.name}`} src={src} className="h-[65vh] min-h-80 w-full rounded-lg border border-ink-100 bg-ink-50" data-testid="marco-presentado" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={`Documento: ${presenting.name}`} className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain" data-testid="imagen-presentada" />
+      )}
+      {side === "host" ? (
+        <p className="mt-2 text-xs text-ink-500">El cliente ve este documento completo y nada más. Si sales de esta pantalla (por ejemplo, a Clientes o Facturas), se deja de presentar.</p>
+      ) : (
+        <p className="mt-2 text-xs text-ink-500">Solo ves el documento que se te muestra, mientras dure la cita.</p>
+      )}
+    </section>
+  );
+}
+
+/** Lista de documentos del expediente para elegir cuál presentar. */
+function PresentPicker({ ctl, onClose }: { ctl: CallController; onClose: () => void }) {
+  const [docs, setDocs] = useState<PresentDoc[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    void ctl.listPresentable().then((d) => {
+      if (!live) return;
+      if (d) setDocs(d);
+      else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ctl]);
+  return (
+    <section className="mt-3 rounded-2xl border border-ink-200 bg-white p-4" data-testid="selector-presentar" aria-labelledby="pres-h">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 id="pres-h" className="font-serif text-lg font-semibold">Elige el documento a presentar</h2>
+          <p className="text-sm text-ink-600">Son los PDF e imágenes de este expediente. El cliente verá el documento completo, solo ese y solo mientras lo presentes.</p>
+        </div>
+        <button type="button" className="btn-ghost btn-sm tap" onClick={onClose}>Cerrar</button>
+      </div>
+      {failed && <p className="mt-3 text-sm text-red-700" role="alert">No se pudo cargar la lista de documentos.</p>}
+      {err && <p className="mt-3 text-sm text-red-700" role="alert">{err}</p>}
+      {docs && docs.length === 0 && <p className="mt-3 text-sm text-ink-600" data-testid="sin-documentos">Este expediente no tiene PDF ni imágenes. Súbelos en la pestaña Documentos del expediente y vuelve a abrir esta lista.</p>}
+      {docs && docs.length > 0 && (
+        <ul className="mt-3 max-h-64 divide-y divide-ink-100 overflow-y-auto rounded-lg border border-ink-100" data-testid="lista-presentables">
+          {docs.map((d) => (
+            <li key={d.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0">
+                <span className="block truncate font-medium text-ink-900" title={d.name}>{d.name}</span>
+                <span className="text-xs text-ink-500">{d.category} · {formatBytes(d.sizeBytes)}</span>
+              </span>
+              <button
+                type="button"
+                className="btn-primary btn-sm tap shrink-0"
+                disabled={busyId !== null}
+                data-testid="presentar-este"
+                onClick={async () => {
+                  setBusyId(d.id);
+                  const e = await ctl.presentDocument(d, d.name.toLowerCase().endsWith(".pdf") ? "pdf" : "image");
+                  setBusyId(null);
+                  if (e) setErr(e);
+                  else onClose();
+                }}
+              >
+                {busyId === d.id ? "…" : "Presentar"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** La pantalla de la cita (abogado y cliente): sala de espera con vista previa y sala con video, controles y consentimiento. */
 export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref }: VideoRoomProps) {
   const [ctl] = useState(() => new CallController(roomId, side, endHref));
   const snap = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot, ctl.getSnapshot);
   const [name, setName] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [picking, setPicking] = useState(false);
   const lobbyVideo = useRef<HTMLVideoElement>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
   const remoteVideo = useRef<HTMLVideoElement>(null);
@@ -162,7 +284,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   }
 
   return (
-    <div className="mx-auto max-w-3xl" data-testid="cita-sala" data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
+    <div className={`mx-auto ${view?.presenting ? "max-w-5xl" : "max-w-3xl"}`} data-testid="cita-sala" data-presenting={view?.presenting ? "si" : "no"} data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
       {/* Aviso permanente mientras se graba */}
       {recording && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-700 px-4 py-2 text-white" role="status" aria-live="polite" data-testid="aviso-grabando">
@@ -224,7 +346,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </p>
       )}
 
-      <div className="relative overflow-hidden rounded-2xl bg-ink-900 shadow-lg">
+      <div className={`relative mx-auto overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${view?.presenting ? "max-w-sm" : ""}`}>
         <video ref={remoteVideo} autoPlay playsInline className="aspect-video w-full object-cover" data-testid="video-remoto" aria-label={`Video de ${otherName}`} />
         {!snap.remoteHasVideo && (
           <div className="absolute inset-0 grid place-items-center bg-ink-900 text-center text-white">
@@ -257,6 +379,19 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             {consent === "solicitado" ? "Esperando la respuesta del cliente…" : "Pedir permiso para grabar"}
           </button>
         )}
+        {side === "host" && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => (view?.presenting ? void ctl.stopPresenting() : setPicking((v) => !v))}
+            disabled={busy || !otherHere}
+            title={!otherHere ? "El cliente aún no está en la sala" : undefined}
+            aria-expanded={view?.presenting ? undefined : picking}
+            data-testid="presentar-documento"
+          >
+            {view?.presenting ? "Dejar de presentar" : "Presentar documento"}
+          </button>
+        )}
         {side === "host" ? (
           <button
             type="button"
@@ -275,6 +410,9 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           </button>
         )}
       </div>
+
+      {side === "host" && picking && !view?.presenting && <PresentPicker ctl={ctl} onClose={() => setPicking(false)} />}
+      {view?.presenting && <PresentPanel ctl={ctl} roomId={roomId} side={side} presenting={view.presenting} lawyerName={lawyerName} />}
 
       {side === "host" && consent === "rechazado" && !notice && (
         <p className="mt-3 rounded-md bg-ink-50 p-3 text-sm text-ink-700" role="status" data-testid="aviso-rechazo">

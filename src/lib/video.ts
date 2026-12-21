@@ -24,6 +24,8 @@ import {
   recordingDocName,
   type Side,
 } from "./video-core";
+import { clearPresenting, presentingOf } from "./video-present";
+import { PRESENT_HOST_FRESH_MS, type Presenting } from "./video-present-core";
 import { hashRoomToken } from "./video-token";
 
 export type Actor = { side: "host"; user: CurrentUser; room: VideoRoom } | { side: "guest"; room: VideoRoom };
@@ -54,6 +56,11 @@ export async function actorForRoom(roomId: number): Promise<Actor | null> {
 /** El cliente solo puede actuar si su enlace sigue vigente y es quien ocupa su lugar en la sala. */
 export function guestMayAct(room: VideoRoom, peer: string | null, now = new Date()): boolean {
   return guestMayEnter(room, now) && !!peer && room.guestPeerId === peer;
+}
+
+/** La abogada sigue en la sala (su navegador consultó hace poco). */
+export function hostIsFresh(room: VideoRoom, now = new Date(), maxMs = GUEST_STALE_MS): boolean {
+  return !!room.hostSeenAt && now.getTime() - room.hostSeenAt.getTime() <= maxMs;
 }
 
 export const roomIsOpen = (room: VideoRoom) => room.status === "abierta";
@@ -172,7 +179,7 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
   const endedAt = new Date();
   const claimed = await db
     .update(videoRooms)
-    .set({ status, endedAt, consentState: "ninguno", activeRecordingId: null, guestPeerId: null, guestSeenAt: null })
+    .set({ status, endedAt, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, guestPeerId: null, guestSeenAt: null })
     .where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")))
     .returning();
   if (!claimed[0]) return;
@@ -226,13 +233,20 @@ export async function roomView(actor: Actor) {
     const [r] = await db.select({ id: videoRecordings.id, startedAt: videoRecordings.startedAt, part: videoRecordings.part }).from(videoRecordings).where(eq(videoRecordings.id, room.activeRecordingId)).limit(1);
     rec = r ?? null;
   }
+  // Presentación: solo mientras la abogada siga en la sala. Si se fue (cerró o cambió de pantalla), se deja de presentar.
+  let presenting: Presenting | null = null;
+  if (room.presentingDocumentId) {
+    if (!hostIsFresh(room, now, PRESENT_HOST_FRESH_MS)) await clearPresenting(room.id);
+    else presenting = await presentingOf(room);
+  }
   return {
     status: room.status,
+    presenting,
     consent: room.consentState,
     recording: rec ? { id: rec.id, since: rec.startedAt.toISOString(), part: rec.part } : null,
     guestName: room.guestName,
     guestPresent: !guestSlotFree(room.guestSeenAt, now),
-    hostPresent: !!room.hostSeenAt && now.getTime() - room.hostSeenAt.getTime() <= GUEST_STALE_MS,
+    hostPresent: hostIsFresh(room, now),
     startedAt: room.startedAt?.toISOString() ?? null,
     linkActive: guestMayEnter(room, now),
     now: now.toISOString(),

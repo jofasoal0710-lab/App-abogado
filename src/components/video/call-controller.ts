@@ -16,9 +16,11 @@ import {
   type ConsentState,
   type IceServer,
 } from "@/lib/video-core";
+import type { Presenting } from "@/lib/video-present-core";
 
 export type View = {
   status: string;
+  presenting: Presenting | null;
   consent: ConsentState;
   recording: { id: number; since: string; part: number } | null;
   guestName: string | null;
@@ -119,7 +121,9 @@ export class CallController {
     private readonly roomId: number,
     private readonly side: "host" | "guest",
     private readonly endHref?: string,
-  ) {}
+  ) {
+    if (side === "host" && typeof window !== "undefined") window.addEventListener("pagehide", this.stopPresentingOnExit);
+  }
 
   /* ---------- Estado observable ---------- */
   subscribe = (fn: () => void) => {
@@ -477,6 +481,56 @@ export class CallController {
     }
   }
 
+  /** Identificador del cliente en la sala (para que su navegador pueda pedir el documento que se presenta). */
+  get peerId(): string | null {
+    return this.peer ?? null;
+  }
+
+  /* ---------- Presentar un documento del expediente (solo la abogada) ---------- */
+  async listPresentable(): Promise<{ id: number; name: string; category: string; sizeBytes: number }[] | null> {
+    const r = await this.api("documentos");
+    return r.ok ? (r.data.documents as { id: number; name: string; category: string; sizeBytes: number }[]) : null;
+  }
+
+  async presentDocument(doc: { id: number; name: string }, kind: "pdf" | "image"): Promise<string | null> {
+    const r = await this.api("presentar", { body: { documentId: doc.id, page: 1 } });
+    if (!r.ok) return String(r.data.error ?? "No se pudo presentar el documento.");
+    const v = this.snap.view;
+    if (v) this.set({ view: { ...v, presenting: { documentId: doc.id, name: doc.name, kind, page: 1, since: String(r.data.since) } } });
+    return null;
+  }
+
+  async stopPresenting(): Promise<void> {
+    await this.api("presentar", { body: { documentId: null } });
+    const v = this.snap.view;
+    if (v) this.set({ view: { ...v, presenting: null } });
+  }
+
+  async setPresentPage(page: number): Promise<void> {
+    const r = await this.api("presentar", { body: { page } });
+    const v = this.snap.view;
+    if (r.ok && v?.presenting) this.set({ view: { ...v, presenting: { ...v.presenting, page } } });
+  }
+
+  /** Al salir de la pantalla de la cita (otra sección de la app, cerrar la pestaña), la abogada deja de presentar. */
+  private stopPresentingOnExit = () => {
+    // Sin mirar si la pantalla ya sabe que se presenta: puede haber un cambio que aún no llegó, y avisar de más no hace daño.
+    if (this.side !== "host" || this.snap.phase === "lobby") return;
+    const url = `/api/video/${this.roomId}/presentar`;
+    const body = JSON.stringify({ documentId: null });
+    // Dos intentos: un aviso de salida puede perderse si la conexión estaba cerrándose. Repetirlo no hace daño.
+    try {
+      navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
+    } catch {
+      /* ver abajo */
+    }
+    try {
+      void fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true, credentials: "same-origin", cache: "no-store" }).catch(() => {});
+    } catch {
+      /* el servidor también deja de presentar cuando la abogada deja de consultar (8 s) */
+    }
+  };
+
   async leave() {
     this.set({ busy: true });
     await this.haltAndWait();
@@ -495,6 +549,8 @@ export class CallController {
   }
 
   dispose() {
+    this.stopPresentingOnExit();
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", this.stopPresentingOnExit);
     this.disposed = true;
     clearTimeout(this.timer);
     this.haltRecorder();
