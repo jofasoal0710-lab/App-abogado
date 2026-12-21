@@ -53,7 +53,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (page === null) return json({ error: "La página no es válida." }, 400);
 
   const since = new Date();
-  await db.update(videoRooms).set({ presentingDocumentId: doc.id, presentingPage: page, presentingSince: since }).where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")));
+  await db.update(videoRooms).set({ presentingDocumentId: doc.id, presentingPage: page, presentingSince: since, liveView: null, liveSince: null }).where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")));
   const [m] = await db.select({ number: matters.number }).from(matters).where(eq(matters.id, room.matterId)).limit(1);
   await logSecurityEvent("video_presentacion_iniciada", { actorId: actor.user.id, ip, detail: `Cita #${room.id} · expediente ${m?.number ?? room.matterId} · «${doc.name}» (#${doc.id})` });
   await logRead(actor.user, { matterId: room.matterId, kind: "documento", detail: `Presentó «${doc.name}» al cliente en una cita en video` });

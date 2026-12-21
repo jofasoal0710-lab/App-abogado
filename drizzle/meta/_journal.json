@@ -330,6 +330,13 @@
       "when": 1797888510730,
       "tag": "0046_videocitas_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797896333658,
+      "tag": "0047_videocitas_vista_en_vivo",
+      "breakpoints": true
     }
   ]
 }

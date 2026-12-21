@@ -1430,6 +1430,9 @@ export const videoRooms = pgTable(
     presentingSince: timestamp("presenting_since", { withTimezone: true }),
     /** Desde cuándo la abogada presenta el expediente (pantalla) al cliente; null = no presenta. */
     sharingSince: timestamp("sharing_since", { withTimezone: true }),
+    /** Vista del expediente en vivo (teléfono): qué partes se muestran y desde cuándo; null = ninguna. */
+    liveView: jsonb("live_view").$type<{ sections: string[]; noteIds: number[] } | null>(),
+    liveSince: timestamp("live_since", { withTimezone: true }),
     /** Duración prevista (minutos) y desde cuándo abre el enlace del cliente (null = desde que se crea). */
     durationMinutes: integer("duration_minutes").notNull().default(30),
     linkOpensAt: timestamp("link_opens_at", { withTimezone: true }),

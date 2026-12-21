@@ -44,7 +44,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (body.action === "iniciar") {
     const since = new Date();
     // Una sola cosa a la vez: al presentar la pantalla se deja de presentar el documento suelto.
-    await db.update(videoRooms).set({ sharingSince: since, presentingDocumentId: null, presentingPage: 1, presentingSince: null }).where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")));
+    await db.update(videoRooms).set({ sharingSince: since, presentingDocumentId: null, presentingPage: 1, presentingSince: null, liveView: null, liveSince: null }).where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")));
     await logSecurityEvent("video_pantalla_iniciada", { actorId: actor.user.id, ip, detail });
     return json({ ok: true, since: since.toISOString() });
   }

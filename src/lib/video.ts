@@ -27,6 +27,7 @@ import {
 import { clearPresenting, presentingOf } from "./video-present";
 import { PRESENT_HOST_FRESH_MS, type Presenting } from "./video-present-core";
 import { SHARE_HOST_FRESH_MS } from "./video-screen-core";
+import { clearLive } from "./video-live";
 import { hashRoomToken } from "./video-token";
 
 export type Actor = { side: "host"; user: CurrentUser; room: VideoRoom } | { side: "guest"; room: VideoRoom };
@@ -186,7 +187,7 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
   const endedAt = new Date();
   const claimed = await db
     .update(videoRooms)
-    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, sharingSince: null, guestPeerId: null, guestSeenAt: null })
+    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, sharingSince: null, liveView: null, liveSince: null, guestPeerId: null, guestSeenAt: null })
     .where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")))
     .returning();
   if (!claimed[0]) return;
@@ -253,10 +254,17 @@ export async function roomView(actor: Actor) {
     if (!hostIsFresh(room, now, SHARE_HOST_FRESH_MS)) await clearSharing(room.id);
     else sharing = true;
   }
+  // Vista del expediente en vivo: igual, solo mientras la abogada siga en la sala.
+  let live: { sections: string[]; since: string } | null = null;
+  if (room.liveView && room.liveSince) {
+    if (!hostIsFresh(room, now, PRESENT_HOST_FRESH_MS)) await clearLive(room.id);
+    else live = { sections: room.liveView.sections, since: room.liveSince.toISOString() };
+  }
   return {
     status: room.status,
     presenting,
     sharing,
+    live,
     consent: room.consentState,
     recording: rec ? { id: rec.id, since: rec.startedAt.toISOString(), part: rec.part } : null,
     guestName: room.guestName,

@@ -18,6 +18,7 @@ import {
   type IceServer,
 } from "@/lib/video-core";
 import type { Presenting } from "@/lib/video-present-core";
+import type { LiveContent, LiveSpec } from "@/lib/video-live-core";
 import { canShareHere, type ShareScope } from "@/lib/video-screen-core";
 
 export type View = {
@@ -25,6 +26,8 @@ export type View = {
   presenting: Presenting | null;
   /** La abogada está presentando el expediente (pantalla). */
   sharing: boolean;
+  /** Vista del expediente en vivo (teléfono): qué partes y desde cuándo; null = ninguna. */
+  live?: { sections: string[]; since: string } | null;
   consent: ConsentState;
   recording: { id: number; since: string; part: number } | null;
   guestName: string | null;
@@ -570,7 +573,7 @@ export class CallController {
     const r = await this.api("presentar", { body: { documentId: doc.id, page: 1 } });
     if (!r.ok) return String(r.data.error ?? "No se pudo presentar el documento.");
     const v = this.snap.view;
-    if (v) this.set({ view: { ...v, presenting: { documentId: doc.id, name: doc.name, kind, page: 1, since: String(r.data.since) } } });
+    if (v) this.set({ view: { ...v, live: null, presenting: { documentId: doc.id, name: doc.name, kind, page: 1, since: String(r.data.since) } } });
     return null;
   }
 
@@ -578,6 +581,33 @@ export class CallController {
     await this.api("presentar", { body: { documentId: null } });
     const v = this.snap.view;
     if (v) this.set({ view: { ...v, presenting: null } });
+  }
+
+  /** Empieza o cambia la vista del expediente en vivo. Devuelve el mensaje de error, o null si salió bien. */
+  async startLive(spec: LiveSpec): Promise<string | null> {
+    const r = await this.api("vista", { body: { sections: spec.sections, noteIds: spec.noteIds } });
+    if (!r.ok) return String(r.data.error ?? "No se pudo mostrar la vista.");
+    const v = this.snap.view;
+    if (v) this.set({ view: { ...v, live: { sections: spec.sections, since: String(r.data.since) }, presenting: null, sharing: false } });
+    return null;
+  }
+
+  async stopLive(): Promise<void> {
+    await this.api("vista", { body: { stop: true } });
+    const v = this.snap.view;
+    if (v) this.set({ view: { ...v, live: null } });
+  }
+
+  /** Lo que se está mostrando ahora (el cliente y la abogada lo piden igual). */
+  async fetchLive(): Promise<{ since: string; content: LiveContent } | null> {
+    const r = await this.api("vista");
+    const live = r.ok ? (r.data.live as { since: string; content: LiveContent } | null) : null;
+    return live ?? null;
+  }
+
+  async listLiveNotes(): Promise<{ notes: { id: number; date: string; preview: string }[]; current: LiveSpec | null } | null> {
+    const r = await this.api("vista?opciones=1");
+    return r.ok ? { notes: r.data.notes as { id: number; date: string; preview: string }[], current: (r.data.current as LiveSpec | null) ?? null } : null;
   }
 
   async setPresentPage(page: number): Promise<void> {

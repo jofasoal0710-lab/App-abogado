@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { EVENT_KIND_LABELS, LIVE_SECTIONS, LIVE_SECTION_LABELS, MAX_LIVE_NOTES, type LiveContent, type LiveSection } from "@/lib/video-live-core";
 import { Icon } from "@/components/icons";
 import { muteGuestAction, renewLinkAction, viewRoomLinkAction, type RoomLinkView } from "@/app/(app)/expedientes/[id]/video/actions";
 import { copyText } from "@/lib/clipboard";
@@ -122,6 +123,226 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
   );
   // A pantalla completa va en la raíz de la página: así ningún contenedor con animación o recorte la limita.
   return expanded ? createPortal(panel, document.body) : panel;
+}
+
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("es-CR", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " ");
+
+/** Lo que ve el cliente: partes del expediente de solo lectura. */
+function LiveContentView({ content }: { content: LiveContent }) {
+  return (
+    <div className="space-y-4 text-ink-900" data-testid="vista-contenido">
+      {content.resumen && (
+        <section aria-labelledby="vv-resumen">
+          <h3 id="vv-resumen" className="font-serif text-base font-semibold">Datos del caso</h3>
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+            <dt className="text-ink-500">Expediente</dt><dd className="font-medium">{content.resumen.number}</dd>
+            <dt className="text-ink-500">Asunto</dt><dd>{content.resumen.title}</dd>
+            <dt className="text-ink-500">Materia</dt><dd>{content.resumen.area}</dd>
+            {content.resumen.court && (<><dt className="text-ink-500">Juzgado</dt><dd>{content.resumen.court}</dd></>)}
+            {content.resumen.caseNumber && (<><dt className="text-ink-500">N.º de proceso</dt><dd>{content.resumen.caseNumber}</dd></>)}
+            <dt className="text-ink-500">Estado</dt><dd>{content.resumen.status}</dd>
+            {content.resumen.lawyer && (<><dt className="text-ink-500">Abogada</dt><dd>{content.resumen.lawyer}</dd></>)}
+          </dl>
+        </section>
+      )}
+      {content.plazos && (
+        <section aria-labelledby="vv-plazos">
+          <h3 id="vv-plazos" className="font-serif text-base font-semibold">Plazos y audiencias</h3>
+          {content.plazos.length === 0 ? (
+            <p className="mt-1 text-sm text-ink-500">No hay plazos ni audiencias próximos.</p>
+          ) : (
+            <ul className="mt-1 divide-y divide-ink-100 text-sm">
+              {content.plazos.map((p, i) => (
+                <li key={i} className="py-1.5">
+                  <div className="font-medium">{p.title}</div>
+                  <div className="text-xs text-ink-600">{EVENT_KIND_LABELS[p.kind] ?? p.kind} · {fmtDay(p.startsAt)}, {fmtTime(p.startsAt)}{p.location ? ` · ${p.location}` : ""}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {content.documentos && (
+        <section aria-labelledby="vv-docs">
+          <h3 id="vv-docs" className="font-serif text-base font-semibold">Documentos del expediente</h3>
+          {content.documentos.length === 0 ? (
+            <p className="mt-1 text-sm text-ink-500">Todavía no hay documentos.</p>
+          ) : (
+            <ul className="mt-1 divide-y divide-ink-100 text-sm">
+              {content.documentos.map((d, i) => (
+                <li key={i} className="py-1.5">
+                  <div className="break-words font-medium">{d.name}</div>
+                  <div className="text-xs text-ink-600">{d.category ? `${d.category} · ` : ""}{fmtDay(d.date)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {content.notas && content.notas.length > 0 && (
+        <section aria-labelledby="vv-notas">
+          <h3 id="vv-notas" className="font-serif text-base font-semibold">Notas</h3>
+          <ul className="mt-1 space-y-2 text-sm">
+            {content.notas.map((n) => (
+              <li key={n.id} className="rounded-lg bg-ink-50 p-3">
+                <div className="text-xs text-ink-600">{fmtDay(n.date)}</div>
+                <div className="mt-0.5 whitespace-pre-wrap break-words">{n.body}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** La vista del expediente en vivo, para los dos: la abogada ve lo mismo que el cliente. En teléfono, a pantalla completa. */
+function LivePanel({ ctl, side, live, lawyerName, onChange }: { ctl: CallController; side: "host" | "guest"; live: { sections: string[]; since: string }; lawyerName: string; onChange: () => void }) {
+  const [data, setData] = useState<{ since: string; content: LiveContent } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => void ctl.fetchLive().then((r) => alive && r && setData(r));
+    load();
+    const t = setInterval(load, 4000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [ctl, live.since]);
+  const narrow = useNarrow();
+  const [choice, setChoice] = useState<{ key: string; open: boolean } | null>(null);
+  const expanded = choice?.key === live.since ? choice.open : side === "guest" && narrow;
+  const box = useRef<HTMLElement>(null);
+  const toggleFull = () => {
+    const next = !expanded;
+    setChoice({ key: live.since, open: next });
+    nativeFullscreen(box.current, next);
+  };
+  const panel = (
+    <section ref={box} className={expanded ? "fixed inset-0 z-[60] flex flex-col bg-white p-3" : "mt-3 rounded-2xl border border-ink-200 bg-white p-3"} data-testid="vista-en-vivo" data-full={expanded ? "si" : "no"} aria-label="Vista del expediente">
+      <div className={`mb-2 flex ${expanded && side === "guest" ? "flex-nowrap" : "flex-wrap"} items-center justify-between gap-2 text-sm`}>
+        <div className="min-w-0">
+          <div className="text-xs font-medium uppercase tracking-wide text-ink-500">{side === "host" ? "Estás mostrando el expediente" : `${lawyerName} te está mostrando el expediente`}</div>
+          <div className="truncate font-medium text-ink-900">{data?.content.matterNumber ?? "Cargando…"}</div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button type="button" className="btn-secondary btn-sm tap" onClick={toggleFull} aria-pressed={expanded} aria-label={expanded ? "Salir de pantalla completa" : undefined} data-testid="vista-pantalla-completa">
+            {expanded ? (side === "guest" ? "Salir" : "Salir de pantalla completa") : "Pantalla completa"}
+          </button>
+          {side === "host" && (
+            <>
+              <button type="button" className="btn-secondary btn-sm tap" onClick={onChange} data-testid="vista-cambiar">Cambiar</button>
+              <button type="button" className="btn-danger btn-sm tap" onClick={() => void ctl.stopLive()} data-testid="vista-detener">Dejar de mostrar</button>
+            </>
+          )}
+        </div>
+      </div>
+      <div className={expanded ? "min-h-0 flex-1 overflow-y-auto rounded-lg border border-ink-100 p-3" : "max-h-[60vh] overflow-y-auto rounded-lg border border-ink-100 p-3"}>
+        {data ? <LiveContentView content={data.content} /> : <p className="text-sm text-ink-500">Cargando…</p>}
+      </div>
+      {expanded ? null : side === "host" ? (
+        <p className="mt-2 text-xs text-ink-500">El cliente ve esto, y solo esto: es una copia de solo lectura de las partes que marcaste, no tu pantalla. Se actualiza sola.</p>
+      ) : (
+        <p className="mt-2 text-xs text-ink-500">Solo ves lo que se te muestra, mientras dure la cita.</p>
+      )}
+    </section>
+  );
+  return expanded ? createPortal(panel, document.body) : panel;
+}
+
+/** La abogada elige qué partes del expediente muestra al cliente (cuando el teléfono no puede capturar la pantalla). */
+function LivePicker({ ctl, current, onClose }: { ctl: CallController; current: { sections: string[] } | null | undefined; onClose: () => void }) {
+  const [sections, setSections] = useState<LiveSection[]>(() => (current ? LIVE_SECTIONS.filter((s) => current.sections.includes(s)) : ["resumen", "plazos"]));
+  const [notes, setNotes] = useState<{ id: number; date: string; preview: string }[] | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const wantsNotes = sections.includes("notas");
+  useEffect(() => {
+    if (!wantsNotes || notes) return;
+    let alive = true;
+    void ctl.listLiveNotes().then((r) => {
+      if (!alive) return;
+      const list = r?.notes ?? [];
+      setNotes(list);
+      // Al cambiar lo que se muestra, las notas que ya estaban elegidas siguen marcadas.
+      if (r?.current) setPicked(r.current.noteIds.filter((id) => list.some((n) => n.id === id)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ctl, wantsNotes, notes]);
+  const toggle = (s: LiveSection) => setSections((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+  const togglePick = (id: number) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= MAX_LIVE_NOTES ? cur : [...cur, id]));
+  const ready = sections.length > 0 && (!wantsNotes || picked.length > 0);
+  return (
+    <section className="mt-3 rounded-2xl border border-ink-200 bg-white p-4" data-testid="selector-vista" aria-labelledby="vv-h">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 id="vv-h" className="font-serif text-lg font-semibold">¿Qué partes del expediente le muestras?</h2>
+          <p className="text-sm text-ink-600">Desde el teléfono no se puede compartir la pantalla. El cliente verá una copia de solo lectura de lo que marques aquí, y nada más del expediente.</p>
+        </div>
+        <button type="button" className="btn-ghost btn-sm tap" onClick={onClose}>Cerrar</button>
+      </div>
+      <fieldset className="mt-3 space-y-2">
+        <legend className="sr-only">Partes del expediente</legend>
+        {LIVE_SECTIONS.map((s) => (
+          <label key={s} className="flex items-start gap-3 rounded-lg border border-ink-100 p-3 text-sm">
+            <input type="checkbox" className="mt-1 h-5 w-5" checked={sections.includes(s)} onChange={() => toggle(s)} data-testid={`parte-${s}`} />
+            <span>
+              <span className="block font-medium text-ink-900">{LIVE_SECTION_LABELS[s].title}</span>
+              <span className="block text-xs text-ink-600">{LIVE_SECTION_LABELS[s].hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {wantsNotes && (
+        <div className="mt-3" data-testid="notas-elegibles">
+          <div className="text-sm font-medium">Marca las notas que quieres mostrar (hasta {MAX_LIVE_NOTES})</div>
+          {!notes ? (
+            <p className="mt-1 text-sm text-ink-500">Cargando…</p>
+          ) : notes.length === 0 ? (
+            <p className="mt-1 text-sm text-ink-600">Este expediente no tiene notas.</p>
+          ) : (
+            <ul className="mt-1 max-h-56 divide-y divide-ink-100 overflow-y-auto rounded-lg border border-ink-100">
+              {notes.map((n) => (
+                <li key={n.id}>
+                  <label className="flex items-start gap-3 px-3 py-2 text-sm">
+                    <input type="checkbox" className="mt-1 h-5 w-5" checked={picked.includes(n.id)} onChange={() => togglePick(n.id)} data-testid="nota-elegible" />
+                    <span>
+                      <span className="block text-xs text-ink-500">{fmtDay(n.date)}</span>
+                      <span className="block">{n.preview}</span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {err && <p className="mt-3 text-sm text-red-700" role="alert">{err}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn-primary tap"
+          disabled={!ready || busy}
+          data-testid="mostrar-vista"
+          onClick={async () => {
+            setBusy(true);
+            setErr(null);
+            const e = await ctl.startLive({ sections, noteIds: wantsNotes ? picked : [] });
+            setBusy(false);
+            if (e) setErr(e);
+            else onClose();
+          }}
+        >
+          {current ? "Actualizar lo que se muestra" : "Mostrar al cliente"}
+        </button>
+        <button type="button" className="btn-secondary tap" onClick={onClose}>Cancelar</button>
+      </div>
+    </section>
+  );
 }
 
 /** Lista de documentos del expediente para elegir cuál presentar. */
@@ -522,6 +743,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   const [picking, setPicking] = useState(false);
   const [invite, setInvite] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [sound, setSound] = useState(true);
   const [muting, setMuting] = useState(false);
@@ -693,7 +915,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   }
 
   return (
-    <div className={`mx-auto ${view?.presenting || shareOpen ? "max-w-5xl" : "max-w-3xl"}`} data-testid="cita-sala" data-presenting={view?.presenting ? "si" : "no"} data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
+    <div className={`mx-auto ${view?.presenting || view?.live || shareOpen ? "max-w-5xl" : "max-w-3xl"}`} data-testid="cita-sala" data-presenting={view?.presenting ? "si" : "no"} data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
       {/* Aviso permanente mientras se graba */}
       {recording && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-700 px-4 py-2 text-white" role="status" aria-live="polite" data-testid="aviso-grabando">
@@ -756,7 +978,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </p>
       )}
 
-      <div className={`mx-auto mb-2 flex items-center justify-end gap-1 ${view?.presenting || shareOpen ? "max-w-sm" : ""}`} role="group" aria-label="Qué quiere ver">
+      <div className={`mx-auto mb-2 flex items-center justify-end gap-1 ${view?.presenting || view?.live || shareOpen ? "max-w-sm" : ""}`} role="group" aria-label="Qué quiere ver">
         <span className="mr-1 text-xs text-ink-600">Ver:</span>
         {(
           [
@@ -784,7 +1006,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         className={
           stageFull
             ? "fixed inset-0 z-[60] h-dvh w-screen overflow-hidden bg-black"
-            : `relative mx-auto overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${stageShape} ${view?.presenting || shareOpen ? "max-w-sm" : ""}`
+            : `relative mx-auto overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${stageShape} ${view?.presenting || view?.live || shareOpen ? "max-w-sm" : ""}`
         }
         data-testid="escena-video"
         data-full={stageFull ? "si" : "no"}
@@ -862,7 +1084,11 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           <button
             type="button"
             className="btn-secondary inline-flex items-center gap-2"
-            onClick={() => (view?.presenting ? void ctl.stopPresenting() : setPicking((v) => !v))}
+            onClick={() => {
+              setLiveOpen(false);
+              if (view?.presenting) void ctl.stopPresenting();
+              else setPicking((v) => !v);
+            }}
             disabled={busy || !otherHere}
             title={!otherHere ? "El cliente aún no está en la sala" : undefined}
             aria-expanded={view?.presenting ? undefined : picking}
@@ -877,21 +1103,28 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             type="button"
             className="btn-secondary inline-flex items-center gap-2"
             onClick={() => {
+              setPicking(false);
+              // En el teléfono el navegador no deja capturar la pantalla: se muestra una copia de solo lectura de lo que la abogada elija.
+              if (!canShare) {
+                setLiveOpen((v) => !v);
+                return;
+              }
               if (shareOpen) {
                 setShareOpen(false);
               } else {
-                setPicking(false);
                 if (view?.presenting) void ctl.stopPresenting();
+                if (view?.live) void ctl.stopLive();
                 setShareOpen(true);
               }
             }}
-            disabled={busy || !otherHere || !canShare}
-            title={!canShare ? "Necesita Chrome o Edge en una computadora" : !otherHere ? "El cliente aún no está en la sala" : undefined}
-            aria-expanded={shareOpen}
+            disabled={busy || !otherHere}
+            title={!otherHere ? "El cliente aún no está en la sala" : !canShare ? "Desde el teléfono se muestra al cliente una copia de solo lectura de las partes del expediente que elijas" : undefined}
+            aria-expanded={canShare ? shareOpen : liveOpen}
             data-testid="presentar-expediente"
+            data-modo={canShare ? "pantalla" : "vista"}
           >
             <Icon name="pantalla" className="h-4 w-4" />
-            {snap.sharing ? "Presentando el expediente" : "Presentar expediente"}
+            {snap.sharing || view?.live ? "Presentando el expediente" : "Presentar expediente"}
           </button>
         )}
         {side === "host" && (
@@ -959,6 +1192,8 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
       {side === "host" && notesOpen && <NotesPanel roomId={roomId} initial={initialNotes} />}
       {side === "host" && invite && <InvitePanel roomId={roomId} clientHere={otherHere} onClose={() => setInvite(false)} />}
       {side === "host" && shareOpen && <SharePanel ctl={ctl} sharing={snap.sharing} remoteVer={snap.remoteVer} onClose={() => setShareOpen(false)} />}
+      {side === "host" && liveOpen && !canShare && <LivePicker ctl={ctl} current={view?.live} onClose={() => setLiveOpen(false)} />}
+      {view?.live && <LivePanel ctl={ctl} side={side} live={view.live} lawyerName={lawyerName} onChange={() => setLiveOpen(true)} />}
       {side === "host" && picking && !view?.presenting && <PresentPicker ctl={ctl} onClose={() => setPicking(false)} />}
       {view?.presenting && <PresentPanel ctl={ctl} roomId={roomId} side={side} presenting={view.presenting} lawyerName={lawyerName} />}
 
