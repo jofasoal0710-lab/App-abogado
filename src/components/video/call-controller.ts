@@ -74,6 +74,15 @@ export type Snapshot = {
 
 type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string; cleanup: () => void };
 
+/**
+ * Tamaño que se pide a la cámara. Con el teléfono en vertical se pide una imagen vertical: si se pidiera 16:9, el navegador
+ * recortaría el sensor y la persona se vería como con zoom.
+ */
+export function cameraSize(): MediaTrackConstraints {
+  const portrait = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(orientation: portrait)").matches && window.innerWidth < 900;
+  return portrait ? { width: { ideal: 720 }, height: { ideal: 1280 }, facingMode: "user" } : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" };
+}
+
 const mediaOk = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== "undefined";
 
 function mediaErrorMessage(e: unknown): string {
@@ -218,7 +227,7 @@ export class CallController {
     try {
       let stream: MediaStream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: { echoCancellation: true, noiseSuppression: true } });
+        stream = await navigator.mediaDevices.getUserMedia({ video: cameraSize(), audio: { echoCancellation: true, noiseSuppression: true } });
       } catch (e) {
         // Sin cámara se puede entrar solo con audio.
         if ((e as { name?: string })?.name === "NotFoundError") stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -268,7 +277,7 @@ export class CallController {
 
   async switchDevice(kind: "audio" | "video", deviceId: string) {
     try {
-      const s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: { deviceId: { exact: deviceId } } } : { video: { deviceId: { exact: deviceId } } });
+      const s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: { deviceId: { exact: deviceId } } } : { video: { ...cameraSize(), deviceId: { exact: deviceId } } });
       const fresh = s.getTracks()[0];
       const stream = this.localStream ?? new MediaStream();
       for (const old of kind === "audio" ? stream.getAudioTracks() : stream.getVideoTracks()) {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
 import { muteGuestAction, renewLinkAction, viewRoomLinkAction, type RoomLinkView } from "@/app/(app)/expedientes/[id]/video/actions";
 import { copyText } from "@/lib/clipboard";
@@ -25,24 +26,61 @@ export type VideoRoomProps = {
   endHref?: string;
 };
 
+const NARROW = "(max-width: 767px)";
+const subscribeNarrow = (cb: () => void) => {
+  const m = window.matchMedia(NARROW);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+/** ¿La pantalla es de teléfono? En el servidor se supone que no (así no hay diferencias al hidratar). */
+function useNarrow() {
+  return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+}
+
+/** Pone un elemento a pantalla completa del aparato (donde el navegador lo permite) o lo suelta. Nunca falla: si no se puede, queda el modo grande de la página. */
+function nativeFullscreen(el: HTMLElement | null, on: boolean) {
+  try {
+    if (on) void el?.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  } catch {
+    /* sin pantalla completa nativa */
+  }
+}
+
 type PresentDoc = { id: number; name: string; category: string; sizeBytes: number };
 
 /** El documento que se está presentando: lo mismo lo ve la abogada y el cliente. La abogada además lo controla. */
 function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: CallController; roomId: number; side: "host" | "guest"; presenting: Presenting; lawyerName: string }) {
   const src = presentationSrc(roomId, presenting, side === "guest" ? ctl.peerId : null);
   const [pageText, setPageText] = useState<string | null>(null);
+  // Pantalla completa: el cliente en teléfono la recibe abierta (puede salir); cada documento nuevo vuelve a empezar así.
+  const key = `${presenting.documentId}:${presenting.since}`;
+  const narrow = useNarrow();
+  const [choice, setChoice] = useState<{ key: string; open: boolean } | null>(null);
+  const expanded = choice?.key === key ? choice.open : side === "guest" && narrow;
+  const box = useRef<HTMLElement>(null);
+  const toggleFull = () => {
+    const next = !expanded;
+    setChoice({ key, open: next });
+    nativeFullscreen(box.current, next);
+  };
   const shown = pageText ?? String(presenting.page);
   const go = (n: number) => {
     if (!Number.isInteger(n) || n < 1 || n > 9999) return;
     setPageText(null);
     void ctl.setPresentPage(n);
   };
-  return (
-    <section className="mt-3 rounded-2xl border border-ink-200 bg-white p-3" data-testid="documento-presentado" data-doc={presenting.documentId} data-page={presenting.page} aria-label="Documento presentado">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+  const panel = (
+    <section ref={box} className={expanded ? "fixed inset-0 z-[60] flex flex-col bg-white p-2" : "mt-3 rounded-2xl border border-ink-200 bg-white p-3"} data-testid="documento-presentado" data-doc={presenting.documentId} data-page={presenting.page} data-full={expanded ? "si" : "no"} aria-label="Documento presentado">
+      <div className={`mb-2 flex ${expanded && side === "guest" ? "flex-nowrap" : "flex-wrap"} items-center justify-between gap-2 text-sm`}>
         <div className="min-w-0">
           <div className="text-xs font-medium uppercase tracking-wide text-ink-500">{side === "host" ? "Estás presentando" : `${lawyerName} te está mostrando`}</div>
           <div className="truncate font-medium text-ink-900" title={presenting.name}>{presenting.name}</div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button type="button" className="btn-secondary btn-sm tap" onClick={toggleFull} aria-pressed={expanded} aria-label={expanded ? "Salir de pantalla completa" : undefined} data-testid="presentacion-pantalla-completa">
+            {expanded ? (side === "guest" ? "Salir" : "Salir de pantalla completa") : "Pantalla completa"}
+          </button>
         </div>
         {side === "host" && (
           <div className="flex flex-wrap items-center gap-2">
@@ -70,18 +108,20 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
         )}
       </div>
       {presenting.kind === "pdf" ? (
-        <iframe key={presenting.documentId + ":" + presenting.since} title={`Documento: ${presenting.name}`} src={src} className="h-[65vh] min-h-80 w-full rounded-lg border border-ink-100 bg-ink-50" data-testid="marco-presentado" />
+        <iframe key={presenting.documentId + ":" + presenting.since} title={`Documento: ${presenting.name}`} src={src} className={expanded ? "min-h-0 w-full flex-1 rounded-lg border border-ink-100 bg-ink-50" : "h-[65vh] min-h-80 w-full rounded-lg border border-ink-100 bg-ink-50"} data-testid="marco-presentado" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={`Documento: ${presenting.name}`} className="mx-auto max-h-[65vh] max-w-full rounded-lg object-contain" data-testid="imagen-presentada" />
+        <img src={src} alt={`Documento: ${presenting.name}`} className={expanded ? "mx-auto min-h-0 w-full flex-1 rounded-lg object-contain" : "mx-auto max-h-[65vh] max-w-full rounded-lg object-contain"} data-testid="imagen-presentada" />
       )}
-      {side === "host" ? (
+      {expanded ? null : side === "host" ? (
         <p className="mt-2 text-xs text-ink-500">El cliente ve este documento completo y nada más. Si sales de esta pantalla (por ejemplo, a Clientes o Facturas), se deja de presentar.</p>
       ) : (
         <p className="mt-2 text-xs text-ink-500">Solo ves el documento que se te muestra, mientras dure la cita.</p>
       )}
     </section>
   );
+  // A pantalla completa va en la raíz de la página: así ningún contenedor con animación o recorte la limita.
+  return expanded ? createPortal(panel, document.body) : panel;
 }
 
 /** Lista de documentos del expediente para elegir cuál presentar. */
@@ -492,6 +532,11 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
     () => false,
   );
   const [mirada, setMirada] = useState<Mirada>("ambos");
+  // Forma de la imagen que llega (un teléfono en vertical es más alto que ancho): así no se recorta ni parece con zoom.
+  const [remotePortrait, setRemotePortrait] = useState(false);
+  const narrow = useNarrow();
+  const [stageChoice, setStageChoice] = useState<boolean | null>(null);
+  const stageBox = useRef<HTMLDivElement>(null);
   const lobbyVideo = useRef<HTMLVideoElement>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
   const remoteVideo = useRef<HTMLVideoElement>(null);
@@ -530,6 +575,11 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
 
   const { view, conn, phase, busy, notice, error } = snap;
   const consent = view?.consent ?? "ninguno";
+  const sharingNow = side === "guest" && !!view?.sharing;
+  // En teléfono el cliente recibe la presentación en pantalla completa (puede salir con el botón).
+  const stageFull = sharingNow && (stageChoice ?? narrow);
+  const portraitShape = remotePortrait && mirada !== "yo" && !sharingNow;
+  const stageShape = portraitShape ? "aspect-[3/4] w-full max-w-[min(56vh,24rem)]" : "aspect-video";
   const clock = now + snap.skewMs;
   const recSecs = view?.recording ? (clock - new Date(view.recording.since).getTime()) / 1000 : 0;
   const callSecs = view?.startedAt ? (clock - new Date(view.startedAt).getTime()) / 1000 : 0;
@@ -571,7 +621,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           <strong>Revise su cámara y su micrófono.</strong> <span className="text-ink-500">{side === "guest" ? `Cuando entre, ${lawyerName} será avisada y lo atenderá en un momento. La sala es privada.` : "La sala es privada: solo usted y la otra persona de la cita."}</span>
         </p>
         <div className="relative overflow-hidden rounded-2xl bg-ink-900 shadow-lg">
-          <video ref={lobbyVideo} autoPlay playsInline muted className="aspect-video w-full -scale-x-100 object-cover" aria-label="Vista previa de su cámara" data-testid="vista-previa" />
+          <video ref={lobbyVideo} autoPlay playsInline muted className="mx-auto aspect-[3/4] max-h-[70vh] w-full -scale-x-100 bg-black object-contain sm:aspect-video" aria-label="Vista previa de su cámara" data-testid="vista-previa" />
           <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-800">Vista previa de su cámara</span>
           <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2">
             <button type="button" onClick={() => ctl.toggleTrack("audio")} className={`btn-sm rounded-full px-4 ${snap.micOn ? "bg-white text-ink-900" : "bg-red-600 text-white"}`} aria-pressed={!snap.micOn}>
@@ -729,15 +779,42 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         ))}
       </div>
 
-      <div className={`relative mx-auto aspect-video overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${view?.presenting || shareOpen ? "max-w-sm" : ""}`}>
+      <div
+        ref={stageBox}
+        className={
+          stageFull
+            ? "fixed inset-0 z-[60] h-dvh w-screen overflow-hidden bg-black"
+            : `relative mx-auto overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${stageShape} ${view?.presenting || shareOpen ? "max-w-sm" : ""}`
+        }
+        data-testid="escena-video"
+        data-full={stageFull ? "si" : "no"}
+        data-forma={remotePortrait ? "vertical" : "horizontal"}
+      >
         <video
           ref={remoteVideo}
           autoPlay
           playsInline
-          className={mirada === "yo" ? "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 rounded-xl border-2 border-white object-cover shadow-md" : `absolute inset-0 h-full w-full ${side === "guest" && view?.sharing ? "bg-black object-contain" : "object-cover"}`}
+          onLoadedMetadata={(e) => setRemotePortrait(e.currentTarget.videoHeight > e.currentTarget.videoWidth)}
+          onResize={(e) => setRemotePortrait(e.currentTarget.videoHeight > e.currentTarget.videoWidth)}
+          className={mirada === "yo" ? "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 rounded-xl border-2 border-white object-cover shadow-md" : "absolute inset-0 h-full w-full bg-black object-contain"}
           data-testid="video-remoto"
           aria-label={`Video de ${otherName}`}
         />
+        {sharingNow && (
+          <button
+            type="button"
+            className="tap absolute right-3 top-3 z-10 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-ink-900"
+            onClick={() => {
+              const next = !stageFull;
+              setStageChoice(next);
+              nativeFullscreen(stageBox.current, next);
+            }}
+            aria-pressed={stageFull}
+            data-testid="escena-pantalla-completa"
+          >
+            {stageFull ? "Salir de pantalla completa" : "Pantalla completa"}
+          </button>
+        )}
         {!snap.remoteHasVideo && mirada !== "yo" && (
           <div className="absolute inset-0 grid place-items-center bg-ink-900 text-center text-white">
             <div>
@@ -753,7 +830,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           autoPlay
           playsInline
           muted
-          className={mirada === "cliente" ? "hidden" : mirada === "yo" ? "absolute inset-0 h-full w-full -scale-x-100 object-cover" : "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 -scale-x-100 rounded-xl border-2 border-white object-cover shadow-md"}
+          className={mirada === "cliente" ? "hidden" : mirada === "yo" ? "absolute inset-0 h-full w-full -scale-x-100 bg-black object-contain" : "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 -scale-x-100 rounded-xl border-2 border-white object-cover shadow-md"}
           data-testid="video-local"
           aria-label="Su cámara"
         />
