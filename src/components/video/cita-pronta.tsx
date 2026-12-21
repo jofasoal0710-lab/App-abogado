@@ -60,7 +60,7 @@ export function CitaPronta({ when, opensAtText, opensAtMs, lawyer, minutes, init
         </div>
       </div>
       <p className="mt-4 rounded-lg bg-ink-50 p-3 text-sm text-ink-700">
-        La sala se abre a las <strong>{opensAtText}</strong>. Puede dejar esta página abierta: se abrirá sola cuando llegue el momento.
+        La sala se abre a las <strong>{opensAtText}</strong> Puede dejar esta página abierta: se abrirá sola cuando llegue el momento.
       </p>
 
       {answer === "confirmada" && (

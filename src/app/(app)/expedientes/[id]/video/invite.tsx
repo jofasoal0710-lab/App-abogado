@@ -13,7 +13,7 @@ function InviteBox({ state, heading }: { state: NonNullable<VideoLinkState>; hea
   return (
     <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status" data-testid="enlace-cita">
       <p className="font-medium">
-        {heading ?? (state.when ? `Cita programada: ${state.when}.` : `Enlace listo (válido ${state.hours} ${state.hours === 1 ? "hora" : "horas"}).`)}
+        {heading ?? (state.when ? `Cita programada: ${state.when}` : `Enlace listo (válido ${state.hours} ${state.hours === 1 ? "hora" : "horas"}).`)}
         {state.link && !state.when && " Copie ahora el enlace o el mensaje."}
       </p>
       {state.message && (
@@ -144,7 +144,7 @@ export function RescheduleForm({ roomId, minutes }: { roomId: number; minutes: n
         </form>
       )}
       {state?.error && <p className="mt-1 text-xs text-red-700">{state.error}</p>}
-      {state && !state.error && open && <InviteBox state={state} heading={`Nueva hora: ${state.when}. Avise al cliente:`} />}
+      {state && !state.error && open && <InviteBox state={state} heading={`Nueva hora: ${state.when} Avise al cliente:`} />}
     </div>
   );
 }

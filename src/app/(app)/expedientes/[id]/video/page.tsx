@@ -65,9 +65,9 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
               <thead>
                 <tr>
                   <th>Cita</th>
-                  <th>Estado</th>
-                  <th>Cliente</th>
-                  <th>Grabaciones</th>
+                  <th className="whitespace-nowrap">Estado</th>
+                  <th className="whitespace-nowrap">Cliente</th>
+                  <th className="whitespace-nowrap">Grabaciones</th>
                   <th />
                 </tr>
               </thead>
@@ -87,7 +87,7 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         {st === "activo" ? <span className="badge-green">Abierta</span> : st === "aun_no" ? <span className="badge-gray">Programada</span> : st === "finalizada" ? <span className="badge-gray">Terminada</span> : st === "cancelada" ? <span className="badge-gray">Cancelada</span> : <span className="badge-amber">Enlace {st}</span>}
                       </td>
                       <td>{r.guestName ?? <span className="text-ink-500">—</span>}</td>
@@ -107,7 +107,7 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                           </ul>
                         )}
                       </td>
-                      <td className="text-right">
+                      <td className="text-right [&>div]:ml-auto [&>div]:max-w-[16rem]">
                         {roomDeletable(r, savedCount(r.id), now) && (
                           <form action={deleteRoomAction.bind(null, r.id)} className="inline-block">
                             <ConfirmButton message={`¿Eliminar «${r.title}» de la lista? ${r.scheduledAt ? "Si estaba programada, también se quita de la agenda. " : ""}No se puede deshacer.`} className="btn-ghost btn-sm text-red-700" testId={`eliminar-cita-${r.id}`}>
