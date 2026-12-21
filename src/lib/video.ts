@@ -200,7 +200,8 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
     `Cita en video con ${room.guestName ?? "el cliente"}: duró ${formatDuration(secs)}. ` +
     (saved > 0
       ? `Se grabó con el consentimiento del cliente (${saved} ${saved === 1 ? "grabación guardada" : "grabaciones guardadas"} en Documentos${stopped?.documentId ? "" : ""}).`
-      : "No se grabó.");
+      : "No se grabó.") +
+    (claimed[0].notes?.trim() ? `\n\nNotas de la cita:\n${claimed[0].notes.trim()}` : "");
   await db.insert(matterNotes).values({ matterId: room.matterId, authorId: user.id, body });
 }
 
@@ -263,6 +264,7 @@ export async function roomView(actor: Actor) {
     hostPresent: hostIsFresh(room, now),
     startedAt: room.startedAt?.toISOString() ?? null,
     linkActive: guestMayEnter(room, now),
+    muteGuestAt: room.muteGuestAt?.toISOString() ?? null,
     now: now.toISOString(),
   };
 }

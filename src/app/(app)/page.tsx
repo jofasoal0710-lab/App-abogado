@@ -16,6 +16,8 @@ import { DashboardGrid } from "./panel/dashboard-grid";
 import { HelpButton } from "@/components/help/help-button";
 import { renderWidget } from "./panel/widgets";
 import { MentionsAlert } from "./panel/mentions-alert";
+import { VideoAlert } from "./panel/video-alert";
+import { upcomingCalls } from "@/lib/video-upcoming";
 import { unreadMentionCount, unreadMentions } from "@/lib/mentions";
 
 export const metadata: Metadata = { title: "Panel" };
@@ -48,7 +50,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // El catálogo incluye también los que ya están puestos (por si se quitan en esta misma sesión de edición).
   const fullCatalog = [...catalog, ...layout.map((l) => WIDGET_BY_ID.get(l.id)!).map((w) => ({ id: w.id, title: w.title, description: w.description, icon: w.icon as IconName, defaultSize: w.defaultSize }))];
 
-  const [mentions, mentionTotal] = await Promise.all([unreadMentions(user, 5), unreadMentionCount(user)]);
+  const [mentions, mentionTotal, calls] = await Promise.all([unreadMentions(user, 5), unreadMentionCount(user), upcomingCalls(user)]);
 
   const summary =
     today.n > 0
@@ -94,6 +96,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </section>
 
+      {calls.length > 0 && <VideoAlert calls={calls} />}
       {mentionTotal > 0 && <MentionsAlert mentions={mentions} total={mentionTotal} />}
       {indexPending.length > 0 && <IndexAlert pending={indexPending} />}
       {error === "forbidden" && (

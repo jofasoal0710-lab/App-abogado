@@ -30,18 +30,26 @@ export function linkHours(raw: string): number | null {
 }
 
 export type RoomStatus = "abierta" | "finalizada" | "cancelada";
-export type RoomState = { status: string; linkExpiresAt: Date; linkRevokedAt: Date | null };
+export type RoomState = { status: string; linkExpiresAt: Date; linkRevokedAt: Date | null; linkOpensAt?: Date | null };
 
-/** Estado del enlace que se muestra al abogado. */
-export function roomLinkStatus(r: RoomState, now: Date): "activo" | "caducado" | "finalizada" | "cancelada" | "revocado" {
+/** Estado del enlace que se muestra al abogado. «aun_no»: la cita está programada y el enlace todavía no abre. */
+export function roomLinkStatus(r: RoomState, now: Date): "activo" | "aun_no" | "caducado" | "finalizada" | "cancelada" | "revocado" {
   if (r.status === "finalizada") return "finalizada";
   if (r.status === "cancelada") return "cancelada";
   if (r.linkRevokedAt) return "revocado";
-  return r.linkExpiresAt.getTime() <= now.getTime() ? "caducado" : "activo";
+  if (r.linkExpiresAt.getTime() <= now.getTime()) return "caducado";
+  if (r.linkOpensAt && r.linkOpensAt.getTime() > now.getTime()) return "aun_no";
+  return "activo";
 }
 
-/** ¿Puede el cliente entrar con su enlace? */
+/** ¿Puede el cliente entrar a la sala con su enlace? (no antes de que abra). */
 export const guestMayEnter = (r: RoomState, now: Date) => roomLinkStatus(r, now) === "activo";
+
+/** ¿Puede el cliente ver la página de su cita (con la hora y los botones de confirmar), aunque todavía no abra la sala? */
+export const guestMayView = (r: RoomState, now: Date) => {
+  const st = roomLinkStatus(r, now);
+  return st === "activo" || st === "aun_no";
+};
 
 /** Nombre que el cliente escribe al entrar: sin caracteres de control ni espacios de más. */
 export function cleanGuestName(raw: unknown): string | null {

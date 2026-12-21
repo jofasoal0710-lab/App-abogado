@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
-import { renewLinkAction, viewRoomLinkAction, type RoomLinkView } from "@/app/(app)/expedientes/[id]/video/actions";
+import { muteGuestAction, renewLinkAction, viewRoomLinkAction, type RoomLinkView } from "@/app/(app)/expedientes/[id]/video/actions";
 import { copyText } from "@/lib/clipboard";
 import { blockedWhere, canShareHere, isAllowedTarget, type ShareScope } from "@/lib/video-screen-core";
 import { consentText, formatDuration } from "@/lib/video-core";
 import { presentationSrc, type Presenting } from "@/lib/video-present-core";
 import { formatBytes } from "@/lib/file-types";
 import { CallController } from "./call-controller";
+import { EndCard, MicMeter, NotesPanel, playBeep, WeakBanner } from "./room-extras";
 
 export type VideoRoomProps = {
   roomId: number;
@@ -18,6 +19,8 @@ export type VideoRoomProps = {
   firm: string;
   lawyerName: string;
   matterLabel?: string;
+  /** Notas que la abogada ya llevaba escritas de esta cita (si recargó la página). */
+  initialNotes?: string;
   /** Adónde vuelve el abogado al terminar. */
   endHref?: string;
 };
@@ -471,7 +474,7 @@ function SharePanel({ ctl, sharing, remoteVer, onClose }: { ctl: CallController;
 
 type Mirada = "ambos" | "cliente" | "yo";
 
-export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref }: VideoRoomProps) {
+export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref, initialNotes = "" }: VideoRoomProps) {
   const [ctl] = useState(() => new CallController(roomId, side, endHref));
   const snap = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot, ctl.getSnapshot);
   const [name, setName] = useState("");
@@ -479,6 +482,9 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   const [picking, setPicking] = useState(false);
   const [invite, setInvite] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [sound, setSound] = useState(true);
+  const [muting, setMuting] = useState(false);
   // Lo que el navegador sabe hacer no cambia; en el servidor se supone que no (así no hay diferencias al hidratar).
   const canShare = useSyncExternalStore(
     () => () => {},
@@ -506,6 +512,14 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
       void el.play().catch(() => {});
     }
   }, [ctl, snap.remoteVer, snap.phase]);
+
+  // La abogada puede no estar mirando la pantalla: un pitido corto cuando el cliente entra.
+  const guestHere = !!snap.view?.guestPresent;
+  const wasHere = useRef(false);
+  useEffect(() => {
+    if (side === "host" && snap.phase === "room" && guestHere && !wasHere.current && sound) playBeep();
+    wasHere.current = guestHere;
+  }, [guestHere, side, snap.phase, sound]);
 
   // Reloj de la pantalla (temporizador de la cita y de la grabación).
   useEffect(() => {
@@ -545,6 +559,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             Volver a entrar
           </button>
         )}
+        {side === "host" && phase === "ended" && <EndCard roomId={roomId} />}
       </div>
     );
   }
@@ -553,7 +568,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
     return (
       <div className="mx-auto max-w-2xl" data-testid="cita-sala-espera">
         <p className="mb-4 text-ink-700">
-          <strong>Revise su cámara y su micrófono.</strong> <span className="text-ink-500">La sala es privada: solo usted y la otra persona de la cita.</span>
+          <strong>Revise su cámara y su micrófono.</strong> <span className="text-ink-500">{side === "guest" ? `Cuando entre, ${lawyerName} será avisada y lo atenderá en un momento. La sala es privada.` : "La sala es privada: solo usted y la otra persona de la cita."}</span>
         </p>
         <div className="relative overflow-hidden rounded-2xl bg-ink-900 shadow-lg">
           <video ref={lobbyVideo} autoPlay playsInline muted className="aspect-video w-full -scale-x-100 object-cover" aria-label="Vista previa de su cámara" data-testid="vista-previa" />
@@ -595,6 +610,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             </select>
           </label>
         </div>
+        <MicMeter stream={ctl.localStream} active={snap.micOn && snap.hasLocal} />
         {side === "guest" && (
           <label className="mt-4 block text-sm">
             <span className="label">Su nombre</span>
@@ -660,6 +676,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </div>
       </div>
 
+      {snap.weak && conn === "connected" && <WeakBanner who={side} camOn={snap.camOn} onCamOff={() => ctl.toggleTrack("video")} />}
       {snap.netErr && (
         <p className="mb-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900" role="status">
           Se perdió la conexión con el servidor. Reintentando…
@@ -726,6 +743,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             <div>
               <div className="text-lg font-medium">{otherHere ? (conn === "connected" ? `${otherLabel} no tiene la cámara activa` : "Conectando…") : `Esperando ${otherName === "el cliente" ? "al cliente" : "a " + otherName}…`}</div>
               {!otherHere && side === "host" && <div className="mt-1 text-sm text-white/70">Envíele el enlace de la cita si aún no lo hizo.</div>}
+              {!otherHere && side === "guest" && <div className="mt-1 text-sm text-white/70">Ya se le avisó que usted está aquí. Lo atenderá en un momento.</div>}
             </div>
           </div>
         )}
@@ -805,6 +823,41 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             Enlace de la cita
           </button>
         )}
+        {side === "host" && (
+          <button
+            type="button"
+            className="btn-secondary inline-flex items-center gap-2"
+            onClick={async () => {
+              setMuting(true);
+              await muteGuestAction(roomId).catch(() => {});
+              setMuting(false);
+            }}
+            disabled={!otherHere || muting}
+            title={!otherHere ? "El cliente aún no está en la sala" : "Apaga el micrófono del cliente; él puede volver a activarlo"}
+            data-testid="silenciar-cliente"
+          >
+            <Icon name="micro-off" className="h-4 w-4" />
+            Silenciar al cliente
+          </button>
+        )}
+        {side === "host" && (
+          <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={() => setNotesOpen((v) => !v)} aria-expanded={notesOpen} data-testid="abrir-notas">
+            <Icon name="notas" className="h-4 w-4" />
+            Notas
+          </button>
+        )}
+        {snap.blurSupported && snap.camOn && (
+          <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={() => void ctl.toggleBlur()} aria-pressed={snap.blurOn} data-testid="desenfocar-fondo">
+            <Icon name="desenfoque" className="h-4 w-4" />
+            {snap.blurOn ? "Fondo desenfocado" : "Desenfocar fondo"}
+          </button>
+        )}
+        {side === "host" && (
+          <button type="button" className="btn-ghost inline-flex items-center gap-2" onClick={() => setSound((v) => !v)} aria-pressed={sound} title="Pitido cuando el cliente entra" data-testid="aviso-sonoro">
+            <Icon name={sound ? "sonido" : "sonido-off"} className="h-4 w-4" />
+            {sound ? "Aviso sonoro" : "Sin aviso sonoro"}
+          </button>
+        )}
         {side === "host" ? (
           <button
             type="button"
@@ -826,6 +879,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         )}
       </div>
 
+      {side === "host" && notesOpen && <NotesPanel roomId={roomId} initial={initialNotes} />}
       {side === "host" && invite && <InvitePanel roomId={roomId} clientHere={otherHere} onClose={() => setInvite(false)} />}
       {side === "host" && shareOpen && <SharePanel ctl={ctl} sharing={snap.sharing} remoteVer={snap.remoteVer} onClose={() => setShareOpen(false)} />}
       {side === "host" && picking && !view?.presenting && <PresentPicker ctl={ctl} onClose={() => setPicking(false)} />}

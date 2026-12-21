@@ -38,6 +38,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (body.kind === "offer" || body.kind === "answer") {
     await db.delete(videoSignals).where(and(eq(videoSignals.roomId, actor.room.id), eq(videoSignals.side, actor.side), sql`${videoSignals.kind} in ('offer','answer','ice')`));
   }
+  // Una oferta nueva empieza la negociación de cero: lo que la otra parte mandó para la oferta anterior ya no sirve.
+  if (body.kind === "offer") {
+    await db.delete(videoSignals).where(and(eq(videoSignals.roomId, actor.room.id), sql`${videoSignals.side} <> ${actor.side}`, sql`${videoSignals.kind} in ('answer','ice')`));
+  }
   const [row] = await db.insert(videoSignals).values({ roomId: actor.room.id, side: actor.side, kind: body.kind, payload: body.payload }).returning({ id: videoSignals.id });
   return json({ id: row.id });
 }

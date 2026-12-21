@@ -249,6 +249,31 @@ const paths = {
       <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
     </>
   ),
+  notas: (
+    <>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M14 3v5h5M9 12h7M9 16h7" />
+    </>
+  ),
+  sonido: (
+    <>
+      <path d="M4 9v6h4l5 4V5L8 9z" />
+      <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+    </>
+  ),
+  "sonido-off": (
+    <>
+      <path d="M4 9v6h4l5 4V5L8 9z" />
+      <path d="m17 9 5 6M22 9l-5 6" />
+    </>
+  ),
+  desenfoque: (
+    <>
+      <circle cx="12" cy="9" r="3.2" />
+      <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M3 4.5h2M19 4.5h2M3 8h1.5M19.5 8H21" strokeDasharray="1 2" />
+    </>
+  ),
   pantalla: (
     <>
       <rect x="2.5" y="4" width="19" height="13" rx="2" />

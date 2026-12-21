@@ -13,7 +13,8 @@ import { can } from "@/lib/permissions";
 import { closeStaleRecordings } from "@/lib/video";
 import { roomDeletable, roomLinkStatus, roomNeverHappened } from "@/lib/video-core";
 import { cancelRoomAction, deleteRoomAction, deleteUnusedRoomsAction } from "./actions";
-import { NewRoomForm, RenewLink } from "./invite";
+import { NewRoomForm, ReminderButtons, RenewLink, RescheduleForm } from "./invite";
+import { confirmationLabel, untilText } from "@/lib/video-sched";
 
 export const metadata: Metadata = { title: "Citas en video" };
 export const dynamic = "force-dynamic";
@@ -78,10 +79,16 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                     <tr key={r.id}>
                       <td>
                         <div className="font-medium">{r.title}</div>
-                        <div className="text-xs text-ink-500">{r.scheduledAt ? `Programada ${formatDateTime(r.scheduledAt)}` : `Creada ${formatDateTime(r.createdAt)}`}</div>
+                        <div className="text-xs text-ink-500">{r.scheduledAt ? `Programada ${formatDateTime(r.scheduledAt)} · ${r.durationMinutes} min${r.status === "abierta" ? ` · ${untilText(r.scheduledAt, now)}` : ""}` : `Creada ${formatDateTime(r.createdAt)}`}</div>
+                        {r.scheduledAt && r.status === "abierta" && (
+                          <div className="mt-1" data-testid={`confirmacion-${r.id}`}>
+                            {r.guestConfirmation === "confirmada" ? <span className="badge-green">{confirmationLabel(r.guestConfirmation)}</span> : r.guestConfirmation === "otra_hora" ? <span className="badge-amber">{confirmationLabel(r.guestConfirmation)}</span> : <span className="badge-gray">{confirmationLabel(r.guestConfirmation)}</span>}
+                            {r.guestConfirmation === "otra_hora" && r.guestNote && <span className="ml-2 text-xs text-ink-600">«{r.guestNote}»</span>}
+                          </div>
+                        )}
                       </td>
                       <td>
-                        {st === "activo" ? <span className="badge-green">Abierta</span> : st === "finalizada" ? <span className="badge-gray">Terminada</span> : st === "cancelada" ? <span className="badge-gray">Cancelada</span> : <span className="badge-amber">Enlace {st}</span>}
+                        {st === "activo" ? <span className="badge-green">Abierta</span> : st === "aun_no" ? <span className="badge-gray">Programada</span> : st === "finalizada" ? <span className="badge-gray">Terminada</span> : st === "cancelada" ? <span className="badge-gray">Cancelada</span> : <span className="badge-amber">Enlace {st}</span>}
                       </td>
                       <td>{r.guestName ?? <span className="text-ink-500">—</span>}</td>
                       <td>
@@ -113,6 +120,8 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                             {/* <a> y no <Link>: la política de permisos (cámara) es del documento, y solo una carga completa recibe la de la sala. */}
                             <a href={`/video/${r.id}`} className="btn-primary btn-sm">Entrar</a>
                             <RenewLink roomId={r.id} />
+                            {r.scheduledAt && !r.startedAt && <RescheduleForm roomId={r.id} minutes={r.durationMinutes} />}
+                            {r.scheduledAt && !r.startedAt && <ReminderButtons roomId={r.id} dayDone={!!r.reminderDayAt} hourDone={!!r.reminderHourAt} />}
                             <form action={cancelRoomAction.bind(null, r.id)}>
                               <ConfirmButton message="¿Cancelar esta cita? El enlace dejará de funcionar." className="btn-ghost btn-sm text-red-700">
                                 Cancelar

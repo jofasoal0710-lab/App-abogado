@@ -3,19 +3,33 @@
 import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { events, videoRecordings, videoRooms, type VideoRoom } from "@/db/schema";
+import { clients, events, matters, timeEntries, videoRecordings, videoRooms, type VideoRoom } from "@/db/schema";
 import { getAccessibleMatter } from "@/lib/access";
 import { str } from "@/lib/actions";
+import { config } from "@/lib/config";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { decryptSecret, encryptSecret } from "@/lib/mfa";
 import { can } from "@/lib/permissions";
 import { getReminderConfig } from "@/lib/reminders/config";
 import { logSecurityEvent, requestMeta } from "@/lib/security-log";
 import { endRoom } from "@/lib/video";
+import { callMinutes, callWindow, formatWhen, inviteText, reminderText, summaryText, waLink, type InviteInput } from "@/lib/video-sched";
+import { todayISO } from "@/lib/dates";
 import { linkHours, roomDeletable, roomNeverHappened } from "@/lib/video-core";
 import { hashRoomToken, newRoomToken } from "@/lib/video-token";
 
-export type VideoLinkState = { error?: string; link?: string; roomId?: number; hours?: number } | undefined;
+export type VideoLinkState = {
+  error?: string;
+  link?: string;
+  roomId?: number;
+  hours?: number;
+  /** Mensaje de invitación listo para enviar, y el enlace de WhatsApp que lo abre (con el teléfono del cliente si se conoce). */
+  message?: string;
+  waHref?: string;
+  /** Texto de «cuándo» para mostrar (solo si la cita está programada). */
+  when?: string;
+  hasPhone?: boolean;
+} | undefined;
 
 const DENIED = "No tienes permiso para hacer citas en video en este expediente.";
 
@@ -35,6 +49,25 @@ function parseWhen(value: string): Date | null | undefined {
   return Number.isNaN(d.getTime()) || d.getFullYear() < 2000 || d.getFullYear() > 2100 ? undefined : d;
 }
 
+/** Cliente del expediente: nombre para saludar (solo personas físicas: el primer nombre) y teléfono para el WhatsApp. */
+async function guestOf(matterId: number): Promise<{ greet: string | null; phone: string | null; name: string | null }> {
+  const [row] = await db.select({ name: clients.name, type: clients.type, phone: clients.phone }).from(matters).innerJoin(clients, eq(clients.id, matters.clientId)).where(eq(matters.id, matterId)).limit(1);
+  if (!row) return { greet: null, phone: null, name: null };
+  const first = row.type === "persona" ? row.name.trim().split(/\s+/)[0] : "";
+  return { greet: first || null, phone: row.phone, name: row.name };
+}
+
+/** Todo lo que la abogada necesita para invitar: el texto, el WhatsApp y el enlace. */
+async function inviteFor(room: Pick<VideoRoom, "matterId" | "scheduledAt" | "durationMinutes">, hostName: string, token: string, kind: "invitacion" | "dia" | "hora" = "invitacion") {
+  const g = await guestOf(room.matterId);
+  const link = linkFor(token);
+  const o: InviteInput = { guest: g.greet, lawyer: hostName, firm: config.firmName, startsAt: room.scheduledAt, minutes: room.durationMinutes, link };
+  const message = kind === "invitacion" ? inviteText(o) : reminderText(kind, o);
+  return { link, message, waHref: waLink(message, g.phone), hasPhone: !!g.phone };
+}
+
+const publicWhen = (d: Date | null) => (d ? formatWhen(d) : undefined);
+
 /** Crea la sala y el enlace del cliente. En la base de datos queda su hash (para validarlo) y el token cifrado (para que la abogada pueda volver a verlo durante la cita). */
 export async function createRoomAction(matterId: number, _prev: VideoLinkState, formData: FormData): Promise<VideoLinkState> {
   const h = await host(matterId);
@@ -42,22 +75,52 @@ export async function createRoomAction(matterId: number, _prev: VideoLinkState, 
   const title = str(formData, "title").trim().slice(0, 120) || "Cita en video";
   const when = parseWhen(str(formData, "scheduledAt"));
   if (when === undefined) return { error: "La fecha y hora de la cita no son válidas." };
+  if (when && when.getTime() < Date.now() - 5 * 60_000) return { error: "La fecha y hora de la cita ya pasaron. Elija una futura o deje el campo vacío para una cita inmediata." };
+  const minutes = callMinutes(str(formData, "minutes"));
+  if (minutes === null) return { error: "La duración debe ser de 5 a 240 minutos." };
   const hours = linkHours(str(formData, "hours"));
   if (hours === null) return { error: "La validez del enlace debe ser de 1 a 168 horas (7 días)." };
 
+  // Cita programada: el enlace abre 15 min antes y caduca poco después de que termine. Inmediata: vale «hours» horas desde ahora.
+  const win = when ? callWindow(when, minutes) : null;
   const token = newRoomToken();
   const [room] = await db
     .insert(videoRooms)
-    .values({ matterId, createdById: h.user.id, title, scheduledAt: when, tokenHash: hashRoomToken(token), tokenEnc: encryptSecret(token), linkExpiresAt: new Date(Date.now() + hours * 3600_000) })
-    .returning({ id: videoRooms.id });
-  // Si se programó, queda también en la agenda del expediente (sin el enlace: este solo lo ve quien lo crea).
+    .values({
+      matterId,
+      createdById: h.user.id,
+      title,
+      scheduledAt: when,
+      durationMinutes: minutes,
+      linkOpensAt: win?.opensAt ?? null,
+      tokenHash: hashRoomToken(token),
+      tokenEnc: encryptSecret(token),
+      linkExpiresAt: win ? win.expiresAt : new Date(Date.now() + hours * 3600_000),
+    })
+    .returning();
+  // Si se programó, queda en la agenda del expediente con el enlace PARA LA ABOGADA (el del cliente no se guarda en la agenda).
   if (when) {
-    await db.insert(events).values({ matterId, kind: "reunion", title: `${title} (video)`, startsAt: when, assignedId: h.user.id, createdById: h.user.id, notes: `Cita en video. Entrar desde Expedientes › ${h.matter.number} › Cita en video.` });
+    const [ev] = await db
+      .insert(events)
+      .values({
+        matterId,
+        kind: "reunion",
+        title: `${title} (video)`,
+        startsAt: when,
+        endsAt: new Date(when.getTime() + minutes * 60_000),
+        meetingUrl: `${getReminderConfig().appUrl.replace(/\/$/, "")}/video/${room.id}`,
+        assignedId: h.user.id,
+        createdById: h.user.id,
+        notes: `Cita en video de ${minutes} min. Entre a la sala con el enlace de este evento.`,
+      })
+      .returning({ id: events.id });
+    await db.update(videoRooms).set({ eventId: ev.id }).where(eq(videoRooms.id, room.id));
   }
+  const inv = await inviteFor(room, h.user.name, token);
   const { ip } = await requestMeta();
-  await logSecurityEvent("video_sala_creada", { actorId: h.user.id, ip, detail: `Cita #${room.id} · expediente ${h.matter.number} · enlace ${hours} h` });
+  await logSecurityEvent("video_sala_creada", { actorId: h.user.id, ip, detail: `Cita #${room.id} · expediente ${h.matter.number} · ${when ? `programada, ${minutes} min` : `inmediata, enlace ${hours} h`}` });
   revalidatePath(`/expedientes/${matterId}/video`);
-  return { link: linkFor(token), roomId: room.id, hours };
+  return { ...inv, roomId: room.id, hours, when: publicWhen(when) };
 }
 
 /** Nuevo enlace para una cita abierta: el anterior deja de funcionar. */
@@ -69,14 +132,73 @@ export async function renewLinkAction(roomId: number, _prev: VideoLinkState, for
   const hours = linkHours(str(formData, "hours"));
   if (hours === null) return { error: "La validez del enlace debe ser de 1 a 168 horas (7 días)." };
   const token = newRoomToken();
+  // Programada y todavía por venir: el enlace nuevo conserva la ventana de la cita. Si no, vale «hours» horas desde ahora.
+  const win = room.scheduledAt ? callWindow(room.scheduledAt, room.durationMinutes) : null;
+  const keep = !!win && win.expiresAt.getTime() > Date.now() + 3600_000;
   await db
     .update(videoRooms)
-    .set({ tokenHash: hashRoomToken(token), tokenEnc: encryptSecret(token), linkExpiresAt: new Date(Date.now() + hours * 3600_000), linkRevokedAt: null, guestPeerId: null, guestSeenAt: null })
+    .set({
+      tokenHash: hashRoomToken(token),
+      tokenEnc: encryptSecret(token),
+      linkExpiresAt: keep ? win!.expiresAt : new Date(Date.now() + hours * 3600_000),
+      linkOpensAt: keep ? win!.opensAt : null,
+      linkRevokedAt: null,
+      guestPeerId: null,
+      guestSeenAt: null,
+    })
     .where(and(eq(videoRooms.id, roomId), eq(videoRooms.status, "abierta")));
+  const inv = await inviteFor(room, h.user.name, token);
   const { ip } = await requestMeta();
-  await logSecurityEvent("video_enlace_nuevo", { actorId: h.user.id, ip, detail: `Cita #${roomId} · enlace ${hours} h` });
+  await logSecurityEvent("video_enlace_nuevo", { actorId: h.user.id, ip, detail: `Cita #${roomId} · enlace ${keep ? "con la ventana de la cita" : `${hours} h`}` });
   revalidatePath(`/expedientes/${room.matterId}/video`);
-  return { link: linkFor(token), roomId, hours };
+  return { ...inv, roomId, hours, when: publicWhen(room.scheduledAt) };
+}
+
+/** Mueve una cita programada a otra hora: el enlace del cliente sigue siendo el mismo, y la agenda se actualiza. */
+export async function rescheduleRoomAction(roomId: number, _prev: VideoLinkState, formData: FormData): Promise<VideoLinkState> {
+  const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h) return { error: DENIED };
+  if (room.status !== "abierta") return { error: "Esta cita ya terminó." };
+  if (room.startedAt) return { error: "Esta cita ya empezó." };
+  const when = parseWhen(str(formData, "scheduledAt"));
+  if (!when) return { error: "Indique la nueva fecha y hora." };
+  if (when.getTime() < Date.now() - 5 * 60_000) return { error: "La nueva hora ya pasó." };
+  const minutes = callMinutes(str(formData, "minutes") || String(room.durationMinutes));
+  if (minutes === null) return { error: "La duración debe ser de 5 a 240 minutos." };
+  const win = callWindow(when, minutes);
+  await db
+    .update(videoRooms)
+    .set({ scheduledAt: when, durationMinutes: minutes, linkOpensAt: win.opensAt, linkExpiresAt: win.expiresAt, linkRevokedAt: null, guestConfirmation: "pendiente", guestConfirmedAt: null, guestNote: null, reminderDayAt: null, reminderHourAt: null })
+    .where(and(eq(videoRooms.id, roomId), eq(videoRooms.status, "abierta")));
+  if (room.eventId) await db.update(events).set({ startsAt: when, endsAt: new Date(when.getTime() + minutes * 60_000) }).where(and(eq(events.id, room.eventId), eq(events.status, "pendiente")));
+  else {
+    const [ev] = await db.insert(events).values({ matterId: room.matterId, kind: "reunion", title: `${room.title} (video)`, startsAt: when, endsAt: new Date(when.getTime() + minutes * 60_000), meetingUrl: `${getReminderConfig().appUrl.replace(/\/$/, "")}/video/${room.id}`, assignedId: h.user.id, createdById: h.user.id }).returning({ id: events.id });
+    await db.update(videoRooms).set({ eventId: ev.id }).where(eq(videoRooms.id, roomId));
+  }
+  const token = room.tokenEnc ? decryptSecret(room.tokenEnc) : null;
+  const { ip } = await requestMeta();
+  await logSecurityEvent("video_cita_reprogramada", { actorId: h.user.id, ip, detail: `Cita #${roomId} · expediente ${h.matter.number}` });
+  revalidatePath(`/expedientes/${room.matterId}/video`);
+  if (!token) return { roomId, when: formatWhen(when) };
+  const inv = await inviteFor({ ...room, scheduledAt: when, durationMinutes: minutes }, h.user.name, token);
+  const message = `Hola, le escribe ${h.user.name}. Cambiamos la hora de nuestra cita en video.\n${inv.message.split("\n").slice(1).join("\n")}`;
+  const g = await guestOf(room.matterId);
+  return { ...inv, message, waHref: waLink(message, g.phone), roomId, when: formatWhen(when) };
+}
+
+/** Texto del recordatorio para el cliente (día antes o una hora antes). Queda anotado que ya se preparó. */
+export async function reminderMessageAction(roomId: number, kind: "dia" | "hora"): Promise<{ message?: string; waHref?: string; error?: string }> {
+  const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h) return { error: DENIED };
+  if (room.status !== "abierta" || !room.scheduledAt) return { error: "Esta cita no está programada." };
+  const token = room.tokenEnc ? decryptSecret(room.tokenEnc) : null;
+  if (!token) return { error: "Genere un enlace nuevo para esta cita antes de enviar el recordatorio." };
+  const inv = await inviteFor(room, h.user.name, token, kind);
+  await db.update(videoRooms).set(kind === "dia" ? { reminderDayAt: new Date() } : { reminderHourAt: new Date() }).where(eq(videoRooms.id, roomId));
+  revalidatePath(`/expedientes/${room.matterId}/video`);
+  return { message: inv.message, waHref: inv.waHref };
 }
 
 /** Cancela una cita que no llegó a hacerse (o la cierra si quedó abierta). */
@@ -85,6 +207,7 @@ export async function cancelRoomAction(roomId: number): Promise<void> {
   const h = room ? await host(room.matterId) : null;
   if (!room || !h || room.status !== "abierta") return;
   await endRoom(room, h.user, room.startedAt ? "finalizada" : "cancelada");
+  if (!room.startedAt && room.eventId) await db.delete(events).where(and(eq(events.id, room.eventId), eq(events.status, "pendiente")));
   const { ip } = await requestMeta();
   await logSecurityEvent("video_cita_cancelada", { actorId: h.user.id, ip, detail: `Cita #${roomId} · expediente ${h.matter.number}` });
   revalidatePath(`/expedientes/${room.matterId}/video`);
@@ -118,10 +241,10 @@ async function savedRecordingCounts(roomIds: number[]): Promise<Map<number, numb
 /** Quita una cita de la lista (y de la agenda, si se programó y no se hizo). Se conserva toda cita con grabación. */
 async function removeRooms(rooms: VideoRoom[]): Promise<void> {
   if (!rooms.length) return;
-  // La entrada de la agenda que creó «programar la cita» (mismo título, fecha y autor): si no se hizo, no debe quedar.
   for (const r of rooms) {
-    if (!r.scheduledAt || !r.createdById) continue;
-    await db.delete(events).where(and(eq(events.matterId, r.matterId), eq(events.kind, "reunion"), eq(events.title, `${r.title} (video)`), eq(events.startsAt, r.scheduledAt), eq(events.createdById, r.createdById), eq(events.status, "pendiente")));
+    // Evento de la agenda creado al programar la cita. Las citas anteriores a esto se reconocen por título, fecha y autor.
+    if (r.eventId) await db.delete(events).where(and(eq(events.id, r.eventId), eq(events.status, "pendiente")));
+    else if (r.scheduledAt && r.createdById) await db.delete(events).where(and(eq(events.matterId, r.matterId), eq(events.kind, "reunion"), eq(events.title, `${r.title} (video)`), eq(events.startsAt, r.scheduledAt), eq(events.createdById, r.createdById), eq(events.status, "pendiente")));
   }
   await db.delete(videoRooms).where(inArray(videoRooms.id, rooms.map((r) => r.id)));
 }
@@ -151,4 +274,73 @@ export async function deleteUnusedRoomsAction(matterId: number): Promise<void> {
   const { ip } = await requestMeta();
   await logSecurityEvent("video_cita_eliminada", { actorId: h.user.id, ip, detail: `${gone.length} citas sin hacer · expediente ${h.matter.number}` });
   revalidatePath(`/expedientes/${matterId}/video`);
+}
+
+
+const NOTES_MAX = 8000;
+
+/** Notas de la abogada durante la cita (se guardan solas mientras escribe). Al terminar la cita pasan a una nota del expediente. */
+export async function saveRoomNotesAction(roomId: number, text: string): Promise<{ ok: boolean }> {
+  const [room] = await db.select({ id: videoRooms.id, matterId: videoRooms.matterId, status: videoRooms.status }).from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h || room.status !== "abierta") return { ok: false };
+  await db.update(videoRooms).set({ notes: String(text ?? "").slice(0, NOTES_MAX) || null }).where(eq(videoRooms.id, roomId));
+  return { ok: true };
+}
+
+/** La abogada pide silenciar el micrófono del cliente: su navegador lo apaga una vez y él puede volver a activarlo. */
+export async function muteGuestAction(roomId: number): Promise<{ ok: boolean }> {
+  const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h || room.status !== "abierta") return { ok: false };
+  await db.update(videoRooms).set({ muteGuestAt: new Date() }).where(eq(videoRooms.id, roomId));
+  return { ok: true };
+}
+
+export type EndSummary = {
+  minutes: number;
+  matterId: number;
+  matterNumber: string;
+  summary: string;
+  waHref: string;
+  hasPhone: boolean;
+  logged: boolean;
+  description: string;
+};
+
+/** Lo que se ofrece al terminar la cita: registrar las horas y un resumen para el cliente a partir de las notas. */
+export async function endSummaryAction(roomId: number): Promise<EndSummary | null> {
+  const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h || room.status !== "finalizada" || !room.startedAt || !room.endedAt) return null;
+  const minutes = Math.max(1, Math.round((room.endedAt.getTime() - room.startedAt.getTime()) / 60_000));
+  const g = await guestOf(room.matterId);
+  const summary = summaryText({ guest: g.greet, lawyer: h.user.name, firm: config.firmName, when: room.startedAt, notes: room.notes ?? "" });
+  return { minutes, matterId: room.matterId, matterNumber: h.matter.number, summary, waHref: waLink(summary, g.phone), hasPhone: !!g.phone, logged: !!room.timeEntryId, description: `Cita en video con ${room.guestName ?? g.name ?? "el cliente"}` };
+}
+
+/** Registra los minutos de la cita como horas del expediente (una sola vez por cita). */
+export async function logRoomHoursAction(roomId: number, minutes: number, description: string, billable: boolean): Promise<{ ok?: string; error?: string }> {
+  const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h || room.status !== "finalizada") return { error: DENIED };
+  if (room.timeEntryId) return { error: "Las horas de esta cita ya se registraron." };
+  const mins = Math.round(Number(minutes));
+  if (!Number.isInteger(mins) || mins < 1 || mins > 24 * 60) return { error: "La duración debe ser de 1 minuto a 24 horas." };
+  const desc = String(description ?? "").trim().slice(0, 1000);
+  if (desc.length < 3) return { error: "Describa el trabajo realizado." };
+  // Misma tarifa que al registrar horas a mano: la del expediente si cobra por horas con tarifa propia; si no, la de la abogada.
+  const rate = h.matter.billingType === "por_horas" && h.matter.hourlyRateCents ? h.matter.hourlyRateCents : h.user.hourlyRateCents;
+  const [entry] = await db.insert(timeEntries).values({ matterId: room.matterId, userId: h.user.id, workedOn: todayISO(), minutes: mins, description: desc, rateCents: rate ?? 0, billable }).returning({ id: timeEntries.id });
+  // Si dos pestañas lo registran a la vez, solo una gana: la otra deshace su entrada.
+  const won = await db.update(videoRooms).set({ timeEntryId: entry.id }).where(and(eq(videoRooms.id, roomId), isNull(videoRooms.timeEntryId))).returning({ id: videoRooms.id });
+  if (!won[0]) {
+    await db.delete(timeEntries).where(eq(timeEntries.id, entry.id));
+    return { error: "Las horas de esta cita ya se registraron." };
+  }
+  const { ip } = await requestMeta();
+  await logSecurityEvent("video_horas_registradas", { actorId: h.user.id, ip, detail: `Cita #${roomId} · expediente ${h.matter.number} · ${mins} min` });
+  revalidatePath("/horas");
+  revalidatePath(`/expedientes/${room.matterId}`);
+  return { ok: "Horas registradas." };
 }

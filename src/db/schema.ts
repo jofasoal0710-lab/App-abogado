@@ -1430,6 +1430,24 @@ export const videoRooms = pgTable(
     presentingSince: timestamp("presenting_since", { withTimezone: true }),
     /** Desde cuándo la abogada presenta el expediente (pantalla) al cliente; null = no presenta. */
     sharingSince: timestamp("sharing_since", { withTimezone: true }),
+    /** Duración prevista (minutos) y desde cuándo abre el enlace del cliente (null = desde que se crea). */
+    durationMinutes: integer("duration_minutes").notNull().default(30),
+    linkOpensAt: timestamp("link_opens_at", { withTimezone: true }),
+    /** Evento de la agenda que se creó al programar la cita (para moverlo o quitarlo con ella). */
+    eventId: integer("event_id").references(() => events.id, { onDelete: "set null" }),
+    /** pendiente | confirmada | otra_hora: lo que respondió el cliente desde su enlace. */
+    guestConfirmation: text("guest_confirmation").notNull().default("pendiente"),
+    guestConfirmedAt: timestamp("guest_confirmed_at", { withTimezone: true }),
+    guestNote: text("guest_note"),
+    /** Recordatorios que la abogada ya envió al cliente (el día antes y una hora antes). */
+    reminderDayAt: timestamp("reminder_day_at", { withTimezone: true }),
+    reminderHourAt: timestamp("reminder_hour_at", { withTimezone: true }),
+    /** Notas de la abogada durante la cita; al terminar quedan en el expediente. */
+    notes: text(),
+    /** La abogada pidió silenciar el micrófono del cliente (el navegador del cliente lo aplica una vez). */
+    muteGuestAt: timestamp("mute_guest_at", { withTimezone: true }),
+    /** Horas registradas desde esta cita (para no registrarlas dos veces). */
+    timeEntryId: integer("time_entry_id").references(() => timeEntries.id, { onDelete: "set null" }),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

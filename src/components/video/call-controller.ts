@@ -8,6 +8,7 @@
  *    deja de grabar en cuanto deja de permitirlo;
  *  - cada oferta de conexión nueva rehace la conexión desde cero en los dos lados (más simple y robusto).
  */
+import { connectionQuality, weakConnection, type Quality } from "@/lib/video-sched";
 import {
   RECORDER_AUDIO_BPS,
   RECORDER_TIMESLICE_MS,
@@ -31,6 +32,8 @@ export type View = {
   hostPresent: boolean;
   startedAt: string | null;
   linkActive: boolean;
+  /** Cuándo la abogada pidió silenciar al cliente (el navegador del cliente lo aplica una sola vez). */
+  muteGuestAt?: string | null;
   now: string;
 };
 type Signal = { id: number; kind: string; payload: string };
@@ -62,6 +65,11 @@ export type Snapshot = {
   remoteVer: number;
   /** Este navegador (la abogada) está enviando la pantalla del expediente. */
   sharing: boolean;
+  /** La conexión viene débil en las últimas muestras (se avisa para apagar la cámara y salvar el audio). */
+  weak: boolean;
+  /** Este aparato permite desenfocar el fondo de la cámara, y si está activado. */
+  blurSupported: boolean;
+  blurOn: boolean;
 };
 
 type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string; cleanup: () => void };
@@ -74,6 +82,16 @@ function mediaErrorMessage(e: unknown): string {
   if (name === "NotFoundError" || name === "OverconstrainedError") return "No se encontró una cámara o un micrófono. Conéctelo y vuelva a intentarlo.";
   if (name === "NotReadableError") return "La cámara o el micrófono están siendo usados por otra aplicación. Ciérrela y vuelva a intentarlo.";
   return "No se pudo activar la cámara y el micrófono.";
+}
+
+/** ¿Ofrece este aparato desenfocar el fondo (restricción «backgroundBlur» del navegador)? */
+function blurCapable(t: MediaStreamTrack | undefined): boolean {
+  try {
+    const caps = t?.getCapabilities?.() as { backgroundBlur?: boolean[] } | undefined;
+    return Array.isArray(caps?.backgroundBlur) && caps.backgroundBlur.includes(true);
+  } catch {
+    return false;
+  }
 }
 
 const INITIAL: Snapshot = {
@@ -96,6 +114,9 @@ const INITIAL: Snapshot = {
   skewMs: 0,
   localVer: 0,
   remoteVer: 0,
+  weak: false,
+  blurSupported: false,
+  blurOn: false,
 };
 
 export class CallController {
@@ -123,6 +144,12 @@ export class CallController {
   private polling = false;
   private after = 0;
   private fails = 0;
+  private qTimer: ReturnType<typeof setInterval> | undefined;
+  private qRecent: Quality[] = [];
+  private muteSeen: string | null = null;
+  private muteReady = false;
+  /** La abogada que vuelve a una cita en curso (recargó la página) manda ella la oferta: el cliente no tiene por qué pedirla. */
+  private returnOffered = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -206,6 +233,8 @@ export class CallController {
         micOn: stream.getAudioTracks()[0]?.enabled ?? false,
         camOn: stream.getVideoTracks()[0]?.enabled ?? false,
         hasLocal: true,
+        blurSupported: blurCapable(stream.getVideoTracks()[0]),
+        blurOn: false,
         localVer: this.snap.localVer + 1,
         notice: stream.getVideoTracks().length === 0 ? { text: "No se detectó cámara: entrará solo con audio." } : this.snap.notice,
       });
@@ -222,6 +251,19 @@ export class CallController {
     if (!t) return;
     t.enabled = !t.enabled;
     this.set(kind === "audio" ? { micOn: t.enabled } : { camOn: t.enabled });
+  }
+
+  /** Desenfocar el fondo con la función del propio navegador (solo donde el aparato la ofrece). */
+  async toggleBlur() {
+    const t = this.localStream?.getVideoTracks()[0];
+    if (!t || !blurCapable(t)) return;
+    const want = !this.snap.blurOn;
+    try {
+      await t.applyConstraints({ advanced: [{ backgroundBlur: want } as MediaTrackConstraintSet] });
+      this.set({ blurOn: want });
+    } catch {
+      this.set({ blurSupported: false, blurOn: false, notice: { text: "Este aparato no permite desenfocar el fondo." } });
+    }
   }
 
   async switchDevice(kind: "audio" | "video", deviceId: string) {
@@ -247,6 +289,7 @@ export class CallController {
     const pc = this.pc;
     this.pc = null;
     this.pendingIce = [];
+    this.stopQuality();
     if (pc) {
       pc.onicecandidate = null;
       pc.ontrack = null;
@@ -296,6 +339,7 @@ export class CallController {
       if (this.pc !== pc) return;
       if (pc.connectionState === "connected") {
         this.retries = 0;
+        this.startQuality(pc);
         this.set({ conn: "connected", gaveUp: false, remoteHasVideo: (this.remoteStream?.getVideoTracks().length ?? 0) > 0, remoteVer: this.snap.remoteVer + 1 });
       } else if (pc.connectionState === "failed") {
         this.set({ conn: "failed" });
@@ -355,6 +399,8 @@ export class CallController {
   }
 
   private async startOffer() {
+    // Lo que el cliente mandó para una oferta anterior (respuesta, candidatos) ya no sirve para esta.
+    this.pendingIce = [];
     const pc = await this.newPc();
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
@@ -369,11 +415,15 @@ export class CallController {
   private async handleSignals(signals: Signal[]) {
     // Varias señales «hello» acumuladas (el cliente recargó): basta con atender la última.
     const lastHello = [...signals].reverse().find((s) => s.kind === "hello");
+    let fresh = false;
     for (const s of signals) {
       try {
+        // Tras ofrecer de nuevo, lo que quedaba de la negociación anterior en este mismo lote se descarta.
+        if (fresh && this.side === "host" && (s.kind === "answer" || s.kind === "ice")) continue;
         const data = JSON.parse(s.payload);
         if (s.kind === "hello" && this.side === "host" && s === lastHello) {
           await this.startOffer();
+          fresh = true;
         } else if (s.kind === "offer" && this.side === "guest") {
           const pc = await this.newPc();
           await pc.setRemoteDescription(data);
@@ -431,7 +481,12 @@ export class CallController {
         const signals = (r.data.signals as Signal[]) ?? [];
         if (signals.length) this.after = signals[signals.length - 1].id;
         this.set({ view: st, netErr: false, skewMs: new Date(st.now).getTime() - Date.now() });
+        this.applyGuestMute(st);
         await this.handleSignals(signals);
+        if (this.side === "host" && !this.pc && !this.returnOffered && st.guestPresent && st.status === "abierta") {
+          this.returnOffered = true;
+          await this.startOffer();
+        }
         if (this.side === "host") await this.reconcileRecording(st);
       } else if (++this.fails >= 3) this.set({ netErr: true });
     } catch {
@@ -676,7 +731,68 @@ export class CallController {
     await this.api("terminar", { method: "POST", body: {} });
     this.finish("ended");
     this.set({ busy: false });
-    if (this.endHref) window.location.assign(this.endHref);
+    // La abogada se queda en la pantalla de cierre (horas y resumen); desde ahí vuelve al expediente.
+  }
+
+  /** La abogada pidió silenciar al cliente: se apaga su micrófono una sola vez (lo que ya estaba pedido al entrar se ignora). */
+  private applyGuestMute(v: View) {
+    if (this.side !== "guest") return;
+    const m = v.muteGuestAt ?? null;
+    if (!this.muteReady) {
+      this.muteSeen = m;
+      this.muteReady = true;
+      return;
+    }
+    if (m && m !== this.muteSeen) {
+      this.muteSeen = m;
+      const t = this.localStream?.getAudioTracks()[0];
+      if (t?.enabled) {
+        t.enabled = false;
+        this.set({ micOn: false, notice: { text: "La abogada silenció su micrófono. Cuando quiera hablar, toque «Activar micrófono»." } });
+      }
+    }
+  }
+
+  /** Mide la conexión cada pocos segundos (pérdida de paquetes, demora y variación) y avisa si viene débil. */
+  private startQuality(pc: RTCPeerConnection) {
+    this.stopQuality();
+    let prevRecv = 0;
+    let prevLost = 0;
+    this.qTimer = setInterval(async () => {
+      if (this.pc !== pc) return;
+      try {
+        const stats = await pc.getStats();
+        let recv = 0;
+        let lost = 0;
+        let jitter: number | null = null;
+        let rtt: number | null = null;
+        stats.forEach((s: Record<string, unknown>) => {
+          if (s.type === "inbound-rtp" && !s.isRemote) {
+            recv += Number(s.packetsReceived ?? 0);
+            lost += Math.max(0, Number(s.packetsLost ?? 0));
+            if (typeof s.jitter === "number") jitter = Math.max(jitter ?? 0, s.jitter * 1000);
+          }
+          if (s.type === "candidate-pair" && (s.nominated || s.state === "succeeded") && typeof s.currentRoundTripTime === "number") rtt = s.currentRoundTripTime * 1000;
+        });
+        const dRecv = Math.max(0, recv - prevRecv);
+        const dLost = Math.max(0, lost - prevLost);
+        prevRecv = recv;
+        prevLost = lost;
+        const total = dRecv + dLost;
+        this.qRecent = [...this.qRecent, connectionQuality({ lossPct: total > 0 ? (dLost * 100) / total : 0, rttMs: rtt, jitterMs: jitter })].slice(-4);
+        const weak = weakConnection(this.qRecent);
+        if (weak !== this.snap.weak) this.set({ weak });
+      } catch {
+        /* sin estadísticas en este navegador: no se avisa */
+      }
+    }, 4000);
+  }
+
+  private stopQuality() {
+    clearInterval(this.qTimer);
+    this.qTimer = undefined;
+    this.qRecent = [];
+    if (this.snap.weak) this.set({ weak: false });
   }
 
   dispose() {
