@@ -11,6 +11,8 @@ import {
   formatDuration,
   guestMayEnter,
   guestSlotFree,
+  roomDeletable,
+  roomNeverHappened,
   isSignalKind,
   linkHours,
   looksLikeRoomToken,
@@ -230,5 +232,30 @@ describe("grabación", () => {
     const d = new Date("2026-12-19T20:30:00Z"); // 14:30 en Costa Rica (UTC-6)
     expect(recordingDocName("EXP-2026-0001", d, 1, "webm")).toBe("Cita en video EXP-2026-0001 2026-12-19 14-30.webm");
     expect(recordingDocName("EXP-2026-0001", d, 2, "mp4")).toBe("Cita en video EXP-2026-0001 2026-12-19 14-30 (parte 2).mp4");
+  });
+});
+
+describe("roomDeletable / roomNeverHappened", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+  const ago = (s: number) => new Date(now.getTime() - s * 1000);
+  const room = (o: Partial<{ status: string; hostSeenAt: Date | null; guestSeenAt: Date | null }> = {}) => ({ status: "finalizada", hostSeenAt: null, guestSeenAt: null, ...o });
+  it("con grabación guardada nunca se puede eliminar", () => {
+    expect(roomDeletable(room(), 1, now)).toBe(false);
+  });
+  it("una cita terminada o cancelada sin grabación sí", () => {
+    expect(roomDeletable(room({ status: "finalizada" }), 0, now)).toBe(true);
+    expect(roomDeletable(room({ status: "cancelada" }), 0, now)).toBe(true);
+  });
+  it("una abierta en uso ahora no; una abierta abandonada sí", () => {
+    expect(roomDeletable(room({ status: "abierta", hostSeenAt: ago(5) }), 0, now)).toBe(false);
+    expect(roomDeletable(room({ status: "abierta", guestSeenAt: ago(10) }), 0, now)).toBe(false);
+    expect(roomDeletable(room({ status: "abierta", hostSeenAt: ago(300), guestSeenAt: ago(300) }), 0, now)).toBe(true);
+    expect(roomDeletable(room({ status: "abierta" }), 0, now)).toBe(true);
+  });
+  it("«no se hizo»: sin cliente, sin inicio, sin grabación y no abierta", () => {
+    expect(roomNeverHappened({ status: "cancelada", guestName: null, startedAt: null }, 0)).toBe(true);
+    expect(roomNeverHappened({ status: "abierta", guestName: null, startedAt: null }, 0)).toBe(false);
+    expect(roomNeverHappened({ status: "finalizada", guestName: "Ana", startedAt: now }, 0)).toBe(false);
+    expect(roomNeverHappened({ status: "finalizada", guestName: null, startedAt: null }, 1)).toBe(false);
   });
 });

@@ -80,15 +80,18 @@ export function ConfirmButton({
   children,
   message,
   className = "btn-danger btn-sm",
+  testId,
 }: {
   children: React.ReactNode;
   message: string;
   className?: string;
+  testId?: string;
 }) {
   return (
     <button
       type="submit"
       className={className}
+      data-testid={testId}
       onClick={(e) => {
         if (!window.confirm(message)) e.preventDefault();
       }}

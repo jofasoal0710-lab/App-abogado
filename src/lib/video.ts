@@ -179,7 +179,7 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
   const endedAt = new Date();
   const claimed = await db
     .update(videoRooms)
-    .set({ status, endedAt, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, guestPeerId: null, guestSeenAt: null })
+    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, guestPeerId: null, guestSeenAt: null })
     .where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")))
     .returning();
   if (!claimed[0]) return;

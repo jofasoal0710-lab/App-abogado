@@ -1,0 +1,1 @@
+ALTER TABLE "video_rooms" ADD COLUMN "token_enc" text;

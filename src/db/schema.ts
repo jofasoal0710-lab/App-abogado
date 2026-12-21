@@ -1410,6 +1410,8 @@ export const videoRooms = pgTable(
     title: text().notNull().default("Cita en video"),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     tokenHash: text("token_hash").notNull().unique(),
+    /** El mismo token, cifrado (AES-256-GCM): permite que la abogada vuelva a ver el enlace durante la cita. Se borra al terminarla. */
+    tokenEnc: text("token_enc"),
     linkExpiresAt: timestamp("link_expires_at", { withTimezone: true }).notNull(),
     linkRevokedAt: timestamp("link_revoked_at", { withTimezone: true }),
     /** abierta | finalizada | cancelada */

@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Icon } from "@/components/icons";
+import { renewLinkAction, viewRoomLinkAction, type RoomLinkView } from "@/app/(app)/expedientes/[id]/video/actions";
+import { copyText } from "@/lib/clipboard";
 import { consentText, formatDuration } from "@/lib/video-core";
 import { presentationSrc, type Presenting } from "@/lib/video-present-core";
 import { formatBytes } from "@/lib/file-types";
@@ -138,12 +141,98 @@ function PresentPicker({ ctl, onClose }: { ctl: CallController; onClose: () => v
 }
 
 /** La pantalla de la cita (abogado y cliente): sala de espera con vista previa y sala con video, controles y consentimiento. */
+
+type LinkState = { loading: boolean; data: RoomLinkView | null; copied: "si" | "no" | null; busy: boolean };
+
+/** El enlace de la cita durante la llamada, por si el cliente lo perdió. Solo la abogada. */
+function InvitePanel({ roomId, clientHere, onClose }: { roomId: number; clientHere: boolean; onClose: () => void }) {
+  const [st, setSt] = useState<LinkState>({ loading: true, data: null, copied: null, busy: false });
+  useEffect(() => {
+    let live = true;
+    void viewRoomLinkAction(roomId)
+      .then((data) => live && setSt((v) => ({ ...v, loading: false, data })))
+      .catch(() => live && setSt((v) => ({ ...v, loading: false, data: { error: "No se pudo obtener el enlace. Intente de nuevo." } })));
+    return () => {
+      live = false;
+    };
+  }, [roomId]);
+  const d = st.data;
+  const link = d?.link;
+  const wa = link ? `https://wa.me/?text=${encodeURIComponent(`Hola, este es el enlace para nuestra cita en video: ${link}`)}` : null;
+  async function renew() {
+    if (clientHere && !window.confirm("El cliente está conectado. Si genera un enlace nuevo, el anterior deja de servir y tendrá que entrar de nuevo con el nuevo. ¿Continuar?")) return;
+    setSt((v) => ({ ...v, busy: true }));
+    const fd = new FormData();
+    fd.set("hours", "24");
+    const next = await renewLinkAction(roomId, undefined, fd).catch(() => undefined);
+    setSt((v) => ({ ...v, busy: false, copied: null, data: next?.link ? { link: next.link, expiresAt: new Date(Date.now() + (next.hours ?? 24) * 3600_000).toISOString() } : { error: next?.error ?? "No se pudo generar el enlace." } }));
+  }
+  return (
+    <div className="mt-3 rounded-2xl border border-ink-100 bg-surface p-4 text-sm" data-testid="panel-enlace" role="region" aria-label="Enlace de la cita">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-medium text-ink-900">
+          <Icon name="enlace" className="h-4 w-4" /> Enlace de la cita
+        </h2>
+        <button type="button" className="btn-ghost btn-sm tap" onClick={onClose} aria-label="Cerrar el enlace">
+          Cerrar
+        </button>
+      </div>
+      {st.loading && <p className="mt-2 text-ink-600">Cargando…</p>}
+      {link && (
+        <>
+          <p className="mt-1 text-xs text-ink-600">Envíeselo al cliente si lo perdió. {d?.expiresAt && <>Válido hasta {new Date(d.expiresAt).toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" })}.</>}</p>
+          <input readOnly value={link} className="input mt-2 font-mono text-xs" aria-label="Enlace para el cliente" onFocus={(e) => e.currentTarget.select()} data-testid="enlace-en-llamada" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-secondary btn-sm tap inline-flex items-center gap-2"
+              data-testid="copiar-enlace-llamada"
+              onClick={async () => {
+                const ok = await copyText(link);
+                setSt((v) => ({ ...v, copied: ok ? "si" : "no" }));
+              }}
+            >
+              <Icon name={st.copied === "si" ? "check" : "copiar"} className="h-4 w-4" />
+              {st.copied === "si" ? "Copiado" : st.copied === "no" ? "No se pudo copiar" : "Copiar enlace"}
+            </button>
+            <a className="btn-secondary btn-sm tap inline-flex items-center gap-2" href={wa!} target="_blank" rel="noopener noreferrer">
+              <Icon name="enviar" className="h-4 w-4" /> Enviar por WhatsApp
+            </a>
+          </div>
+        </>
+      )}
+      {(d?.expired || d?.missing) && (
+        <div className="mt-2">
+          <p className="text-ink-700">{d.expired ? "El enlace venció o fue revocado." : "Esta cita se creó antes de que se pudiera volver a ver el enlace."} Puede generar uno nuevo de 24 horas.</p>
+          <button type="button" className="btn-primary btn-sm tap mt-2 inline-flex items-center gap-2" onClick={() => void renew()} disabled={st.busy} data-testid="generar-enlace-llamada">
+            <Icon name="refrescar" className="h-4 w-4" /> {st.busy ? "Generando…" : "Generar enlace nuevo"}
+          </button>
+        </div>
+      )}
+      {d?.error && (
+        <p className="mt-2 text-red-700" role="alert">
+          {d.error}
+        </p>
+      )}
+      {link && (
+        <button type="button" className="btn-ghost btn-sm tap mt-3 inline-flex items-center gap-2" onClick={() => void renew()} disabled={st.busy} title="El enlace anterior deja de funcionar">
+          <Icon name="refrescar" className="h-4 w-4" /> {st.busy ? "Generando…" : "Generar enlace nuevo"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type Mirada = "ambos" | "cliente" | "yo";
+
 export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref }: VideoRoomProps) {
   const [ctl] = useState(() => new CallController(roomId, side, endHref));
   const snap = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot, ctl.getSnapshot);
   const [name, setName] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [picking, setPicking] = useState(false);
+  const [invite, setInvite] = useState(false);
+  const [mirada, setMirada] = useState<Mirada>("ambos");
   const lobbyVideo = useRef<HTMLVideoElement>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
   const remoteVideo = useRef<HTMLVideoElement>(null);
@@ -179,6 +268,8 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
   const callSecs = view?.startedAt ? (clock - new Date(view.startedAt).getTime()) / 1000 : 0;
   const text = consentText(firm, lawyerName);
   const otherName = side === "host" ? (view?.guestName ?? "el cliente") : lawyerName;
+  const otherLabel = otherName === "el cliente" ? "Cliente" : otherName;
+  const waitingFor = otherName === "el cliente" ? "al cliente" : otherName;
   const otherHere = side === "host" ? !!view?.guestPresent : !!view?.hostPresent;
   const recording = consent === "aceptado" || !!view?.recording;
 
@@ -311,7 +402,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </div>
         <div className="flex items-center gap-2">
           <span className={conn === "connected" ? "badge-green" : conn === "failed" ? "badge-red" : "badge-amber"} data-testid="estado-conexion">
-            {conn === "connected" ? "Conectados" : conn === "failed" ? "Sin conexión" : otherHere ? "Conectando…" : `Esperando a ${otherName}…`}
+            {conn === "connected" ? "Conectados" : conn === "failed" ? "Sin conexión" : otherHere ? "Conectando…" : `Esperando a ${waitingFor}…`}
           </span>
           {view?.startedAt && <span className="badge-gray">{formatDuration(callSecs)}</span>}
         </div>
@@ -346,71 +437,122 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         </p>
       )}
 
-      <div className={`relative mx-auto overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${view?.presenting ? "max-w-sm" : ""}`}>
-        <video ref={remoteVideo} autoPlay playsInline className="aspect-video w-full object-cover" data-testid="video-remoto" aria-label={`Video de ${otherName}`} />
-        {!snap.remoteHasVideo && (
+      <div className={`mx-auto mb-2 flex items-center justify-end gap-1 ${view?.presenting ? "max-w-sm" : ""}`} role="group" aria-label="Qué quiere ver">
+        <span className="mr-1 text-xs text-ink-600">Ver:</span>
+        {(
+          [
+            ["cliente", "camara", otherLabel],
+            ["ambos", "panel", "Ambos"],
+            ["yo", "cuenta", "Yo"],
+          ] as const
+        ).map(([k, icon, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setMirada(k)}
+            aria-pressed={mirada === k}
+            data-testid={`ver-${k}`}
+            className={`tap inline-flex max-w-[9rem] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${mirada === k ? "border-brand-600 bg-brand-50 text-brand-800" : "border-ink-200 bg-surface text-ink-700"}`}
+          >
+            <Icon name={icon} className="h-3.5 w-3.5" />
+            <span className="truncate">{label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className={`relative mx-auto aspect-video overflow-hidden rounded-2xl bg-ink-900 shadow-lg ${view?.presenting ? "max-w-sm" : ""}`}>
+        <video
+          ref={remoteVideo}
+          autoPlay
+          playsInline
+          className={mirada === "yo" ? "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 rounded-xl border-2 border-white object-cover shadow-md" : "absolute inset-0 h-full w-full object-cover"}
+          data-testid="video-remoto"
+          aria-label={`Video de ${otherName}`}
+        />
+        {!snap.remoteHasVideo && mirada !== "yo" && (
           <div className="absolute inset-0 grid place-items-center bg-ink-900 text-center text-white">
             <div>
-              <div className="text-lg font-medium">{otherHere ? (conn === "connected" ? `${otherName} no tiene la cámara activa` : "Conectando…") : `Esperando a ${otherName}…`}</div>
+              <div className="text-lg font-medium">{otherHere ? (conn === "connected" ? `${otherLabel} no tiene la cámara activa` : "Conectando…") : `Esperando a ${waitingFor}…`}</div>
               {!otherHere && side === "host" && <div className="mt-1 text-sm text-white/70">Envíele el enlace de la cita si aún no lo hizo.</div>}
             </div>
           </div>
         )}
-        <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-900">{otherName}</span>
-        <video ref={localVideo} autoPlay playsInline muted className="absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 -scale-x-100 rounded-xl border-2 border-white object-cover shadow-md" data-testid="video-local" aria-label="Su cámara" />
+        <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-ink-900">{mirada === "yo" ? "Usted" : otherLabel}</span>
+        <video
+          ref={localVideo}
+          autoPlay
+          playsInline
+          muted
+          className={mirada === "cliente" ? "hidden" : mirada === "yo" ? "absolute inset-0 h-full w-full -scale-x-100 object-cover" : "absolute bottom-3 right-3 aspect-[3/4] w-[26%] max-w-40 -scale-x-100 rounded-xl border-2 border-white object-cover shadow-md"}
+          data-testid="video-local"
+          aria-label="Su cámara"
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-ink-100 bg-surface p-3">
-        <button type="button" onClick={() => ctl.toggleTrack("audio")} className={snap.micOn ? "btn-secondary" : "btn-danger"} aria-pressed={!snap.micOn} data-testid="alternar-microfono">
+        <button type="button" onClick={() => ctl.toggleTrack("audio")} className={`${snap.micOn ? "btn-secondary" : "btn-danger"} inline-flex items-center gap-2`} aria-pressed={!snap.micOn} data-testid="alternar-microfono">
+          <Icon name={snap.micOn ? "micro" : "micro-off"} className="h-4 w-4" />
           {snap.micOn ? "Silenciar" : "Activar micrófono"}
         </button>
-        <button type="button" onClick={() => ctl.toggleTrack("video")} className={snap.camOn ? "btn-secondary" : "btn-danger"} aria-pressed={!snap.camOn} data-testid="alternar-camara">
+        <button type="button" onClick={() => ctl.toggleTrack("video")} className={`${snap.camOn ? "btn-secondary" : "btn-danger"} inline-flex items-center gap-2`} aria-pressed={!snap.camOn} data-testid="alternar-camara">
+          <Icon name={snap.camOn ? "camara" : "camara-off"} className="h-4 w-4" />
           {snap.camOn ? "Apagar cámara" : "Encender cámara"}
         </button>
         {side === "host" && !recording && (
           <button
             type="button"
-            className="btn-secondary"
+            className="btn-secondary inline-flex items-center gap-2"
             onClick={() => void ctl.consentAction("solicitar")}
             disabled={busy || !otherHere || consent === "solicitado" || conn !== "connected"}
             title={!otherHere ? "El cliente aún no está en la sala" : undefined}
             data-testid="pedir-permiso"
           >
+            <Icon name="grabar" className="h-4 w-4" />
             {consent === "solicitado" ? "Esperando la respuesta del cliente…" : "Pedir permiso para grabar"}
           </button>
         )}
         {side === "host" && (
           <button
             type="button"
-            className="btn-secondary"
+            className="btn-secondary inline-flex items-center gap-2"
             onClick={() => (view?.presenting ? void ctl.stopPresenting() : setPicking((v) => !v))}
             disabled={busy || !otherHere}
             title={!otherHere ? "El cliente aún no está en la sala" : undefined}
             aria-expanded={view?.presenting ? undefined : picking}
             data-testid="presentar-documento"
           >
+            <Icon name="presentar" className="h-4 w-4" />
             {view?.presenting ? "Dejar de presentar" : "Presentar documento"}
+          </button>
+        )}
+        {side === "host" && (
+          <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={() => setInvite((v) => !v)} aria-expanded={invite} data-testid="ver-enlace">
+            <Icon name="enlace" className="h-4 w-4" />
+            Enlace de la cita
           </button>
         )}
         {side === "host" ? (
           <button
             type="button"
-            className="btn-danger"
+            className="btn-danger inline-flex items-center gap-2"
             onClick={() => {
               if (window.confirm("¿Terminar la cita? Si se está grabando, la grabación se guarda en el expediente.")) void ctl.endCall();
             }}
             disabled={busy}
             data-testid="terminar-cita"
           >
+            <Icon name="colgar" className="h-4 w-4" />
             Terminar la cita
           </button>
         ) : (
-          <button type="button" className="btn-danger" onClick={() => void ctl.leave()} disabled={busy} data-testid="salir-cita">
+          <button type="button" className="btn-danger inline-flex items-center gap-2" onClick={() => void ctl.leave()} disabled={busy} data-testid="salir-cita">
+            <Icon name="colgar" className="h-4 w-4" />
             Salir
           </button>
         )}
       </div>
 
+      {side === "host" && invite && <InvitePanel roomId={roomId} clientHere={otherHere} onClose={() => setInvite(false)} />}
       {side === "host" && picking && !view?.presenting && <PresentPicker ctl={ctl} onClose={() => setPicking(false)} />}
       {view?.presenting && <PresentPanel ctl={ctl} roomId={roomId} side={side} presenting={view.presenting} lawyerName={lawyerName} />}
 

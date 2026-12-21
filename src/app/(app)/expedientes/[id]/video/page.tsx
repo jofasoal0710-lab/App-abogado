@@ -11,8 +11,8 @@ import { requireUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { closeStaleRecordings } from "@/lib/video";
-import { roomLinkStatus } from "@/lib/video-core";
-import { cancelRoomAction } from "./actions";
+import { roomDeletable, roomLinkStatus, roomNeverHappened } from "@/lib/video-core";
+import { cancelRoomAction, deleteRoomAction, deleteUnusedRoomsAction } from "./actions";
 import { NewRoomForm, RenewLink } from "./invite";
 
 export const metadata: Metadata = { title: "Citas en video" };
@@ -31,6 +31,8 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
   const rooms = await db.select().from(videoRooms).where(eq(videoRooms.matterId, matterId)).orderBy(desc(videoRooms.createdAt)).limit(30);
   const recs = rooms.length ? await db.select().from(videoRecordings).where(inArray(videoRecordings.roomId, rooms.map((r) => r.id))) : [];
   const now = new Date();
+  const savedCount = (id: number) => recs.filter((x) => x.roomId === id && x.documentId).length;
+  const unused = rooms.filter((r) => roomNeverHappened(r, savedCount(r.id)) && roomDeletable(r, 0, now)).length;
 
   return (
     <>
@@ -44,7 +46,16 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
       </div>
 
       <section className="card card-pad" aria-labelledby="h-citas">
-        <h2 id="h-citas" className="mb-3 font-serif text-lg font-semibold">Citas de este expediente</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="h-citas" className="font-serif text-lg font-semibold">Citas de este expediente</h2>
+          {unused > 0 && (
+            <form action={deleteUnusedRoomsAction.bind(null, matterId)}>
+              <ConfirmButton message={`¿Quitar ${unused} ${unused === 1 ? "cita que no se hizo" : "citas que no se hicieron"}? Son las que no llegaron a conectarse con el cliente y no tienen grabación. Las citas programadas también se quitan de la agenda.`} className="btn-ghost btn-sm" testId="quitar-no-hechas">
+                Quitar las {unused} que no se hicieron
+              </ConfirmButton>
+            </form>
+          )}
+        </div>
         {rooms.length === 0 ? (
           <p className="text-sm text-ink-500">Todavía no hay citas en video. Crea la primera arriba.</p>
         ) : (
@@ -90,6 +101,13 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                         )}
                       </td>
                       <td className="text-right">
+                        {roomDeletable(r, savedCount(r.id), now) && (
+                          <form action={deleteRoomAction.bind(null, r.id)} className="inline-block">
+                            <ConfirmButton message={`¿Eliminar «${r.title}» de la lista? ${r.scheduledAt ? "Si estaba programada, también se quita de la agenda. " : ""}No se puede deshacer.`} className="btn-ghost btn-sm text-red-700" testId={`eliminar-cita-${r.id}`}>
+                              Eliminar
+                            </ConfirmButton>
+                          </form>
+                        )}
                         {r.status === "abierta" && (
                           <div className="flex flex-wrap items-center justify-end gap-1">
                             {/* <a> y no <Link>: la política de permisos (cámara) es del documento, y solo una carga completa recibe la de la sala. */}

@@ -231,3 +231,22 @@ export function recordingDocName(matterNumber: string, startedAt: Date, part: nu
   const stamp = fmt.replace(":", "-").replace(" ", " ");
   return `Cita en video ${matterNumber} ${stamp}${part > 1 ? ` (parte ${part})` : ""}.${ext}`;
 }
+
+/**
+ * ¿Se puede eliminar esta cita de la lista? Solo si no quedó ninguna grabación guardada (eso es prueba del
+ * expediente) y nadie la está usando ahora mismo (ni la abogada ni el cliente han dado señales hace poco).
+ */
+export function roomDeletable(
+  room: { status: string; hostSeenAt: Date | null; guestSeenAt: Date | null },
+  savedRecordings: number,
+  now: Date = new Date(),
+): boolean {
+  if (savedRecordings > 0) return false;
+  const live = (d: Date | null) => !!d && now.getTime() - d.getTime() <= GUEST_STALE_MS;
+  return !(room.status === "abierta" && (live(room.hostSeenAt) || live(room.guestSeenAt)));
+}
+
+/** «No funcionó»: nadie del lado del cliente llegó a entrar, no hay grabación y ya no está abierta. */
+export function roomNeverHappened(room: { status: string; guestName: string | null; startedAt: Date | null }, savedRecordings: number): boolean {
+  return room.status !== "abierta" && savedRecordings === 0 && !room.guestName && !room.startedAt;
+}
