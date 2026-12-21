@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Field } from "@/components/ui";
 import { copyText } from "@/lib/clipboard";
@@ -28,9 +27,10 @@ function LinkBox({ state }: { state: NonNullable<VideoLinkState> }) {
         <a className="btn-secondary btn-sm" href={wa} target="_blank" rel="noopener noreferrer">
           Enviar por WhatsApp
         </a>
-        <Link className="btn-primary btn-sm" href={`/video/${state.roomId}`}>
+        {/* Carga completa (no <Link>): la política de permisos de cámara es del documento. */}
+        <a className="btn-primary btn-sm" href={`/video/${state.roomId}`}>
           Entrar a la sala
-        </Link>
+        </a>
       </div>
       <p className="mt-3 text-xs text-emerald-800">El cliente solo necesita un navegador con cámara y micrófono. No necesita cuenta ni instalar nada. La grabación solo ocurre si él la acepta durante la cita.</p>
     </div>

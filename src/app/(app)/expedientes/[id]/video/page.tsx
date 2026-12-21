@@ -92,7 +92,8 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                       <td className="text-right">
                         {r.status === "abierta" && (
                           <div className="flex flex-wrap items-center justify-end gap-1">
-                            <Link href={`/video/${r.id}`} className="btn-primary btn-sm">Entrar</Link>
+                            {/* <a> y no <Link>: la política de permisos (cámara) es del documento, y solo una carga completa recibe la de la sala. */}
+                            <a href={`/video/${r.id}`} className="btn-primary btn-sm">Entrar</a>
                             <RenewLink roomId={r.id} />
                             <form action={cancelRoomAction.bind(null, r.id)}>
                               <ConfirmButton message="¿Cancelar esta cita? El enlace dejará de funcionar." className="btn-ghost btn-sm text-red-700">
