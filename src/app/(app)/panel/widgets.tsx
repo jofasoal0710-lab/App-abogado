@@ -33,7 +33,7 @@ const mine = (user: CurrentUser, extra?: ReturnType<typeof and>) =>
 
 function Card({ title, icon, href, linkText, children, pad = false }: { title: string; icon?: IconName; href?: string; linkText?: string; children: React.ReactNode; pad?: boolean }) {
   return (
-    <section className="card lift flex h-full flex-col">
+    <section className="card lift flex h-full flex-col" data-tilt>
       <div className="flex items-center justify-between gap-2 border-b border-ink-100 px-5 py-3">
         <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-ink-900">
           {icon && <Icon name={icon} className="h-5 w-5 text-brand-600" />}

@@ -248,8 +248,23 @@ main :where(h1, h2, h3, h4, p, li, dd, dt, td, th, a, label, summary) { overflow
 /* Tarjetas que se elevan al pasar el ratón (solo con ratón: en táctil no hay «hover»). */
 .lift { transition: transform 240ms var(--ease-out-soft), box-shadow 240ms var(--ease-out-soft), border-color 240ms; }
 @media (hover: hover) {
-  .lift:hover, a.card:hover { transform: translateY(-4px); box-shadow: 0 14px 30px -14px rgb(16 24 40 / 0.28); }
+  .lift:hover, a.card:hover { transform: translateY(-4px); }
   a.card { transition: transform 240ms var(--ease-out-soft), box-shadow 240ms var(--ease-out-soft); }
+}
+
+/*
+ * Profundidad: las tarjetas llevan una sombra en dos capas (una pegada, que las asienta, y otra amplia y suave) y
+ * un borde de luz arriba. En el modo oscuro la sombra es más densa y el borde de luz más tenue. Las tarjetas con
+ * data-tilt se inclinan con el puntero (ver TiltEffect) y se «despegan» un poco al pasar por encima.
+ */
+:root { --card-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 20px -10px rgb(16 24 40 / 0.14); --card-shadow-hover: 0 2px 4px rgb(16 24 40 / 0.06), 0 22px 40px -18px rgb(16 24 40 / 0.32); }
+:root[data-theme="dark"] { --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -10px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.04); --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.45), 0 24px 44px -16px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -10px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.04); --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.45), 0 24px 44px -16px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06); } }
+.card { box-shadow: var(--card-shadow); }
+[data-tilt] { transition: transform 320ms var(--ease-out-soft), box-shadow 320ms var(--ease-out-soft); transform-style: preserve-3d; will-change: transform; }
+[data-tilt][data-tilting] { transition: transform 90ms linear, box-shadow 240ms var(--ease-out-soft); box-shadow: var(--card-shadow-hover); }
+@media (hover: hover) {
+  .lift:hover, a.card:hover { box-shadow: var(--card-shadow-hover); }
 }
 
 /* Quien pide menos movimiento no ve transiciones. */
@@ -260,7 +275,7 @@ main :where(h1, h2, h3, h4, p, li, dd, dt, td, th, a, label, summary) { overflow
 @media print {
   .no-print { display: none !important; }
   body { background: white; }
-  .card { box-shadow: none; border-color: #ccc; }
+  .card { box-shadow: none !important; border-color: #ccc; }
 }
 
 /* Barra de desplazamiento del menú lateral: fina, del color del menú, sin flechas y más visible al pasar el ratón.

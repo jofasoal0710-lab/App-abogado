@@ -10,6 +10,8 @@ import { safeNext } from "@/lib/safe-redirect";
 import { headers } from "next/headers";
 import { Turnstile } from "@/components/turnstile";
 import { turnstileSiteKey } from "@/lib/turnstile-core";
+import { LoginScene } from "@/components/login-scene";
+import { TiltEffect } from "@/components/tilt-effect";
 import { loginAction } from "./actions";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
@@ -27,16 +29,18 @@ export default async function LoginPage({
   const siteKey = turnstileSiteKey();
   const nonce = siteKey ? ((await headers()).get("x-nonce") ?? undefined) : undefined;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-brand-700 px-4 py-10">
-      <div className="w-full max-w-sm">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-brand-700 px-4 py-10" style={{ backgroundImage: "radial-gradient(60rem 36rem at 50% -10%, color-mix(in oklab, var(--color-brand-500) 55%, transparent), transparent 70%), radial-gradient(40rem 30rem at 90% 110%, color-mix(in oklab, var(--color-brand-900) 70%, transparent), transparent 70%)" }}>
+      <LoginScene />
+      <TiltEffect />
+      <div className="page-enter relative z-10 w-full max-w-sm">
         <div className="mb-8 text-center">
-          <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand-700">
+          <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand-700 shadow-lg shadow-black/25 ring-4 ring-white/15">
             <Icon name="balanza" className="h-6 w-6" />
           </span>
           <p className="font-serif text-3xl font-semibold text-white">{config.firmName}</p>
           <p className="mt-1 text-sm text-white/80">Acceso al sistema de gestión</p>
         </div>
-        <div className="card card-pad shadow-xl shadow-brand-900/30">
+        <div className="card card-pad shadow-xl shadow-brand-900/30" data-tilt>
           <ActionForm action={loginAction} className="space-y-4">
             <input type="hidden" name="next" value={next ?? ""} />
             <Field label="Correo electrónico">

@@ -1,3 +1,4 @@
+import { TiltEffect } from "@/components/tilt-effect";
 import { AssistantChat } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
@@ -118,6 +119,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">
           <Suspense fallback={null}>
             <UndoBanner />
+            <TiltEffect />
             <UsageBeacon />
           </Suspense>
           {children}
