@@ -17,6 +17,7 @@ import { callMinutes, callWindow, formatWhen, inviteText, reminderText, summaryT
 import { todayISO } from "@/lib/dates";
 import { linkHours, roomDeletable, roomNeverHappened } from "@/lib/video-core";
 import { hashRoomToken, newRoomToken } from "@/lib/video-token";
+import { customVideoMessage } from "@/lib/video-message";
 
 export type VideoLinkState = {
   error?: string;
@@ -62,7 +63,7 @@ async function inviteFor(room: Pick<VideoRoom, "matterId" | "scheduledAt" | "dur
   const g = await guestOf(room.matterId);
   const link = linkFor(token);
   const o: InviteInput = { guest: g.greet, lawyer: hostName, firm: config.firmName, startsAt: room.scheduledAt, minutes: room.durationMinutes, link };
-  const message = kind === "invitacion" ? inviteText(o) : reminderText(kind, o);
+  const message = (await customVideoMessage(kind, o)) ?? (kind === "invitacion" ? inviteText(o) : reminderText(kind, o));
   return { link, message, waHref: waLink(message, g.phone), hasPhone: !!g.phone };
 }
 

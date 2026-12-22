@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { getReminderConfig } from "@/lib/reminders/config";
 import { runMaintenance } from "@/lib/maintenance";
 import { runReminders } from "@/lib/reminders/runner";
+import { runPush } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +36,9 @@ export async function POST(request: Request) {
     return Response.json({ status: "waiting", reason: `Aún no son las ${hour}:00 (hora local del despacho).` });
   }
 
+  const push = await runPush().catch((err) => ({ status: "error", error: String(err) }));
   const result = await runReminders();
   // Mantenimiento (limpieza de subidas abandonadas): independiente de que el correo esté configurado.
   const maintenance = await runMaintenance().catch((err) => ({ error: String(err) }));
-  return Response.json({ ...result, maintenance }, { status: result.status === "skipped" ? 503 : 200 });
+  return Response.json({ ...result, maintenance, push }, { status: result.status === "skipped" ? 503 : 200 });
 }

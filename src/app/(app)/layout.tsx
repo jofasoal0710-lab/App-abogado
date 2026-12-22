@@ -5,6 +5,7 @@ import { TimerBar } from "@/components/timer/timer-bar";
 import { TourRunner } from "@/components/help/tour-runner";
 import { headers } from "next/headers";
 import { Suspense } from "react";
+import { UndoBanner } from "@/components/undo-banner";
 import { users } from "@/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -48,6 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/clientes", label: "Mis clientes", icon: "clientes" },
         ...(can(user, "solicitudes.gestionar") ? [{ href: "/solicitudes", label: "Solicitudes", icon: "bandeja", badge: intakePending || undefined, badgeLabel: "pendientes" } satisfies NavItem] : []),
         { href: "/agenda", label: "Control de plazos", icon: "agenda" },
+        { href: "/semana", label: "Mi semana", icon: "agenda" },
         { href: "/tareas", label: "Tareas", icon: "tareas", badge: myTasks?.open || undefined, alert: (myTasks?.overdue ?? 0) > 0 },
         { href: "/horas", label: "Horas", icon: "horas" },
       ],
@@ -73,11 +75,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     {
       title: "Administración",
       items: [
+        ...(can(user, "plantillas.gestionar") ? [{ href: "/mensajes", label: "Mensajes", icon: "enviar" } satisfies NavItem] : []),
         ...(can(user, "recordatorios.gestionar") ? [{ href: "/recordatorios", label: "Recordatorios", icon: "recordatorios" } satisfies NavItem] : []),
         ...(can(user, "equipo.gestionar") ? [{ href: "/equipo", label: "Equipo", icon: "equipo" } satisfies NavItem] : []),
         ...(can(user, "equipo.gestionar") ? [{ href: "/equipo/carga", label: "Carga de trabajo", icon: "actividad" } satisfies NavItem] : []),
         ...(can(user, "equipo.gestionar") ? [{ href: "/asistente/aprendizaje", label: "Aprendizaje del asistente", icon: "conocimiento" } satisfies NavItem] : []),
         ...(can(user, "seguridad.ver") ? [{ href: "/seguridad", label: "Seguridad", icon: "seguridad" } satisfies NavItem] : []),
+        { href: "/papelera", label: "Papelera", icon: "documentos" },
         { href: "/cuenta", label: "Mi cuenta", icon: "cuenta" },
         { href: "/ayuda", label: "Ayuda", icon: "ayuda" },
       ],
@@ -102,7 +106,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar groups={groups} firmName={config.firmName} firmShortName={config.firmShortName} user={{ name: user.name, roleName: user.roleName, initials }} darkMode={theme.mode === "dark"} />
       <div className="min-w-0 flex-1">
         <TimerBar user={user} />
-        <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">{children}</main>
+        <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">
+          <Suspense fallback={null}>
+            <UndoBanner />
+          </Suspense>
+          {children}
+        </main>
         <AssistantChat />
         <TimePromptHost />
         <Suspense fallback={null}>

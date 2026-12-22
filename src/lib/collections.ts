@@ -58,9 +58,25 @@ export type CollectionMessageInput = {
   senderName: string;
 };
 
-function invoiceLine(i: CollectionInvoice): string {
+export function invoiceLine(i: CollectionInvoice): string {
   const due = i.dueDate ? `, vencida el ${formatDate(i.dueDate)}` : "";
   return `• Factura ${i.number ?? "sin número"}: ${formatMoney(i.outstandingCents)}${due}`;
+}
+
+/** Los campos de una plantilla de cobro, listos para llenar. */
+export function collectionVars(i: Omit<CollectionMessageInput, "tone">): Record<string, string> {
+  const total = i.invoices.reduce((s, x) => s + x.outstandingCents, 0);
+  const one = i.invoices.length === 1;
+  return {
+    nombre: firstName(i.clientName),
+    nombre_completo: i.clientName,
+    frase_facturas: one ? "una factura pendiente" : "facturas pendientes",
+    facturas_ref: one ? "la siguiente factura" : "las siguientes facturas",
+    facturas: i.invoices.map(invoiceLine).join("\n"),
+    total: formatMoney(total),
+    despacho: i.firmName,
+    abogada: i.senderName,
+  };
 }
 
 export function buildCollectionMessage(i: CollectionMessageInput): string {

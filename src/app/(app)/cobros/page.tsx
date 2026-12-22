@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { customTemplates } from "@/lib/message-templates";
+import { fillTemplate } from "@/lib/message-templates-core";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { Disclosure } from "@/components/disclosure";
@@ -6,7 +8,7 @@ import { requirePermission } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { AGING_LABELS, AGING_ORDER, agingBucket, agingTotals, buildCollectionMessage, suggestedTone, type CollectionTone } from "@/lib/collections";
+import { AGING_LABELS, AGING_ORDER, agingBucket, agingTotals, buildCollectionMessage, collectionVars, suggestedTone, type CollectionTone } from "@/lib/collections";
 import { loadClientDebts } from "@/lib/collections-db";
 import { CollectionMessage } from "./collection-card";
 
@@ -29,6 +31,7 @@ function phoneDigits(phone: string | null): string | null {
 export default async function CollectionsPage() {
   const user = await requirePermission("facturacion.ver");
   const debts = await loadClientDebts(user);
+  const custom = await customTemplates();
   const totals = agingTotals(debts);
   const grand = AGING_ORDER.reduce((s, k) => s + totals[k], 0);
 
@@ -58,10 +61,11 @@ export default async function CollectionsPage() {
           <ul className="space-y-4">
             {debts.map((d) => {
               const messages = Object.fromEntries(
-                (["amable", "firme", "ultimo"] as CollectionTone[]).map((tone) => [
-                  tone,
-                  buildCollectionMessage({ tone, clientName: d.clientName, invoices: d.invoices, firmName: config.firmName, senderName: user.name }),
-                ]),
+                (["amable", "firme", "ultimo"] as CollectionTone[]).map((tone) => {
+                  const own = custom[`cobro_${tone}` as const];
+                  const input = { clientName: d.clientName, invoices: d.invoices, firmName: config.firmName, senderName: user.name };
+                  return [tone, own ? fillTemplate(own, collectionVars(input)) : buildCollectionMessage({ tone, ...input })];
+                }),
               ) as Record<CollectionTone, string>;
               const bucket = agingBucket(d.maxDaysOverdue);
               return (

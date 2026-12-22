@@ -12,6 +12,7 @@ import {
   pgTable,
   text,
   timestamp,
+  primaryKey,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -1559,4 +1560,44 @@ export const videoShares = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("video_shares_document_idx").on(t.documentId)],
+).enableRLS();
+
+/** Textos propios del despacho para los mensajes (WhatsApp y correo). Sin fila, se usa el texto original de la app. */
+export const messageTemplates = pgTable("message_templates", {
+  key: text().primaryKey(),
+  body: text().notNull(),
+  updatedById: integer("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/** Aviso al teléfono (Web Push): una fila por aparato que la persona autorizó. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text().notNull(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+).enableRLS();
+
+/** Qué avisos se mandaron ya (para no repetir el mismo aviso al mismo aparato). */
+export const pushSent = pgTable(
+  "push_sent",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text().notNull(),
+    refId: integer("ref_id").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.refId] })],
 ).enableRLS();

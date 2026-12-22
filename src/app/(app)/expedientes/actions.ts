@@ -21,6 +21,7 @@ import { nextMatterNumber } from "@/lib/matter-number";
 import { deleteFile } from "@/lib/storage";
 import { can } from "@/lib/permissions";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
+import { offerUndo } from "@/lib/trash";
 
 const matterSchema = z
   .object({
@@ -285,7 +286,8 @@ export async function deleteNoteAction(noteId: number, matterId: number) {
     can(user, "notas.borrar_todas")
       ? eq(matterNotes.id, noteId)
       : and(eq(matterNotes.id, noteId), eq(matterNotes.authorId, user.id));
-  await asActor(user.id, (tx) => tx.delete(matterNotes).where(condition));
+  const [gone] = await asActor(user.id, (tx) => tx.delete(matterNotes).where(condition).returning({ id: matterNotes.id }));
+  if (gone) await offerUndo(user.id, "matter_notes", noteId);
   revalidatePath(`/expedientes/${matterId}`);
 }
 

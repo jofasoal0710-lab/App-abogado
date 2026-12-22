@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { ConflictAlert } from "@/components/conflict-alert";
+import { findConflicts } from "@/lib/conflicts";
+import { ContactButtons } from "@/components/contact-buttons";
 import { MoreMenu } from "@/components/more-menu";
 import { RegistryPanel } from "../../registros/registry-panel";
 import { ageOn, formatId, ID_TYPES, MARITAL_STATUS, type IdType, type MaritalStatus } from "@/lib/cr-id";
@@ -69,9 +72,12 @@ export default async function ClientPage({
           .limit(50)
       : [];
 
+  const conflicts = await findConflicts(user, { as: "client", name: client.name, taxId: client.taxId, excludeClientId: client.id });
+
   return (
     <>
       {client.visibility === "confidencial" && <ReadBeacon clientId={client.id} kind="cliente" detail={client.name} />}
+      <ConflictAlert conflicts={conflicts} />
       <PageHeader
         title={client.name}
         subtitle={
@@ -136,7 +142,7 @@ export default async function ClientPage({
               </>
             )}
             <Row label="Correo" value={client.email && <a className="link" href={`mailto:${client.email}`}>{client.email}</a>} />
-            <Row label="Teléfono" value={client.phone} />
+            <Row label="Teléfono" value={<ContactButtons phone={client.phone} name={client.name} />} />
             <Row label="Dirección" value={client.address} />
             <Row label="Alta" value={formatDate(client.createdAt)} />
           </dl>

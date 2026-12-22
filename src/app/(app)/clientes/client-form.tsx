@@ -1,3 +1,4 @@
+import { ConflictHint } from "@/components/conflict-hint";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Field } from "@/components/ui";
 import type { Client } from "@/db/schema";
@@ -22,6 +23,7 @@ export function ClientForm({
   return (
     <ActionForm action={action} className="card card-pad space-y-5">
       <p className="text-sm text-ink-600">Los campos con <span className="font-semibold">*</span> son obligatorios.</p>
+      <ConflictHint fields={{ nombre: "name", cedula: "taxId" }} exclude={{ cliente: client?.id }} />
       <div className="grid gap-4 sm:grid-cols-3">
         <IdentityFields
           today={todayISO()}

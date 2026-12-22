@@ -37,7 +37,7 @@ export function formatWhen(d: Date): string {
 
 export type InviteInput = { guest?: string | null; lawyer: string; firm: string; startsAt: Date | null; minutes?: number; link: string };
 
-const hello = (guest?: string | null) => {
+export const hello = (guest?: string | null) => {
   const first = (guest ?? "").trim();
   return first ? `Hola ${first},` : "Hola,";
 };

@@ -7,12 +7,13 @@ import { db } from "@/db";
 import { clients, events } from "@/db/schema";
 import { getAccessibleMatter } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
-import { buildClientMessage, whatsappLink } from "@/lib/client-message";
+import { buildClientMessage, firstName, whatsappLink } from "@/lib/client-message";
 import { config } from "@/lib/config";
 import { formatDateTime } from "@/lib/dates";
 import { HEARING_MODES } from "@/lib/hearings";
 import { matterStatusLabels } from "@/lib/labels";
 import { MessageEditor } from "./message-editor";
+import { customMessage } from "@/lib/message-templates";
 
 export const metadata: Metadata = { title: "Mensaje al cliente" };
 
@@ -29,7 +30,7 @@ export default async function ClientMessagePage({ params }: { params: Promise<{ 
     .where(and(eq(events.matterId, matterId), eq(events.kind, "audiencia"), eq(events.completed, false), gte(events.startsAt, new Date())))
     .orderBy(asc(events.startsAt))
     .limit(1);
-  const text = buildClientMessage({
+  const built = {
     clientName: client?.name ?? "",
     matterNumber: matter.number,
     matterTitle: matter.title,
@@ -38,7 +39,19 @@ export default async function ClientMessagePage({ params }: { params: Promise<{ 
     portalShared: matter.portalShared,
     firmName: config.firmName,
     senderName: user.name,
-  });
+  } satisfies Parameters<typeof buildClientMessage>[0];
+  const nh = built.nextHearing;
+  const text =
+    (await customMessage("estado_caso", {
+      nombre: firstName(built.clientName),
+      asunto: built.matterTitle,
+      expediente: built.matterNumber,
+      estado: built.statusLabel.toLowerCase(),
+      audiencia: nh ? `Próxima audiencia: ${nh.when}${[nh.mode, nh.place].filter(Boolean).length ? ` (${[nh.mode, nh.place].filter(Boolean).join(", ")})` : ""}. Le confirmaremos los detalles unos días antes.` : "Por ahora no hay audiencias programadas.",
+      portal: built.portalShared ? "Puede ver el estado y los documentos compartidos en su portal de cliente, con el enlace que le enviamos." : "",
+      abogada: built.senderName,
+      despacho: built.firmName,
+    })) ?? buildClientMessage(built);
   return (
     <>
       <PageHeader

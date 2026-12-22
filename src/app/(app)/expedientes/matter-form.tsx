@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ConflictHint } from "@/components/conflict-hint";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Field } from "@/components/ui";
 import type { Matter } from "@/db/schema";
@@ -37,6 +38,7 @@ export function MatterForm({
 }) {
   return (
     <ActionForm action={action} className="card card-pad space-y-5">
+      <ConflictHint fields={{ contraparte: "opposingParty" }} exclude={{ expediente: matter?.id }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Título del expediente" className="sm:col-span-2">
           <input className="input" name="title" defaultValue={matter?.title} required />

@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -169,6 +169,18 @@ export async function* listStoredObjects(): AsyncGenerator<{ key: string; lastMo
 }
 
 /** Borra sin fallar si el fichero ya no existe. */
+/** ¿Sigue el archivo guardado? (la papelera lo conserva unos días tras borrar un documento). */
+export async function fileExists(key: string): Promise<boolean> {
+  assertKey(key);
+  if (storageDriver() === "s3") return (await objectSize(key)) !== null;
+  try {
+    await access(localPath(key));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function deleteFile(key: string): Promise<void> {
   assertKey(key);
   if (storageDriver() === "s3") {

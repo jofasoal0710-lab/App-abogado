@@ -3,6 +3,8 @@ import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { docTemplates, documents, intakeFiles, intakeRequests, videoRecordingParts } from "@/db/schema";
 import { INTAKE_DISCARDED_RETENTION_DAYS } from "./intake";
+import { TRASH_FILE_KEEP_DAYS } from "./trash-core";
+import { purgeTrashedFiles } from "./trash";
 import { deleteFile, isAppKey, listStoredObjects, storageDriver } from "./storage";
 
 /**
@@ -41,6 +43,8 @@ export async function cleanupOrphanUploads(olderThanMinutes = orphanMinutes()): 
     for (const r of await db.select({ k: docTemplates.storageKey }).from(docTemplates).where(inArray(docTemplates.storageKey, chunk))) registered.add(r.k);
     // Y los adjuntos de las solicitudes de nuevos clientes.
     for (const r of await db.select({ k: intakeFiles.storageKey }).from(intakeFiles).where(inArray(intakeFiles.storageKey, chunk))) registered.add(r.k);
+    // Y los documentos borrados hace poco: la papelera los conserva unos días y se pueden restaurar.
+    for (const r of (await db.execute<{ k: string }>(sql`select data->>'storage_key' as k from data_audit where table_name = 'documents' and op = 'borrado' and at > now() - make_interval(days => ${TRASH_FILE_KEEP_DAYS}) and data->>'storage_key' in (${sql.join(chunk.map((c) => sql`${c}`), sql`, `)})`)).rows) registered.add(r.k);
     // Y los trozos de una grabación de cita en video que aún se está armando (una cita larga supera la hora).
     for (const r of await db.select({ k: videoRecordingParts.storageKey }).from(videoRecordingParts).where(inArray(videoRecordingParts.storageKey, chunk))) registered.add(r.k);
   }
@@ -71,6 +75,7 @@ export async function runMaintenance(): Promise<{ orphanUploads: OrphanCleanup; 
   await db.execute(sql`delete from data_audit where at < now() - interval '365 days'`);
   await db.execute(sql`delete from backup_runs where at < now() - interval '90 days'`);
   await purgeDiscardedIntake();
+  await purgeTrashedFiles().catch((err) => console.error("[papelera] no se pudo limpiar:", err));
   // Copia de seguridad diaria (SEC-001). Un fallo queda en backup_runs y se ve en /seguridad/respaldos.
   let backup: string | null = null;
   try {

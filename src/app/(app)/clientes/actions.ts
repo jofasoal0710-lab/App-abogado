@@ -15,6 +15,7 @@ import { can } from "@/lib/permissions";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
 
 import { parseClient } from "@/lib/client-parse";
+import { offerUndo } from "@/lib/trash";
 
 /** Mensaje si ya existe otro cliente con la misma identificación (solo nombra a quien la persona puede ver). */
 async function duplicateIdMessage(user: Awaited<ReturnType<typeof requireUser>>, taxId: string | null, exceptId?: number): Promise<string | null> {
@@ -77,6 +78,7 @@ export async function deleteClientAction(id: number) {
   if (m > 0 || i > 0) redirect(`/clientes/${id}?error=in_use`);
 
   await asActor(user.id, (tx) => tx.delete(clients).where(eq(clients.id, id)));
+  await offerUndo(user.id, "clients", id);
   revalidatePath("/clientes");
   redirect("/clientes");
 }

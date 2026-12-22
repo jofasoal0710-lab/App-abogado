@@ -16,6 +16,7 @@ import { signUploadToken, verifyUploadToken } from "@/lib/upload-token";
 import { can } from "@/lib/permissions";
 import { asActor } from "@/lib/data-audit";
 import { indexSoon } from "@/lib/document-index";
+import { offerUndo } from "@/lib/trash";
 
 export async function uploadDocumentAction(
   matterId: number,
@@ -75,7 +76,8 @@ export async function deleteDocumentAction(documentId: number) {
 
   const [doc] = await asActor(user.id, (tx) => tx.delete(documents).where(eq(documents.id, documentId)).returning());
   if (!doc) return;
-  await deleteFile(doc.storageKey);
+  // El archivo se conserva 30 días (papelera): se borra de verdad con la limpieza periódica.
+  await offerUndo(user.id, "documents", documentId);
   revalidatePath("/documentos");
   revalidatePath(`/expedientes/${doc.matterId}`);
 }

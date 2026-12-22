@@ -21,6 +21,7 @@ import { notifyTaskAssigned } from "@/lib/task-mail";
 
 const taskPriorityFrom = (f: FormData) => { const v = String(f.get("priority") ?? ""); return isTaskPriority(v) ? v : "normal"; };
 import { asSessionActor, asActor } from "@/lib/data-audit";
+import { offerUndo } from "@/lib/trash";
 
 const inEventRange = (d: Date) => d.getTime() >= new Date("2000-01-01T00:00:00").getTime() && d.getTime() <= new Date("2100-12-31T23:59:59").getTime();
 
@@ -158,6 +159,7 @@ export async function deleteEventAction(id: number) {
   const user = await requireUser();
   if (!(await canAccessEvent(user, id))) return;
   const [ev] = await asActor(user.id, (tx) => tx.delete(events).where(eq(events.id, id)).returning({ matterId: events.matterId }));
+  if (ev) await offerUndo(user.id, "events", id);
   revalidateAgenda(ev?.matterId);
 }
 

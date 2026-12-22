@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { ConflictAlert } from "@/components/conflict-alert";
+import { findConflicts } from "@/lib/conflicts";
+import { ContactButtons } from "@/components/contact-buttons";
 import { RegistryPanel } from "../../registros/registry-panel";
 import { CitationsPanel } from "../../normativa/citations-panel";
 import { listMatterWritings } from "@/lib/writings";
@@ -132,11 +135,13 @@ export default async function MatterPage({
     matter.billingType === "tarifa_fija" ? Math.max(0, (matter.fixedFeeCents ?? 0) - invoicedSubtotal) : pending.cents;
 
   const base = `/expedientes/${id}`;
+  const conflicts = matter.opposingParty ? await findConflicts(user, { as: "opposing", opposingParty: matter.opposingParty, excludeMatterId: id, ownClientId: matter.clientId }) : [];
   return (
     <>
       {matter.visibility !== "abierto" && (
         <ReadBeacon key={tab} matterId={id} kind="ficha" detail={`${matter.number} · ${TABS.find(([t]) => t === tab)?.[1]}`} />
       )}
+      <ConflictAlert conflicts={conflicts} />
       <PageHeader
         title={matter.title}
         subtitle={
@@ -295,6 +300,7 @@ export default async function MatterPage({
         <section className="card card-pad">
           <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <Item label="Cliente" value={<Link className="link" href={`/clientes/${client.id}`}>{client.name}</Link>} />
+            {client.phone && <Item label="Contactar al cliente" value={<ContactButtons phone={client.phone} name={client.name} />} />}
             <Item label="Abogado responsable" value={row.responsible} />
             <Item label="Apertura" value={formatDate(matter.openedAt)} />
             <Item label="Cierre" value={matter.closedAt ? formatDate(matter.closedAt) : null} />

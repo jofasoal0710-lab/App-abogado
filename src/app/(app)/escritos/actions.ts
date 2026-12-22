@@ -17,6 +17,7 @@ import { getNotaryProfile } from "@/lib/notary";
 import { can } from "@/lib/permissions";
 import type { Values } from "@/lib/forms/engine";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
+import { offerUndo } from "@/lib/trash";
 
 /** Datos de protocolo de una escritura generada con formulario (número, tomo, folio, fecha, hora). */
 function deedData(v: Values) {
@@ -117,6 +118,7 @@ export async function deleteWritingAction(id: number) {
   const { can } = await import("@/lib/permissions");
   if (w.createdById !== user.id && !can(user, "documentos.borrar")) redirect(`/escritos/${id}?error=forbidden`);
   await asActor(user.id, (tx) => tx.delete(writings).where(and(eq(writings.id, id))));
+  await offerUndo(user.id, "writings", id);
   redirect(w.matterId !== null ? `/expedientes/${w.matterId}?tab=escritos` : "/formularios");
 }
 

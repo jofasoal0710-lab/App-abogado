@@ -10,6 +10,7 @@ import { hashSessionId, readSessionCookie } from "@/lib/session";
 import { closeOtherSessionsAction } from "./actions";
 import { PasswordForm } from "./password-form";
 import { AppearanceForm } from "./appearance-form";
+import { PushToggle } from "./push-toggle";
 import { MfaSection } from "./mfa-section";
 import { CalendarLinkCreator } from "./calendar-link";
 import { revokeCalendarLinkAction } from "./calendar-actions";
@@ -65,6 +66,11 @@ export default async function AccountPage() {
             <li>iPhone: Ajustes → Calendario → Cuentas → Añadir cuenta → Otra → Añadir calendario suscrito.</li>
           </ul>
         </details>
+      </section>
+
+      <section id="avisos" className="card card-pad mb-6" aria-labelledby="h-avisos">
+        <h2 id="h-avisos" className="font-serif text-lg font-semibold">Avisos al teléfono</h2>
+        <div className="mt-2"><PushToggle /></div>
       </section>
 
       <section id="apariencia" className="card card-pad mb-6">

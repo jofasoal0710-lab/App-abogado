@@ -19,6 +19,9 @@ export default async function PortalPage() {
   const s = await getPortalSession();
   if (!s) redirect("/portal/caducado");
   const data = await portalOverview(s.clientId);
+  const pendingDocs = data.matters.reduce((n, m) => n + m.requests.reduce((k, r) => k + r.items.filter((i) => !i.receivedAt).length, 0), 0);
+  const nextHearing = data.matters.flatMap((m) => m.hearings).sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime())[0] ?? null;
+  const owedCents = data.invoices.reduce((n, i) => n + (i.status === "pagada" ? 0 : i.outstandingCents), 0);
 
   return (
     <div className="min-h-screen bg-ink-50">
@@ -36,6 +39,32 @@ export default async function PortalPage() {
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-6">
         {data.matters.length === 0 && data.invoices.length === 0 && (
           <div className="card card-pad text-sm text-ink-600">Todavía no hay información compartida contigo. Tu abogado o abogada la irá publicando aquí.</div>
+        )}
+
+        {(pendingDocs > 0 || nextHearing || owedCents > 0) && (
+          <section className="grid gap-3 sm:grid-cols-3" aria-label="Resumen" data-testid="portal-resumen">
+            <div className="card card-pad">
+              <p className="text-xs font-medium text-ink-600">Documentos que nos faltan</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="resumen-docs">{pendingDocs}</p>
+              <p className="text-xs text-ink-500">{pendingDocs === 0 ? "No nos debes ningún documento." : "Súbelos abajo, en cada caso."}</p>
+            </div>
+            <div className="card card-pad">
+              <p className="text-xs font-medium text-ink-600">Próxima audiencia o cita</p>
+              {nextHearing ? (
+                <>
+                  <p className="mt-1 text-sm font-semibold" data-testid="resumen-audiencia">{dateTime(nextHearing.startsAt)}</p>
+                  <p className="text-xs text-ink-500">{nextHearing.hearingType ?? nextHearing.title}</p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-ink-500">No hay ninguna programada.</p>
+              )}
+            </div>
+            <div className="card card-pad">
+              <p className="text-xs font-medium text-ink-600">Saldo pendiente de pago</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="resumen-saldo">{formatMoney(owedCents)}</p>
+              <p className="text-xs text-ink-500">{owedCents === 0 ? "Estás al día." : "Detalle en Facturas."}</p>
+            </div>
+          </section>
         )}
 
         {data.matters.map((m) => (

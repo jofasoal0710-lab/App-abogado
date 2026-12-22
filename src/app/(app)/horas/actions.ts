@@ -14,6 +14,7 @@ import { isoDaysFromNow, isSaneISODate } from "@/lib/date-limits";
 import { parseDurationToMinutes, parseMoneyToCents } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { asSessionActor, asActor } from "@/lib/data-audit";
+import { offerUndo } from "@/lib/trash";
 
 const entrySchema = z.object({
   matterId: z.number({ error: "Selecciona un expediente" }).int().positive("Selecciona un expediente"),
@@ -98,6 +99,7 @@ export async function deleteTimeEntryAction(entryId: number) {
     .where(and(eq(timeEntries.id, entryId), isNull(timeEntries.invoiceId), own))
     .returning({ matterId: timeEntries.matterId }));
   if (deleted) {
+    await offerUndo(user.id, "time_entries", entryId);
     revalidatePath("/horas");
     revalidatePath(`/expedientes/${deleted.matterId}`);
     revalidatePath("/");

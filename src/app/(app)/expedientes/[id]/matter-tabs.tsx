@@ -43,7 +43,7 @@ export function MatterTabs({ tabs, active, base }: { tabs: MatterTab[]; active: 
 
   const pill = (t: MatterTab, on: boolean) => (
     <>
-      <Icon name={t.icon} className="hidden h-4 w-4 xl:block" />
+      <Icon name={t.icon} className="hidden h-4 w-4 2xl:block" />
       {t.label}
       {t.count ? (
         <span className={`min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums ${on ? "bg-white/20 text-white" : t.alert ? "bg-red-100 text-red-700" : "bg-ink-100 text-ink-600"}`}>
