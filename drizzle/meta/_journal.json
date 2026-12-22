@@ -344,6 +344,13 @@
       "when": 1797911503765,
       "tag": "0048_mensajes_y_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797950467391,
+      "tag": "0049_lote5_firma_pagos_mensajes_etapas",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,7 @@ import { deleteFile } from "@/lib/storage";
 import { can } from "@/lib/permissions";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
 import { offerUndo } from "@/lib/trash";
+import { closingBlockersFor } from "@/lib/matter-closing-guard";
 
 const matterSchema = z
   .object({
@@ -220,6 +221,8 @@ export async function changeStatusAction(id: number, formData: FormData) {
   if (!status.success) redirect(`/expedientes/${id}`);
 
   const closing = status.data === "cerrado" || status.data === "archivado";
+  // Cerrar o archivar pasa por la lista de control; el servidor no acepta el atajo aunque alguien lo pida directamente.
+  if (closing && (await closingBlockersFor(user, id)).length > 0) redirect(`/expedientes/${id}/cerrar`);
   await asSessionActor((tx) => tx
     .update(matters)
     .set({ status: status.data, closedAt: closing ? todayISO() : null })
@@ -299,9 +302,9 @@ export async function deleteMatterAction(id: number) {
   const [{ n }] = await db.select({ n: count() }).from(invoices).where(eq(invoices.matterId, id));
   if (n > 0) redirect(`/expedientes/${id}?error=has_invoices`);
 
-  const docs = await db.select({ key: documents.storageKey }).from(documents).where(eq(documents.matterId, id));
+  // Los archivos se conservan 30 días (papelera); los limpia el mantenimiento si nadie recupera el expediente.
   await asActor(user.id, (tx) => tx.delete(matters).where(eq(matters.id, id)));
-  await Promise.all(docs.map((d) => deleteFile(d.key)));
+  await offerUndo(user.id, "matters", id);
 
   revalidatePath("/expedientes");
   redirect("/expedientes");

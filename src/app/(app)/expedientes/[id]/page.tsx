@@ -33,6 +33,7 @@ import { addNoteAction, changeStatusAction, deleteMatterAction, deleteNoteAction
 import { addMemberAction, removeMemberAction, setVisibilityAction } from "../access-actions";
 import { READ_VERBS } from "@/lib/read-audit";
 import { BillingTab } from "./billing-tab";
+import { DictationButton } from "@/components/dictation-button";
 import { MatterTabs } from "./matter-tabs";
 import type { IconName } from "@/components/icons";
 import { toggleDocumentPortalAction } from "../../clientes/portal-actions";
@@ -195,6 +196,16 @@ export default async function MatterPage({
             <Link href={`${base}/mensaje`} className="btn-secondary" data-testid="mensaje-cliente">
               Mensaje al cliente
             </Link>
+            {can(user, "clientes.gestionar") && (
+              <Link href={`${base}/firmas`} className="btn-secondary" data-testid="firmas-cliente">
+                Firmas del cliente
+              </Link>
+            )}
+            {matter.portalShared && (
+              <Link href={`${base}/mensajes`} className="btn-secondary" data-testid="mensajes-portal">
+                Mensajes del portal
+              </Link>
+            )}
             {can(user, "videocitas.usar") && (
               <Link href={`${base}/video`} className="btn-secondary" data-testid="cita-video">
                 Cita en video
@@ -420,9 +431,12 @@ async function NotesTab({ matterId, userId, canDeleteAll, people }: { matterId: 
   return (
     <div className="space-y-4">
       <ActionForm action={addNoteAction.bind(null, matterId)} resetOnSuccess className="card card-pad">
-        <label className="label" htmlFor="note-body">
-          Nueva nota
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="label" htmlFor="note-body">
+            Nueva nota
+          </label>
+          <DictationButton targetId="note-body" />
+        </div>
         <textarea id="note-body" name="body" className="input min-h-24" required maxLength={10000} />
         {people.length > 0 && (
           <fieldset className="mt-3">

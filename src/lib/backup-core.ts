@@ -118,3 +118,40 @@ export async function restoreDatabase(q: Query, dump: BackupDump, opts: { replac
   }
   return { tables: order.length, rows };
 }
+
+export type BackupCheck = { ok: boolean; label: string; detail: string };
+export type BackupVerification = { ok: boolean; checks: BackupCheck[]; tables: number; rows: number };
+
+/** Tablas sin las que una copia no sirve para recuperar el despacho. */
+export const ESSENTIAL_TABLES = ["users", "clients", "matters", "documents", "events", "invoices"] as const;
+
+/**
+ * Comprueba una copia SIN tocar la base de datos: formato, versión, que el recuento declarado coincida con las filas
+ * que trae, que estén las tablas esenciales, que las filas tengan «id» y que el esquema sea el mismo que el actual.
+ * No sustituye a una restauración de prueba (npm run db:restore sobre una base vacía), pero detecta una copia
+ * truncada, vacía o de otra versión.
+ */
+export function verifyDump(dump: unknown, current: { migrationHash: string | null }): BackupVerification {
+  const checks: BackupCheck[] = [];
+  const add = (ok: boolean, label: string, detail: string) => checks.push({ ok, label, detail });
+  const d = dump as Partial<BackupDump> | null;
+  if (!d || typeof d !== "object" || d.format !== BACKUP_FORMAT || d.version !== 1 || !d.tables || typeof d.tables !== "object") {
+    add(false, "Formato", "No es una copia de seguridad de esta aplicación.");
+    return { ok: false, checks, tables: 0, rows: 0 };
+  }
+  add(true, "Formato", `Copia válida del ${String(d.createdAt ?? "").slice(0, 10) || "día desconocido"}.`);
+  const names = Object.keys(d.tables);
+  const total = names.reduce((n, t) => n + (Array.isArray(d.tables![t]) ? d.tables![t].length : 0), 0);
+  const notArrays = names.filter((t) => !Array.isArray(d.tables![t]));
+  add(notArrays.length === 0, "Tablas", notArrays.length ? `Tablas dañadas: ${notArrays.join(", ")}.` : `${names.length} tablas.`);
+  add(d.rows === total, "Recuento", d.rows === total ? `${total} filas, como declara la copia.` : `La copia declara ${d.rows} filas pero trae ${total}: pudo cortarse.`);
+  const missing = ESSENTIAL_TABLES.filter((t) => !names.includes(t));
+  add(missing.length === 0, "Tablas esenciales", missing.length ? `Faltan: ${missing.join(", ")}.` : "Están usuarios, clientes, expedientes, documentos, eventos y facturas.");
+  const empty = ["users"].filter((t) => !(Array.isArray(d.tables![t]) && d.tables![t].length > 0));
+  add(empty.length === 0, "Datos", empty.length ? "La copia no trae ningún usuario: no se podría entrar." : `${d.tables!.users.length} usuarios, ${(d.tables!.matters ?? []).length} expedientes, ${(d.tables!.clients ?? []).length} clientes.`);
+  const noId = names.filter((t) => Array.isArray(d.tables![t]) && d.tables![t].some((r) => r == null || typeof r !== "object")).slice(0, 3);
+  add(noId.length === 0, "Filas", noId.length ? `Filas inválidas en: ${noId.join(", ")}.` : "Todas las filas son objetos válidos.");
+  const same = !d.migration || !current.migrationHash || d.migration.hash === current.migrationHash;
+  add(same, "Esquema", same ? "Coincide con la versión actual de la base de datos." : "Es de otra versión del esquema: para restaurarla hay que aplicar antes las mismas migraciones.");
+  return { ok: checks.every((c) => c.ok), checks, tables: names.length, rows: total };
+}

@@ -20,7 +20,8 @@ export type WidgetId =
   | "estados"
   | "cobros"
   | "facturas_vencidas"
-  | "provisiones";
+  | "provisiones"
+  | "sin_movimiento";
 
 export type WidgetDef = {
   id: WidgetId;
@@ -47,6 +48,7 @@ export const WIDGETS: readonly WidgetDef[] = [
   { id: "estados", title: "Estado de los expedientes", description: "Cuántos hay abiertos, en curso, en espera y cerrados.", icon: "expedientes", sizes: ["s", "m"], defaultSize: "s" },
   { id: "cobros", title: "Cobros por mes", description: "Lo cobrado en los últimos 6 meses.", icon: "cobro", sizes: ["s", "m", "l"], defaultSize: "s", permission: "facturacion.ver" },
   { id: "facturas_vencidas", title: "Facturas vencidas", description: "Facturas que pasaron su vencimiento sin cobrarse.", icon: "facturas", sizes: ["s", "m"], defaultSize: "s", permission: "facturacion.ver" },
+  { id: "sin_movimiento", title: "Expedientes sin movimiento", description: "Tus expedientes abiertos que llevan más de 30 días sin notas, documentos, plazos ni horas, con un botón para registrar qué pasó.", icon: "expedientes", sizes: ["s", "m", "l"], defaultSize: "m" },
   { id: "provisiones", title: "Provisiones bajas", description: "Expedientes cuya provisión de fondos está agotada o bajo el mínimo.", icon: "cobro", sizes: ["s", "m"], defaultSize: "s", permission: "facturacion.ver" },
 ];
 
@@ -66,6 +68,7 @@ export const DEFAULT_LAYOUT: LayoutItem[] = [
   { id: "mis_tareas", size: "s" },
   { id: "actividad", size: "m" },
   { id: "audiencias", size: "s" },
+  { id: "sin_movimiento", size: "l" },
   // Facturación (solo con permiso): una fila completa, así el panel encaja con y sin ella.
   { id: "facturas_vencidas", size: "s" },
   { id: "provisiones", size: "s" },

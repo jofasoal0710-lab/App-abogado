@@ -100,9 +100,12 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
         title="Expedientes"
         subtitle={`${total} ${total === 1 ? "expediente" : "expedientes"}`}
         actions={
-          <Link href="/expedientes/nuevo" className="btn-primary">
-            Nuevo expediente
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/expedientes/tablero" className="btn-secondary" data-testid="ver-tablero">Tablero por etapa</Link>
+            <Link href="/expedientes/nuevo" className="btn-primary">
+              Nuevo expediente
+            </Link>
+          </div>
         }
       />
 

@@ -11,6 +11,7 @@ import { backupKeep, listBackupObjects } from "@/lib/backup";
 import { appLocale } from "@/lib/locale";
 import { storageDriver } from "@/lib/storage";
 import { backupNowAction } from "./actions";
+import { VerifyForm } from "./verify-form";
 
 export const metadata: Metadata = { title: "Copias de seguridad" };
 
@@ -48,6 +49,7 @@ export default async function BackupsPage() {
           <p className="mt-2">Restaurar: <code className="text-xs">npm run db:restore -- fichero.json.gz</code> (ver la guía de despliegue).</p>
         </section>
       </div>
+      <VerifyForm keys={keys} />
       <section className="card mb-6">
         <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Copias disponibles ({keys.length})</h2>
         <ul className="divide-y divide-ink-100 text-sm">

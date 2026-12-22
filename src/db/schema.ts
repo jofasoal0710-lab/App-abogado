@@ -189,6 +189,8 @@ export const matters = pgTable(
       .references(() => clients.id, { onDelete: "restrict" }),
     area: matterAreaEnum().notNull().default("otros"),
     status: matterStatusEnum().notNull().default("abierto"),
+    /** Etapa del proceso en el tablero (admisión, prueba, sentencia…). Vacío = sin etapa. Ver lib/stages.ts. */
+    stage: text(),
     /**
      * abierto: lo ve todo el equipo. restringido: solo el responsable, los miembros
      * añadidos explícitamente y los administradores.
@@ -1600,4 +1602,84 @@ export const pushSent = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.refId] })],
+).enableRLS();
+
+
+/**
+ * Firma manuscrita del cliente desde su teléfono. Se pide sobre un documento del expediente (o un título libre);
+ * el cliente abre un enlace con contraseña que caduca, lee el documento y firma con el dedo. Queda la imagen de la
+ * firma, quién la puso, cuándo y desde dónde, y la huella (SHA-256) del documento que vio. NO es firma digital certificada.
+ */
+export const signatureRequests = pgTable(
+  "signature_requests",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    documentId: integer("document_id").references(() => documents.id, { onDelete: "set null" }),
+    title: text().notNull(),
+    /** Huella del documento al pedir la firma (vacía si no hay documento). */
+    documentHash: text("document_hash"),
+    tokenHash: text("token_hash").notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    signerName: text("signer_name"),
+    signerIdLast4: text("signer_id_last4"),
+    /** Imagen PNG de la firma, en base64. */
+    signaturePng: text("signature_png"),
+    signedIpHash: text("signed_ip_hash"),
+    signedUserAgent: text("signed_user_agent"),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("signature_requests_matter_idx").on(t.matterId)],
+).enableRLS();
+
+/** «Ya pagué» del cliente desde su portal: un aviso que el despacho confirma (y entonces se registra el pago) o rechaza. */
+export const paymentNotices = pgTable(
+  "payment_notices",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    invoiceId: integer("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    clientId: integer("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    reference: text().notNull(),
+    note: text(),
+    /** pendiente | confirmado | rechazado */
+    status: text().notNull().default("pendiente"),
+    handledById: integer("handled_by_id").references(() => users.id, { onDelete: "set null" }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("payment_notices_invoice_idx").on(t.invoiceId)],
+).enableRLS();
+
+/** Mensajes entre el cliente (desde su portal) y el despacho, por expediente. */
+export const portalMessages = pgTable(
+  "portal_messages",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    clientId: integer("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    /** cliente | despacho */
+    fromSide: text("from_side").notNull(),
+    authorId: integer("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text().notNull(),
+    /** Cuándo lo leyó el despacho (solo los del cliente) o el cliente (solo los del despacho). */
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("portal_messages_matter_idx").on(t.matterId)],
 ).enableRLS();

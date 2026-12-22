@@ -37,7 +37,7 @@ export default async function TrashPage({ searchParams }: { searchParams: Promis
           ))}
         </ul>
       )}
-      <p className="mt-4 text-xs text-ink-500">Los expedientes completos no pasan por la papelera: para dejar uno de lado, archívalo. Al recuperar algo, lo que dependía de eso (por ejemplo, las menciones de una nota) puede no volver.</p>
+      <p className="mt-4 text-xs text-ink-500">Al recuperar un expediente vuelven sus notas, plazos, documentos, escritos, horas, gastos y fondos; no vuelven sus citas en video, pedidos de documentos ni menciones. Lo que dependía de lo recuperado (por ejemplo, las menciones de una nota) puede no volver.</p>
     </div>
   );
 }

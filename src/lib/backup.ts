@@ -3,7 +3,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { desc, eq } from "drizzle-orm";
 import { db, pool } from "@/db";
 import { backupRuns } from "@/db/schema";
-import { dumpDatabase, type BackupDump } from "./backup-core";
+import { dumpDatabase, verifyDump, type BackupDump, type BackupVerification } from "./backup-core";
 import { deleteBackupObject, listBackupObjects, readBackupObject, saveBackupObject } from "./storage";
 
 /**
@@ -56,3 +56,17 @@ export function parseBackup(gz: Buffer): BackupDump {
 }
 
 export { listBackupObjects };
+
+/** Abre una copia guardada y comprueba que se puede leer y está completa (no toca la base de datos). */
+export async function verifyStoredBackup(key: string): Promise<BackupVerification> {
+  const gz = await readBackupObject(key);
+  if (!gz) return { ok: false, checks: [{ ok: false, label: "Archivo", detail: "La copia no existe o no se puede leer." }], tables: 0, rows: 0 };
+  let dump: unknown;
+  try {
+    dump = parseBackup(gz);
+  } catch {
+    return { ok: false, checks: [{ ok: false, label: "Archivo", detail: "No se pudo descomprimir: el archivo está dañado." }], tables: 0, rows: 0 };
+  }
+  const r = await pool.query(`select hash from drizzle.__drizzle_migrations order by created_at desc limit 1`).catch(() => null);
+  return verifyDump(dump, { migrationHash: (r?.rows[0]?.hash as string | undefined) ?? null });
+}

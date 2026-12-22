@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth";
-import { createBackup } from "@/lib/backup";
+import { createBackup, verifyStoredBackup } from "@/lib/backup";
+import type { BackupVerification } from "@/lib/backup-core";
+import { BACKUP_KEY_PATTERN } from "@/lib/storage";
 
 export async function backupNowAction(): Promise<ActionState> {
   await requirePermission("equipo.gestionar");
@@ -14,4 +16,14 @@ export async function backupNowAction(): Promise<ActionState> {
   } catch (err) {
     return { error: `No se pudo crear la copia: ${(err as Error).message}` };
   }
+}
+
+export type VerifyState = { key: string; result: BackupVerification } | { error: string } | undefined;
+
+/** Abre una copia y comprueba que está completa, sin tocar la base de datos. */
+export async function verifyBackupAction(_prev: VerifyState, formData: FormData): Promise<VerifyState> {
+  await requirePermission("equipo.gestionar");
+  const key = String(formData.get("key") ?? "");
+  if (!BACKUP_KEY_PATTERN.test(key)) return { error: "Elige una copia de la lista." };
+  return { key, result: await verifyStoredBackup(key) };
 }

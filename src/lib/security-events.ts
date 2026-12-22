@@ -50,6 +50,10 @@ export const SECURITY_EVENT_LABELS = {
   video_enlace_grabacion_revocado: "Enlace para ver una grabación revocado",
   video_grabacion_vista: "Un cliente vio una grabación con su enlace",
   video_grabacion_clave_mal: "Contraseña incorrecta al abrir una grabación compartida",
+  firma_solicitada: "Enlace para que un cliente firme un documento creado",
+  firma_realizada: "Un cliente firmó un documento desde su enlace",
+  firma_revocada: "Enlace de firma revocado",
+  firma_clave_mal: "Contraseña incorrecta al abrir un enlace de firma",
   antirobots_rechazado: "Verificación anti-robots (Turnstile) no superada",
   antirobots_no_disponible: "Cloudflare Turnstile no respondió: se dejó entrar sin verificación",
 } as const;

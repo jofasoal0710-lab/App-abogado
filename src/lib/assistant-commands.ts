@@ -19,6 +19,8 @@ export type ParsedCommand =
   | { type: "horas"; minutes: number | null; date: string | null; matter: MatterRef | null; description: string; billable: boolean | null }
   | { type: "nota"; matter: MatterRef | null; body: string }
   | { type: "completar"; what: string; matter: MatterRef | null }
+  | { type: "reprogramar"; what: string; matter: MatterRef | null; date: string | null; time: string | null }
+  | { type: "mensaje_cliente"; matter: MatterRef | null }
   | { type: "estado"; matter: MatterRef | null; status: MatterStatus }
   | { type: "cronometro"; op: TimerOp; matter: MatterRef | null; description: string }
   | { type: "mis_tareas"; scope: "hoy" | "semana" | "todas" | "vencidas" }
@@ -443,6 +445,31 @@ export function parseCommand(text: string, today: string, opts: { isWord?: WordC
     const matter = takeMatter(m, { allowText: false });
     const what = m.rest();
     if (what || matter) return { type: "completar", what, matter };
+  }
+
+  // --- Mensaje al cliente («prepara un mensaje para el cliente del EXP-2026-0001») ---
+  if (/\b(mensaje|whatsapp|texto)\b/.test(head) && /\b(cliente|clienta)\b/.test(head) && /\b(prepara\w*|redacta\w*|arma\w*|genera\w*|escribe\w*|manda\w*|enviar|envia\w*|dame|necesito|quiero|hazme|crea\w*)\b/.test(head)) {
+    const matter = takeMatter(m, { allowText: true }) ?? textMatter(m);
+    return { type: "mensaje_cliente", matter };
+  }
+
+  // --- Reprogramar («mueve la audiencia del EXP-2026-0001 para el viernes a las 9») ---
+  if (
+    /\b(?:reprogram\w*|reagend\w*|pospon\w*|posponer|aplaz\w*|mueve|muevela|muevelo|mover|cambia\w* (?:la |el )?fecha|cambia\w* (?:la |el )?(?:audiencia|reunion|cita|plazo|tarea)|pasa|pasala|pasalo|pasar)\b/.test(head) &&
+    /\b(audiencia|reunion|cita|plazo|tarea|vencimiento|junta)\b/.test(head) &&
+    /\b(?:para|al|a las|el|hasta|a|manana)\b/.test(head) &&
+    !/\b(?:hecha|hecho|completad\w*|terminad\w*)\b/.test(n)
+  ) {
+    const date = takeDate(m, today);
+    const time = takeTime(m);
+    if (date || time) {
+      const matter = takeMatter(m, { allowText: false });
+      m.take(/\b(?:reprogram\w*|reagend\w*|pospon\w*|posponer|aplaz\w*|mueve|muevela|muevelo|mover|cambia\w*|pasa|pasala|pasalo|pasar)\b/);
+      takeAll(m, POLITE);
+      m.take(/\b(?:la |el |mi |una |un )?(?:fecha de |fecha del |fecha de la )?(?:audiencia|reunion|cita|junta|plazo|tarea|vencimiento)\b/);
+      m.take(/\b(?:para|hasta|al|a las|el)\b/);
+      return { type: "reprogramar", what: m.rest(), matter, date, time };
+    }
   }
 
   // --- Estado del expediente («pasa el EXP… a en espera», «cierra el expediente de despido») ---

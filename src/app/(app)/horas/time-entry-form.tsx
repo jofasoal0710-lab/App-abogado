@@ -1,4 +1,5 @@
 import { ActionForm, SubmitButton } from "@/components/form";
+import { DictationButton } from "@/components/dictation-button";
 import { isoDaysFromNow } from "@/lib/date-limits";
 import { Field } from "@/components/ui";
 import { todayISO } from "@/lib/dates";
@@ -56,8 +57,11 @@ export function TimeEntryForm({
           <RateInput defaultValue={rate} />
         </Field>
         <Field label="Trabajo realizado" className="sm:col-span-6">
-          <input className="input" name="description" placeholder="Redacción de la demanda, reunión con el cliente…" defaultValue={entry?.description} required maxLength={1000} />
+          <input id="trabajo-realizado" className="input" name="description" placeholder="Redacción de la demanda, reunión con el cliente…" defaultValue={entry?.description} required maxLength={1000} />
         </Field>
+        <div className="-mt-2 sm:col-span-6">
+          <DictationButton targetId="trabajo-realizado" label="Dictar el trabajo realizado" />
+        </div>
       </div>
       <div className="mt-3 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-ink-700">

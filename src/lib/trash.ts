@@ -7,7 +7,7 @@ import { asActor } from "./data-audit";
 import { indexSoon } from "./document-index";
 import { can } from "./permissions";
 import { deleteFile, fileExists } from "./storage";
-import { TRASH_DAYS, TRASH_FILE_KEEP_DAYS, TRASH_TABLES, isTrashTable, restorableColumns, trashLabel, type TrashTable } from "./trash-core";
+import { MATTER_CHILD_TABLES, TRASH_DAYS, TRASH_FILE_KEEP_DAYS, TRASH_TABLES, isTrashTable, restorableColumns, trashLabel, type TrashTable } from "./trash-core";
 
 type Who = { id: number; permissions: readonly string[] };
 export type TrashItem = { auditId: number; table: TrashTable; kind: string; label: string; deletedAt: Date; byId: number | null; byName: string | null; daysLeft: number; canRestore: boolean };
@@ -57,7 +57,8 @@ export async function listTrash(user: Who & { id: number }): Promise<TrashItem[]
     if (!isTrashTable(r.table_name)) continue;
     const exists = (await db.execute<{ e: boolean }>(sql`select exists(select 1 from ${sql.identifier(r.table_name)} where id::text = ${r.row_id}) as e`)).rows[0]?.e;
     if (exists) continue;
-    const matterId = typeof r.data.matter_id === "number" ? r.data.matter_id : null;
+    if (r.table_name === "matters" && !can(user, "expedientes.borrar")) continue;
+    const matterId = r.table_name !== "matters" && typeof r.data.matter_id === "number" ? r.data.matter_id : null;
     if (matterId !== null && !(await getAccessibleMatter(user, matterId))) continue;
     const at = new Date(r.at);
     out.push({
@@ -85,6 +86,7 @@ export async function restoreFromTrash(user: Who, auditId: number): Promise<Rest
   if (!a || !isTrashTable(a.table_name)) return { ok: false, error: "Eso ya no está en la papelera." };
   if (new Date(a.at).getTime() < Date.now() - TRASH_DAYS * 86_400_000) return { ok: false, error: `Pasaron más de ${TRASH_DAYS} días: ya no se puede recuperar.` };
   if (!seesAll(user) && a.actor_id !== user.id) return { ok: false, error: "Solo quien lo borró (o quien administra el equipo) puede recuperarlo." };
+  if (a.table_name === "matters") return restoreMatter(user, a);
   const matterId = typeof a.data.matter_id === "number" ? a.data.matter_id : null;
   if (matterId !== null && !(await getAccessibleMatter(user, matterId))) return { ok: false, error: "Ya no tienes acceso a ese expediente." };
   const label = trashLabel(a.table_name, a.data);
@@ -109,6 +111,68 @@ export async function restoreFromTrash(user: Who, auditId: number): Promise<Rest
   }
   if (a.table_name === "documents") indexSoon([Number(a.row_id)]);
   return { ok: true, label, table: a.table_name, matterId };
+}
+
+/**
+ * Recupera un expediente borrado con lo que se borró con él (notas, plazos, documentos, escritos, horas, gastos…).
+ * Todo ocurre en una sola transacción: si algo no se puede volver a poner, no se recupera nada.
+ */
+async function restoreMatter(user: Who, a: AuditRow): Promise<RestoreResult> {
+  if (!can(user, "expedientes.borrar")) return { ok: false, error: "No tienes permiso para recuperar expedientes." };
+  const id = Number(a.row_id);
+  const label = trashLabel("matters", a.data);
+  const exists = (await db.execute<{ e: boolean }>(sql`select exists(select 1 from matters where id = ${id}) as e`)).rows[0]?.e;
+  if (exists) return { ok: false, error: "Eso ya fue recuperado." };
+  const clientId = Number(a.data.client_id);
+  const clientOk = (await db.execute<{ e: boolean }>(sql`select exists(select 1 from clients where id = ${clientId}) as e`)).rows[0]?.e;
+  if (!clientOk) return { ok: false, error: "No se puede recuperar: el cliente de ese expediente ya no existe (recupéralo primero desde la papelera)." };
+  // Lo que se borró en la misma transacción y colgaba de este expediente.
+  const kids = (
+    await db.execute<AuditRow>(sql`
+      select a.id, a.table_name, a.row_id, a.at, a.actor_id, a.data, null as actor_name from data_audit a
+      where a.op = 'borrado' and a.at = ${a.at} and a.table_name in (${sql.join(MATTER_CHILD_TABLES.map((t) => sql`${t}`), sql`, `)})
+        and (a.data->>'matter_id') = ${String(id)}
+      order by a.id`)
+  ).rows;
+  // Los documentos necesitan su archivo.
+  for (const k of kids) {
+    if (k.table_name !== "documents") continue;
+    const key = typeof k.data.storage_key === "string" ? k.data.storage_key : "";
+    if (!key || !(await fileExists(key))) return { ok: false, error: "No se puede recuperar: el archivo de uno de sus documentos ya no está guardado." };
+  }
+  const ins = (tx: Parameters<Parameters<typeof asActor>[1]>[0], table: string, data: Record<string, unknown>) => {
+    const cols = restorableColumns(data);
+    const colList = sql.join(cols.map((c) => sql.identifier(c)), sql`, `);
+    return tx.execute(sql`insert into ${sql.identifier(table)} (${colList}) overriding system value select ${colList} from jsonb_populate_record(null::${sql.identifier(table)}, ${JSON.stringify(data)}::jsonb)`);
+  };
+  try {
+    await asActor(user.id, async (tx) => {
+      await ins(tx, "matters", a.data);
+      // Varias pasadas: algunas filas dependen de otras (p. ej. un recibo de un gasto); se reintenta lo que falló.
+      let pending = kids.filter((k) => !(["matters"] as string[]).includes(k.table_name));
+      for (let pass = 0; pass < 4 && pending.length; pass++) {
+        const failed: AuditRow[] = [];
+        for (const k of pending) {
+          try {
+            await tx.execute(sql`savepoint s_restore`);
+            await ins(tx, k.table_name, k.data);
+            await tx.execute(sql`release savepoint s_restore`);
+          } catch {
+            await tx.execute(sql`rollback to savepoint s_restore`);
+            failed.push(k);
+          }
+        }
+        if (failed.length === pending.length) break;
+        pending = failed;
+      }
+      if (pending.length) throw new Error("restore_incomplete");
+    });
+  } catch {
+    return { ok: false, error: "No se pudo recuperar el expediente completo, y no se recuperó nada. Avisa a quien administra la app." };
+  }
+  const docIds = kids.filter((k) => k.table_name === "documents").map((k) => Number(k.row_id));
+  if (docIds.length) indexSoon(docIds);
+  return { ok: true, label, table: "matters", matterId: id };
 }
 
 /* ---------- «Deshacer» justo después de borrar ---------- */

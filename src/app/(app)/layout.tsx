@@ -1,5 +1,6 @@
 import { AssistantChat } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
+import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { Sidebar, type NavGroup, type NavItem } from "@/components/sidebar";
 import { TimerBar } from "@/components/timer/timer-bar";
 import { TourRunner } from "@/components/help/tour-runner";
@@ -50,6 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(can(user, "solicitudes.gestionar") ? [{ href: "/solicitudes", label: "Solicitudes", icon: "bandeja", badge: intakePending || undefined, badgeLabel: "pendientes" } satisfies NavItem] : []),
         { href: "/agenda", label: "Control de plazos", icon: "agenda" },
         { href: "/semana", label: "Mi semana", icon: "agenda" },
+        { href: "/pendientes", label: "Pendientes", icon: "tareas" },
         { href: "/tareas", label: "Tareas", icon: "tareas", badge: myTasks?.open || undefined, alert: (myTasks?.overdue ?? 0) > 0 },
         { href: "/horas", label: "Horas", icon: "horas" },
       ],
@@ -106,6 +108,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar groups={groups} firmName={config.firmName} firmShortName={config.firmShortName} user={{ name: user.name, roleName: user.roleName, initials }} darkMode={theme.mode === "dark"} />
       <div className="min-w-0 flex-1">
         <TimerBar user={user} />
+        {process.env.APP_ENV_LABEL && (
+          <div role="status" data-testid="aviso-entorno" className="border-b border-amber-200 bg-amber-100 px-4 py-1.5 text-center text-xs font-semibold text-amber-900">
+            Entorno de {process.env.APP_ENV_LABEL.slice(0, 40)}: los datos no son reales.
+          </div>
+        )}
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">
           <Suspense fallback={null}>
             <UndoBanner />
@@ -118,6 +125,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <TourRunner autoStart={autoTour} />
         </Suspense>
         <CommandPalette />
+        <KeyboardShortcuts />
       </div>
     </div>
   );

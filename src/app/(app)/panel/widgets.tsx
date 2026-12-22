@@ -21,6 +21,7 @@ import { can } from "@/lib/permissions";
 import { qs } from "@/lib/search";
 import { TASK_PRIORITIES, dueState, sortTasks } from "@/lib/tasks";
 import type { WidgetId } from "@/lib/dashboard-widgets";
+import { staleMatters, STALE_DAYS } from "@/lib/pending";
 
 /* Cada widget es un componente de servidor independiente: carga solo sus datos (si no está en el panel,
    no se consulta nada) y siempre respeta las reglas de acceso de la persona. */
@@ -505,6 +506,30 @@ async function MisExpedientes({ user }: { user: CurrentUser }) {
   );
 }
 
+/* ---------------- Expedientes sin movimiento ---------------- */
+
+/** Aviso al responsable: sus expedientes parados. Si no hay ninguno, no ocupa lugar en el panel. */
+async function SinMovimiento({ user }: { user: CurrentUser }) {
+  const rows = await staleMatters(user, { mine: true, limit: 5 });
+  if (rows.length === 0) return null;
+  return (
+    <Card title="Expedientes sin movimiento" icon="expedientes" href="/pendientes" linkText="Ver todos los pendientes">
+      <ul className="divide-y divide-ink-100" data-testid="widget-sin-movimiento">
+        {rows.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+            <div className="min-w-0">
+              <Link href={`/expedientes/${m.id}`} className="link">{m.number}</Link>
+              <p className="truncate text-sm text-ink-800">{m.title}</p>
+              <p className="text-xs text-ink-600">{m.client}, {m.days} días sin movimiento (más de {STALE_DAYS})</p>
+            </div>
+            <Link href={`/expedientes/${m.id}?tab=notas`} className="btn-secondary btn-sm">Registrar movimiento</Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /* ---------------- Actividad reciente ---------------- */
 
 type Activity = { key: string; at: Date; text: string; who: string; href: string; icon: IconName };
@@ -698,5 +723,7 @@ export function renderWidget(id: WidgetId, user: CurrentUser, month: string): Re
       return <FacturasVencidas user={user} />;
     case "provisiones":
       return <Provisiones user={user} />;
+    case "sin_movimiento":
+      return <SinMovimiento user={user} />;
   }
 }

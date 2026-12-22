@@ -1,4 +1,5 @@
 import "server-only";
+import { closingBlockersFor } from "./matter-closing-guard";
 import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -239,6 +240,56 @@ export async function commandAnswer(user: CurrentUser, c: ParsedCommand, ctx: Ch
         },
       };
     }
+    case "mensaje_cliente": {
+      const { matter, options, note } = c.matter ? await resolveMatter(user, c.matter, ctx) : await resolveMatter(user, { kind: "contexto" }, ctx);
+      if (!matter) {
+        return { text: note ?? "¿Para qué expediente es el mensaje? Pásame el número, por ejemplo EXP-2026-0001.", items: options.slice(0, 5).map((o) => ({ label: `${o.number} · ${o.title}`, href: `/expedientes/${o.id}/mensaje` })) };
+      }
+      return {
+        text: `Abre el mensaje listo para ${matter.number}: trae el estado del caso, la próxima audiencia o cita y el enlace al portal, para copiarlo o enviarlo por WhatsApp.`,
+        items: [{ label: `Mensaje al cliente de ${matter.number}`, href: `/expedientes/${matter.id}/mensaje` }],
+        context: ctxOf(matter),
+      };
+    }
+    case "reprogramar": {
+      const words = c.what.split(/\s+/).filter((w) => w.length >= 3).slice(0, 5);
+      const { matter } = c.matter ? await resolveMatter(user, c.matter, ctx) : { matter: null };
+      const found = await db
+        .select({ id: events.id, title: events.title, startsAt: events.startsAt, kind: events.kind, number: matters.number })
+        .from(events)
+        .leftJoin(matters, eq(matters.id, events.matterId))
+        .where(
+          and(
+            ne(events.status, "hecha"),
+            eq(events.completed, false),
+            or(eq(events.assignedId, user.id), eq(events.createdById, user.id)),
+            matterAccessSql(user, events.matterId, { orNone: true }),
+            ...(matter ? [eq(events.matterId, matter.id)] : []),
+            ...words.map((w) => ilike(events.title, likePattern(w))),
+          ),
+        )
+        .orderBy(asc(events.startsAt))
+        .limit(8);
+      if (!found.length) return { text: `No encuentro ninguna audiencia, reunión, plazo o tarea tuya pendiente que encaje${c.what ? ` con «${c.what}»` : ""}${matter ? ` en ${matter.number}` : ""}.`, items: [{ label: "Ver el Control de plazos", href: "/agenda" }] };
+      const first = found[0];
+      const date = c.date ?? todayOf(first.startsAt);
+      const time = c.time ?? first.startsAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+      return {
+        text: found.length === 1 ? "Voy a mover esto a la nueva fecha. Confirma:" : `Encontré ${found.length} que encajan: elige cuál mover.`,
+        proposal: {
+          summary: "Reprogramar",
+          understood: [`«${first.title}»`, `de ${describeDate(todayOf(first.startsAt))} a ${describeDate(date)} a las ${time}`],
+          confirmLabel: "Reprogramar",
+          cmd: { type: "reprogramar", eventId: String(first.id), date, time },
+          fields: [
+            { name: "eventId", label: "Qué mover", kind: "select", options: found.map((f) => ({ value: String(f.id), label: `${f.title} · ${describeDate(todayOf(f.startsAt))}${f.number ? ` · ${f.number}` : ""}` })), required: true },
+            { name: "date", label: "Nueva fecha", kind: "date", required: true },
+            { name: "time", label: "Hora", kind: "time", required: true },
+          ],
+        },
+        context: ctxOf(matter),
+      };
+    }
     case "cronometro":
       return timerAnswer(user, c, ctx);
   }
@@ -342,6 +393,7 @@ const ExecSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("nota"), matterId: id, body: z.string().trim().min(2, "Escribe la nota.").max(10000) }),
   z.object({ type: z.literal("estado"), matterId: id, status: z.enum(["abierto", "en_curso", "en_espera", "cerrado", "archivado"]) }),
   z.object({ type: z.literal("completar"), eventId: id }),
+  z.object({ type: z.literal("reprogramar"), eventId: id, date: isoDate, time: hhmm }),
   z.object({ type: z.literal("cronometro"), op: z.enum(["iniciar", "pausar", "reanudar", "detener", "descartar"]), matterId: z.union([z.literal(""), id]).optional(), description: z.string().max(1000).optional(), billable: z.string().optional() }),
 ]);
 
@@ -403,6 +455,17 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       const matter = await getAccessibleMatter(user, c.matterId);
       if (!matter) return DENIED;
       const closing = c.status === "cerrado" || c.status === "archivado";
+      if (closing) {
+        // Cerrar o archivar pasa por la lista de control (plazos, horas, cobros…): el chat no la salta.
+        const pend = await closingBlockersFor(user, matter.id);
+        if (pend.length > 0) {
+          return {
+            text: `No cierro ${matter.number} desde el chat: quedan ${pend.length} asuntos pendientes (${pend.map((p) => p.title.toLowerCase()).join("; ")}). Revísalos y ciérralo desde la lista de control.`,
+            items: [{ label: `Cerrar ${matter.number} con la lista de control`, href: `/expedientes/${matter.id}/cerrar` }],
+            context: { matterId: matter.id, matterNumber: matter.number },
+          };
+        }
+      }
       await db.transaction(async (tx) => {
         await stampSessionActor(tx);
         await tx.update(matters).set({ status: c.status, closedAt: closing ? todayISO() : null }).where(eq(matters.id, matter.id));
@@ -410,6 +473,20 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       revalidatePath("/expedientes");
       revalidatePath(`/expedientes/${matter.id}`);
       return { text: `✓ ${matter.number} ahora está «${STATUS_LABELS[c.status]}».`, items: [{ label: `Abrir ${matter.number}`, href: `/expedientes/${matter.id}` }], context: { matterId: matter.id, matterNumber: matter.number } };
+    }
+    case "reprogramar": {
+      if (!(await canAccessEvent(user, c.eventId))) return { text: "No tienes acceso a esa tarea." };
+      const [cur] = await db.select({ title: events.title, matterId: events.matterId, kind: events.kind, assignedId: events.assignedId, createdById: events.createdById, completed: events.completed }).from(events).where(eq(events.id, c.eventId));
+      if (!cur) return { text: "Ese evento ya no existe." };
+      if (cur.completed) return { text: "Ese evento ya está hecho: no se reprograma." };
+      if (cur.assignedId !== user.id && cur.createdById !== user.id) return { text: "Solo quien lo tiene asignado o quien lo creó puede reprogramarlo." };
+      if (c.date < todayISO()) return { text: "La nueva fecha ya pasó. Elige una fecha de hoy en adelante." };
+      await db.update(events).set({ startsAt: new Date(`${c.date}T${c.time}:00`) }).where(eq(events.id, c.eventId));
+      revalidatePath("/tareas");
+      revalidatePath("/agenda");
+      revalidatePath("/semana");
+      if (cur.matterId) revalidatePath(`/expedientes/${cur.matterId}`);
+      return { text: `✓ «${cur.title}» pasó al ${describeDate(c.date)} a las ${c.time}.`, items: [{ label: "Ver el Control de plazos", href: "/agenda" }], suggestions: ["¿Qué plazos tengo esta semana?"] };
     }
     case "completar": {
       if (!(await canAccessEvent(user, c.eventId))) return { text: "No tienes acceso a esa tarea." };

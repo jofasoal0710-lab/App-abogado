@@ -5,7 +5,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { documentRequestItems, documentRequests, documents, matters } from "@/db/schema";
+import { documentRequestItems, documentRequests, documents, invoices, matters, paymentNotices, portalMessages } from "@/db/schema";
+import { netTotal } from "@/lib/invoice-queries";
+import { parseMoneyToCents } from "@/lib/money";
+import { cleanMessage, cleanReference, MESSAGES_PER_DAY, NOTICES_PER_DAY } from "@/lib/portal-extra-core";
+import { payments } from "@/db/schema";
 import { indexSoon } from "@/lib/document-index";
 import { PORTAL_UPLOADS_PER_DAY } from "@/lib/document-requests";
 import { checkIntakeFile, magicMatches } from "@/lib/intake";
@@ -75,4 +79,44 @@ export async function portalUploadAction(itemId: number, _prev: PortalUploadStat
   }
   revalidatePath("/portal");
   return { ok: `Recibido: «${item.label}». Gracias.` };
+}
+
+export type PortalFormState = { error?: string; ok?: string } | undefined;
+
+/** El cliente escribe al despacho sobre uno de SUS expedientes compartidos. */
+export async function portalSendMessageAction(matterId: number, _prev: PortalFormState, formData: FormData): Promise<PortalFormState> {
+  const s = await getPortalSession();
+  if (!s) return { error: "Tu enlace caducó o fue revocado. Pide uno nuevo al despacho." };
+  const body = cleanMessage(String(formData.get("body") ?? ""));
+  if (!body) return { error: "Escribe tu mensaje (hasta 2 000 caracteres)." };
+  const [m] = await db.select({ id: matters.id }).from(matters).where(and(eq(matters.id, matterId), eq(matters.clientId, s.clientId), eq(matters.portalShared, true))).limit(1);
+  if (!m) return { error: "Este expediente ya no está disponible." };
+  if (await consumeQuota(`portal-msg|${s.linkId}`, MESSAGES_PER_DAY, 24 * 60)) return { error: "Hoy ya enviaste muchos mensajes. Inténtalo mañana o llama al despacho." };
+  await db.insert(portalMessages).values({ matterId: m.id, clientId: s.clientId, fromSide: "cliente", body });
+  revalidatePath("/portal");
+  revalidatePath("/pendientes");
+  return { ok: "Mensaje enviado. El despacho lo verá en cuanto entre a la aplicación." };
+}
+
+/** «Ya pagué»: el cliente avisa de un pago con su comprobante; el despacho lo confirma antes de registrarlo. */
+export async function portalPaymentNoticeAction(invoiceId: number, _prev: PortalFormState, formData: FormData): Promise<PortalFormState> {
+  const s = await getPortalSession();
+  if (!s) return { error: "Tu enlace caducó o fue revocado. Pide uno nuevo al despacho." };
+  const reference = cleanReference(String(formData.get("reference") ?? ""));
+  if (!reference) return { error: "Escribe el número de comprobante (de 4 a 40 caracteres)." };
+  const amount = parseMoneyToCents(String(formData.get("amount") ?? ""));
+  if (amount === null || amount <= 0) return { error: "El monto no es válido." };
+  const [inv] = await db.select({ id: invoices.id, clientId: invoices.clientId, status: invoices.status, kind: invoices.kind }).from(invoices).where(eq(invoices.id, invoiceId)).limit(1);
+  if (!inv || inv.clientId !== s.clientId || inv.status !== "emitida" || inv.kind !== "factura") return { error: "Esa factura ya no está disponible." };
+  const total = (await netTotal(db, inv.id)) ?? 0;
+  const paid = (await db.select({ a: payments.amountCents }).from(payments).where(eq(payments.invoiceId, inv.id))).reduce((n, x) => n + x.a, 0);
+  if (amount > Math.max(0, total - paid)) return { error: "El monto es mayor que lo que debes de esta factura." };
+  const [open] = await db.select({ id: paymentNotices.id }).from(paymentNotices).where(and(eq(paymentNotices.invoiceId, inv.id), eq(paymentNotices.status, "pendiente"))).limit(1);
+  if (open) return { error: "Ya enviaste un aviso de pago de esta factura; el despacho lo está revisando." };
+  if (await consumeQuota(`portal-notice|${s.linkId}`, NOTICES_PER_DAY, 24 * 60)) return { error: "Hoy ya enviaste varios avisos. Inténtalo mañana o llama al despacho." };
+  const note = String(formData.get("note") ?? "").replace(/[<>\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+  await db.insert(paymentNotices).values({ invoiceId: inv.id, clientId: s.clientId, amountCents: amount, reference, note });
+  revalidatePath("/portal");
+  revalidatePath("/pendientes");
+  return { ok: "Aviso enviado. Cuando el despacho confirme el pago, la factura se marcará como pagada." };
 }

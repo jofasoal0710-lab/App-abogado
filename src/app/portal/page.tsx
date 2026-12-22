@@ -6,7 +6,13 @@ import { areaLabels, invoiceStatusLabels, matterStatusLabels } from "@/lib/label
 import { formatMoney } from "@/lib/money";
 import { getPortalSession } from "@/lib/portal";
 import { portalOverview } from "@/lib/portal-data";
+import { threadsForClient } from "@/lib/portal-extra";
+import { paymentInstructions } from "@/lib/portal-extra-core";
+import { db } from "@/db";
+import { paymentNotices, portalMessages } from "@/db/schema";
+import { and, eq, isNull } from "drizzle-orm";
 import { portalLogoutAction } from "./actions";
+import { MessageForm, PayNoticeForm } from "./portal-forms";
 import { RequestUpload } from "./request-upload";
 
 export const metadata: Metadata = { title: "Portal del cliente" };
@@ -19,6 +25,12 @@ export default async function PortalPage() {
   const s = await getPortalSession();
   if (!s) redirect("/portal/caducado");
   const data = await portalOverview(s.clientId);
+  const threads = await threadsForClient(s.clientId, data.matters.map((m) => m.id));
+  const openNotices = new Set((await db.select({ id: paymentNotices.invoiceId }).from(paymentNotices).where(and(eq(paymentNotices.clientId, s.clientId), eq(paymentNotices.status, "pendiente")))).map((n) => n.id));
+  const howToPay = paymentInstructions({ sinpe: config.firmSinpe, iban: config.firmIban });
+  // Lo que el despacho respondió se marca como leído al abrir el portal (la primera vez todavía se ve como nuevo).
+  const newReplies = new Set(threads.filter((t) => t.side === "despacho" && !t.readAt).map((t) => t.id));
+  if (newReplies.size) await db.update(portalMessages).set({ readAt: new Date() }).where(and(eq(portalMessages.clientId, s.clientId), eq(portalMessages.fromSide, "despacho"), isNull(portalMessages.readAt)));
   const pendingDocs = data.matters.reduce((n, m) => n + m.requests.reduce((k, r) => k + r.items.filter((i) => !i.receivedAt).length, 0), 0);
   const nextHearing = data.matters.flatMap((m) => m.hearings).sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime())[0] ?? null;
   const owedCents = data.invoices.reduce((n, i) => n + (i.status === "pagada" ? 0 : i.outstandingCents), 0);
@@ -149,12 +161,56 @@ export default async function PortalPage() {
                 )}
               </div>
             </div>
+            <div className="border-t border-ink-100 px-5 py-4" data-testid={`mensajes-${m.id}`}>
+              <h3 className="label">Mensajes con el despacho</h3>
+              {(() => {
+                const mine = threads.filter((t) => t.matterId === m.id);
+                return mine.length === 0 ? (
+                  <p className="text-sm text-ink-500">Todavía no hay mensajes.</p>
+                ) : (
+                  <ul className="space-y-2 text-sm">
+                    {mine.map((t) => (
+                      <li key={t.id} className={`rounded-md border p-2 ${t.side === "cliente" ? "ml-6 border-brand-200 bg-brand-50/60" : "mr-6 border-ink-200 bg-surface"}`}>
+                        <p className="text-xs text-ink-600">
+                          {t.side === "cliente" ? "Tú" : "El despacho"} · {dateTime(t.createdAt)}
+                          {newReplies.has(t.id) && <span className="badge-blue ml-2">Nuevo</span>}
+                        </p>
+                        <p className="whitespace-pre-line">{t.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
+              <MessageForm matterId={m.id} />
+            </div>
           </section>
         ))}
 
         {data.invoices.length > 0 && (
           <section className="card">
             <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Facturas</h2>
+            {owedCents > 0 && howToPay.length > 0 && (
+              <div className="border-b border-ink-100 bg-brand-50/60 px-5 py-3 text-sm" data-testid="como-pagar">
+                <p className="font-semibold">Cómo pagar</p>
+                <ul className="mt-1">
+                  {howToPay.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-xs text-ink-600">Después de pagar, usa «Ya pagué» en la factura con el número de comprobante.</p>
+              </div>
+            )}
+            {data.invoices.filter((i) => i.outstandingCents > 0 && i.status !== "pagada").length > 0 && (
+              <div className="space-y-1 border-b border-ink-100 px-5 py-3" data-testid="avisos-pago">
+                {data.invoices.filter((i) => i.outstandingCents > 0 && i.status !== "pagada").map((i) =>
+                  openNotices.has(i.id) ? (
+                    <p key={i.id} className="text-sm text-ink-600">Factura {i.number}: ya avisaste tu pago; el despacho lo está revisando.</p>
+                  ) : (
+                    <PayNoticeForm key={i.id} invoiceId={i.id} number={i.number ?? `#${i.id}`} outstanding={(i.outstandingCents / 100).toFixed(2).replace(".", ",")} />
+                  ),
+                )}
+              </div>
+            )}
             <ul className="divide-y divide-ink-100 sm:hidden">
               {data.invoices.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">

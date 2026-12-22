@@ -14,7 +14,28 @@ export const TRASH_TABLES = {
   writings: { kind: "Escrito", labelKey: "title" },
   clients: { kind: "Cliente", labelKey: "name" },
   time_entries: { kind: "Horas", labelKey: "description" },
+  matters: { kind: "Expediente", labelKey: "title" },
 } as const;
+
+/**
+ * Lo que se borra junto con un expediente y que el registro de cambios guarda; al recuperar el expediente vuelve también.
+ * NO vuelven las citas en video, los pedidos de documentos, las menciones ni el cronómetro: no se guardan en ese registro.
+ */
+export const MATTER_CHILD_TABLES = [
+  "matter_members",
+  "matter_notes",
+  "events",
+  "documents",
+  "writings",
+  "time_entries",
+  "matter_citations",
+  "matter_expenses",
+  "matter_funds",
+  "matter_fee_stages",
+  "registry_checks",
+  "demand_analyses",
+  "intake_requests",
+] as const;
 export type TrashTable = keyof typeof TRASH_TABLES;
 export const isTrashTable = (t: string): t is TrashTable => Object.prototype.hasOwnProperty.call(TRASH_TABLES, t);
 

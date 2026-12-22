@@ -1,8 +1,8 @@
 import "server-only";
 import { TOOLS } from "@/lib/tools-catalog";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { clients, documents, invoices, matters, writings } from "@/db/schema";
+import { clients, documents, events, invoices, matterNotes, matters, writings } from "@/db/schema";
 import { documentSnippet, documentTextMatch } from "./document-index";
 import { clientAccessSql, invoiceAccessSql, matterAccessSql } from "./access";
 import type { CurrentUser } from "./auth";
@@ -23,6 +23,10 @@ export function commandsFor(user: CurrentUser): SearchHit[] {
     can(user, "clientes.gestionar") && { group: "Acciones", label: "Nuevo cliente", href: "/clientes/nuevo" },
     { group: "Acciones", label: "Nuevo evento o plazo", href: "/agenda/nuevo" },
     { group: "Acciones", label: "Registrar horas", href: "/horas" },
+    { group: "Acciones", label: "Mi semana: lo mío de los próximos 7 días", href: "/semana" },
+    { group: "Acciones", label: "Pendientes: lo que se me puede estar olvidando", href: "/pendientes" },
+    { group: "Acciones", label: "Tablero de expedientes por etapa", href: "/expedientes/tablero" },
+    { group: "Acciones", label: "Papelera: recuperar lo borrado", href: "/papelera" },
     { group: "Acciones", label: "Generar escrito", href: "/formularios" },
     { group: "Acciones", label: "Subir documento", href: "/documentos/subir" },
     can(user, "facturacion.ver") && { group: "Acciones", label: "Nueva factura", href: "/facturas/nueva" },
@@ -43,7 +47,7 @@ export async function globalSearch(user: CurrentUser, raw: string): Promise<Sear
   const cmds = commandsFor(user).filter((c) => !q || fold(c.label).includes(fold(q)));
   if (q.length < 2) return cmds.slice(0, 8);
   const like = likePattern(q);
-  const [ms, cs, ws, inv, docs, kb, arts] = await Promise.all([
+  const [ms, cs, ws, inv, docs, kb, arts, notes, evs] = await Promise.all([
     db
       .select({ id: matters.id, number: matters.number, title: matters.title, client: clients.name })
       .from(matters)
@@ -60,7 +64,7 @@ export async function globalSearch(user: CurrentUser, raw: string): Promise<Sear
       .select({ id: writings.id, title: writings.title, number: matters.number })
       .from(writings)
       .leftJoin(matters, eq(matters.id, writings.matterId))
-      .where(and(ilike(writings.title, like), writingAccessSql(user)))
+      .where(and(or(ilike(writings.title, like), sql`${writings.values}::text ilike ${like}`), writingAccessSql(user)))
       .orderBy(desc(writings.updatedAt))
       .limit(4),
     can(user, "facturacion.ver")
@@ -81,6 +85,20 @@ export async function globalSearch(user: CurrentUser, raw: string): Promise<Sear
       .limit(4),
     searchKnowledge(q, { limit: 3 }),
     searchArticles(q, { anyWords: true, limit: 3 }),
+    db
+      .select({ id: matterNotes.id, matterId: matterNotes.matterId, body: matterNotes.body, number: matters.number })
+      .from(matterNotes)
+      .innerJoin(matters, eq(matters.id, matterNotes.matterId))
+      .where(and(ilike(matterNotes.body, like), matterAccessSql(user, matterNotes.matterId)))
+      .orderBy(desc(matterNotes.createdAt))
+      .limit(4),
+    db
+      .select({ id: events.id, title: events.title, kind: events.kind, startsAt: events.startsAt, number: matters.number })
+      .from(events)
+      .leftJoin(matters, eq(matters.id, events.matterId))
+      .where(and(ilike(events.title, like), matterAccessSql(user, events.matterId, { orNone: true })))
+      .orderBy(desc(events.startsAt))
+      .limit(4),
   ]);
   const forms = TEMPLATES.filter((t) => fold(t.title).includes(fold(q))).slice(0, 3);
   const norms = searchNorms(q).slice(0, 3);
@@ -88,6 +106,8 @@ export async function globalSearch(user: CurrentUser, raw: string): Promise<Sear
     ...ms.map((m) => ({ group: "Expedientes", label: `${m.number} · ${m.title}`, detail: m.client, href: `/expedientes/${m.id}` })),
     ...cs.map((c) => ({ group: "Clientes", label: c.name, detail: c.taxId ?? undefined, href: `/clientes/${c.id}` })),
     ...ws.map((w) => ({ group: "Escritos", label: w.title, detail: w.number ?? undefined, href: `/escritos/${w.id}` })),
+    ...evs.map((e) => ({ group: "Plazos y eventos", label: e.title, detail: [e.number, e.kind === "plazo" ? "Plazo" : e.kind === "audiencia" ? "Audiencia" : e.kind === "reunion" ? "Reunión" : "Tarea", e.startsAt.toLocaleDateString("es-CR")].filter(Boolean).join(" · "), href: `/agenda/${e.id}/editar` })),
+    ...notes.map((n) => ({ group: "Notas", label: n.body.replace(/\s+/g, " ").trim().slice(0, 90), detail: n.number, href: `/expedientes/${n.matterId}?tab=notas` })),
     ...inv.map((i) => ({ group: "Facturas", label: i.number ?? `Borrador #${i.id}`, detail: i.client, href: `/facturas/${i.id}` })),
     ...docs.map((d) => ({ group: "Documentos", label: d.name, detail: snippetDetail(d.snippet, d.number), href: `/documentos/${d.id}` })),
     ...forms.map((t) => ({ group: "Formularios", label: t.title, detail: t.kind === "escrito" ? "Escrito" : "Escritura", href: `/formularios/${t.key}` })),

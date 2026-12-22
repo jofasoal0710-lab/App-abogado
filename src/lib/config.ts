@@ -28,6 +28,9 @@ export const config = {
   firmShortName: process.env.FIRM_SHORT_NAME || shortFirmName(process.env.FIRM_NAME ?? "Bufete"),
   firmTaxId: process.env.FIRM_TAX_ID ?? "",
   firmAddress: process.env.FIRM_ADDRESS ?? "",
+  /** Cómo paga el cliente: número de SINPE Móvil y cuenta IBAN del despacho (se muestran en el portal junto a cada factura pendiente). */
+  firmSinpe: process.env.FIRM_SINPE ?? "",
+  firmIban: process.env.FIRM_IBAN ?? "",
   uploadDir: process.env.UPLOAD_DIR ?? "./storage",
   maxUploadBytes: 25 * 1024 * 1024,
   locale: process.env.APP_LOCALE || "es-CR",
