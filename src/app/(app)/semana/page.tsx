@@ -88,8 +88,8 @@ export default async function WeekPage() {
         if (list.length === 0 && i > 0) return null;
         return (
           <section key={d} className="card mb-4" aria-labelledby={`sem-${d}`} data-testid="semana-dia">
-            <h2 id={`sem-${d}`} className="flex items-baseline justify-between border-b border-ink-100 px-4 py-2 text-sm font-semibold capitalize text-ink-900">
-              <span>{dayName(d)}</span>
+            <h2 id={`sem-${d}`} className="flex items-baseline justify-between border-b border-ink-100 px-4 py-2 text-sm font-semibold text-ink-900">
+              <span className="block first-letter:uppercase">{dayName(d)}</span>
               <span className="text-xs font-normal normal-case text-ink-500">{relativeDays(i)}</span>
             </h2>
             {list.length === 0 ? <p className="px-4 py-3 text-sm text-ink-500">Nada para hoy.</p> : <ul className="divide-y divide-ink-100">{list.map(row)}</ul>}
