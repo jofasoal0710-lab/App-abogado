@@ -34,7 +34,7 @@ export async function BillingTab({ matter, canEmit, canCollect, defaultRateCents
     db
       .select({
         minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`,
-        cents: sql<number>`coalesce(sum(round(${timeEntries.minutes} * ${timeEntries.rateCents} / 60.0)), 0)::float8`,
+        cents: sql<number>`coalesce(sum(round(${timeEntries.minutes}::bigint * ${timeEntries.rateCents} / 60.0)), 0)::float8`,
       })
       .from(timeEntries)
       .where(and(eq(timeEntries.matterId, matter.id))),

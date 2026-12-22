@@ -6,6 +6,7 @@
  * errores y la memoria del servidor si se pasa PID. Úsala solo contra un entorno de PRUEBA con datos ficticios.
  */
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 const BASE = process.env.BASE ?? "http://localhost:3100";
 const EMAIL = process.env.EMAIL;
@@ -28,7 +29,7 @@ async function login() {
   const page = await fetch(`${BASE}/login`, { redirect: "manual" });
   const jar = (page.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]);
   // El login es un formulario de Next (Server Action): se usa el navegador sin interfaz una sola vez para obtener la cookie.
-  const { chromium } = await import("playwright");
+  const { chromium } = createRequire(import.meta.url)("playwright"); // con NODE_PATH apuntando a donde esté instalado
   const b = await chromium.launch();
   const ctx = await b.newContext();
   const p = await ctx.newPage();

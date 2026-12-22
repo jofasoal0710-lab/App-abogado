@@ -144,7 +144,7 @@ async function Cifras({ user }: { user: CurrentUser }) {
   const [[active], [unbilled], [overdue], [week], emitted] = await Promise.all([
     db.select({ n: count() }).from(matters).where(and(inArray(matters.status, [...ACTIVE]), matterAccessSql(user, matters.id))),
     db
-      .select({ minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`, cents: sql<number>`coalesce(sum(round(${timeEntries.minutes} * ${timeEntries.rateCents} / 60.0)), 0)::float8` })
+      .select({ minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`, cents: sql<number>`coalesce(sum(round(${timeEntries.minutes}::bigint * ${timeEntries.rateCents} / 60.0)), 0)::float8` })
       .from(timeEntries)
       .innerJoin(matters, eq(matters.id, timeEntries.matterId))
       .where(and(eq(timeEntries.billable, true), isNull(timeEntries.invoiceId), eq(matters.billingType, "por_horas"), matterAccessSql(user, matters.id))),

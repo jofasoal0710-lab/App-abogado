@@ -9,7 +9,7 @@ import { budgetStatus, type BudgetStatus } from "./budget";
 /** Valor (céntimos) de las horas facturables registradas en un expediente. */
 export async function consumedFor(matterId: number): Promise<number> {
   const [r] = await db
-    .select({ c: sql<number>`coalesce(sum(round(${timeEntries.minutes} * ${timeEntries.rateCents} / 60.0)), 0)::float8` })
+    .select({ c: sql<number>`coalesce(sum(round(${timeEntries.minutes}::bigint * ${timeEntries.rateCents} / 60.0)), 0)::float8` })
     .from(timeEntries)
     .where(and(eq(timeEntries.matterId, matterId), eq(timeEntries.billable, true)));
   return r?.c ?? 0;
@@ -26,7 +26,7 @@ export async function budgetAlerts(user: CurrentUser): Promise<BudgetAlert[]> {
       title: matters.title,
       client: clients.name,
       budget: matters.budgetCents,
-      consumed: sql<number>`coalesce((select sum(round(t.minutes * t.rate_cents / 60.0)) from time_entries t where t.matter_id = ${matters.id} and t.billable), 0)::float8`,
+      consumed: sql<number>`coalesce((select sum(round(t.minutes::bigint * t.rate_cents / 60.0)) from time_entries t where t.matter_id = ${matters.id} and t.billable), 0)::float8`,
     })
     .from(matters)
     .innerJoin(clients, eq(clients.id, matters.clientId))
