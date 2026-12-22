@@ -1,3 +1,4 @@
+import { pickHourlyRate, RATE_SOURCE_LABEL } from "@/lib/rates";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
@@ -54,7 +55,7 @@ export default async function HoursPage({
       )
       .orderBy(desc(timeEntries.workedOn), desc(timeEntries.id)),
     db
-      .select({ id: matters.id, number: matters.number, title: matters.title, client: clients.name })
+      .select({ id: matters.id, number: matters.number, title: matters.title, client: clients.name, billingType: matters.billingType, matterRate: matters.hourlyRateCents, clientRate: clients.hourlyRateCents })
       .from(matters)
       .innerJoin(clients, eq(clients.id, matters.clientId))
       .where(and(inArray(matters.status, ["abierto", "en_curso", "en_espera"]), matterAccessSql(user, matters.id)))
@@ -68,7 +69,10 @@ export default async function HoursPage({
 
       <section className="mb-6">
         <TimeEntryForm
-          matterOptions={openMatters.map((m) => ({ id: m.id, label: `${m.number} · ${m.client} · ${m.title}` }))}
+          matterOptions={openMatters.map((m) => {
+            const r = pickHourlyRate({ matterBillingType: m.billingType, matterRateCents: m.matterRate, clientRateCents: m.clientRate, userRateCents: user.hourlyRateCents });
+            return { id: m.id, label: `${m.number} · ${m.client} · ${m.title}`, rate: r.source === "abogado" ? null : { cents: r.cents, label: `Tarifa ${RATE_SOURCE_LABEL[r.source]}` } };
+          })}
           defaultRateCents={user.hourlyRateCents}
         />
       </section>

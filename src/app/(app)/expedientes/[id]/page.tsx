@@ -27,6 +27,10 @@ import { formatDuration, formatMoney, invoiceTotals } from "@/lib/money";
 import { DocumentsTable } from "../../documentos/documents-table";
 import { UploadForm } from "../../documentos/upload-form";
 import { EventsList } from "../../agenda/events-list";
+import { TagBar } from "@/components/tag-bar";
+import { overrideRate } from "@/lib/rates";
+import { allTags, tagsForDocuments, tagsForMatters } from "@/lib/tags-db";
+import { addMatterTagAction, removeMatterTagAction } from "../../etiquetas/actions";
 import { TimeEntriesTable } from "../../horas/time-entries-table";
 import { TimeEntryForm } from "../../horas/time-entry-form";
 import { addNoteAction, changeStatusAction, deleteMatterAction, deleteNoteAction, saveCaseDataAction } from "../actions";
@@ -79,7 +83,7 @@ export default async function MatterPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; tipo?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string; cerrado?: string }>;
+  searchParams: Promise<{ tab?: string; tipo?: string; error?: string; nuevo?: string; plantilla?: string; generado?: string; notificacion?: string; cerrado?: string; serie?: string }>;
 }) {
   const user = await requireUser();
   const id = Number((await params).id);
@@ -98,6 +102,8 @@ export default async function MatterPage({
   if (!row) notFound(); // 404 también si existe pero no tienes acceso
   const { matter, client } = row;
   const canManage = canManageMatterAccess(user, matter);
+  const [tagOptions, tagsByMatter] = await Promise.all([allTags(), tagsForMatters([id])]);
+  const matterTagList = tagsByMatter.get(id) ?? [];
   // Contadores de las pestañas (una sola consulta).
   type Counts = { notas: number; escritos: number; documentos: number; agenda: number; overdue: number; facturas: number };
   const tabCounts = (
@@ -256,6 +262,11 @@ export default async function MatterPage({
           Se crearon {Number(sp.plantilla)} pasos de la plantilla en el control de plazos.
         </p>
       )}
+      {sp.serie !== undefined && /^\d+t?$/.test(sp.serie) && (
+        <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-testid="serie-creada">
+          Se crearon {parseInt(sp.serie, 10)} eventos que se repiten.{sp.serie.endsWith("t") ? " Se limitó al máximo de 60 eventos o 3 años." : ""} Para borrar toda la serie, usa «Borrar este y los siguientes» en el primero.
+        </p>
+      )}
       {sp.notificacion !== undefined && /^\d+$/.test(sp.notificacion) && (
         <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-testid="notificacion-guardada">
           Notificación registrada.{" "}
@@ -272,6 +283,16 @@ export default async function MatterPage({
           No se puede eliminar un expediente con facturas asociadas. Archívalo en su lugar.
         </p>
       )}
+
+      <div className="mb-4">
+        <TagBar
+          tags={matterTagList}
+          options={tagOptions}
+          add={addMatterTagAction.bind(null, id)}
+          remove={removeMatterTagAction.bind(null, id)}
+          label={`el expediente ${matter.number}`}
+        />
+      </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <Stat
@@ -365,13 +386,13 @@ export default async function MatterPage({
 
       {tab === "registros" && <RegistryPanel target={{ matterId: id }} defaultReference="" defaultKind="finca" userId={user.id} />}
 
-      {tab === "horas" && <HoursTab matterId={id} user={user} matterRate={matter.billingType === "por_horas" ? matter.hourlyRateCents : null} />}
+      {tab === "horas" && <HoursTab matterId={id} user={user} matterRate={overrideRate({ matterBillingType: matter.billingType, matterRateCents: matter.hourlyRateCents, clientRateCents: client.hourlyRateCents })} />}
 
       {tab === "agenda" && <AgendaTab matterId={id} base={base} />}
 
       {tab === "acceso" && <AccessTab matter={matter} responsibleName={row.responsible} canManage={canManage} />}
 
-      {tab === "cobro" && seesBilling && <BillingTab matter={matter} canEmit={can(user, "facturacion.emitir")} canCollect={can(user, "facturacion.cobros")} defaultRateCents={user.hourlyRateCents} />}
+      {tab === "cobro" && seesBilling && <BillingTab matter={matter} canEmit={can(user, "facturacion.emitir")} canCollect={can(user, "facturacion.cobros")} defaultRateCents={user.hourlyRateCents} clientRateCents={client.hourlyRateCents} />}
 
       {tab === "facturas" && seesBilling && (
         <section tabIndex={0} className="card overflow-x-auto">
@@ -501,6 +522,8 @@ async function DocumentsTab({ matterId, user, portalShared, canShare, clientId, 
     .leftJoin(users, eq(users.id, documents.uploadedById))
     .where(eq(documents.matterId, matterId))
     .orderBy(desc(documents.createdAt));
+  const [docTagOptions, docTags] = await Promise.all([allTags(), tagsForDocuments(rows.map((r) => r.id))]);
+  const rowsTagged = rows.map((r) => ({ ...r, tags: docTags.get(r.id) ?? [] }));
 
   return (
     <div className="space-y-4">
@@ -517,7 +540,7 @@ async function DocumentsTab({ matterId, user, portalShared, canShare, clientId, 
       </div>
       <UploadForm matterId={matterId} />
       <div className="card">
-        <DocumentsTable rows={rows} user={user} showMatter={false} />
+        <DocumentsTable rows={rowsTagged} user={user} showMatter={false} tagOptions={docTagOptions} />
       </div>
       {canShare && <DocumentRequestsSection matterId={matterId} area={area} matterTitle={matterTitle} clientName={clientName} clientId={clientId} portalShared={portalShared} />}
       {canShare && rows.length > 0 && (

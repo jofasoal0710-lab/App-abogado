@@ -7,7 +7,7 @@ import { dayKey, daysUntil, formatDate, formatTime, todayISO } from "@/lib/dates
 import { countdown, URGENCY, urgencyOf } from "@/lib/deadlines";
 import { eventKindLabels } from "@/lib/labels";
 import { HEARING_MODES } from "@/lib/hearings";
-import { deleteEventAction } from "./actions";
+import { deleteEventAction, deleteSeriesFromAction } from "./actions";
 import { CompleteControl, PostponeButton } from "./complete-control";
 
 export type EventRow = {
@@ -21,6 +21,7 @@ export type EventRow = {
   hearingMode?: string | null;
   meetingUrl?: string | null;
   completed: boolean;
+  seriesId?: string | null;
   matterId: number | null;
   matterNumber: string | null;
   assignedName: string | null;
@@ -52,6 +53,7 @@ export function EventsList({
             <div className="min-w-0 flex-1">
               <p className={e.completed ? "text-ink-500 line-through" : "font-medium text-ink-900"}>
                 {e.title}
+                {e.seriesId && <span className="badge-gray ml-2 align-middle" title="Evento de una serie que se repite">Se repite</span>}
                 {e.kind === "audiencia" && e.hearingType && <span className="ml-2 text-xs font-normal text-ink-600">{e.hearingType}</span>}
                 {e.kind === "audiencia" && e.hearingMode && <span className="badge-gray ml-2 align-middle">{HEARING_MODES[e.hearingMode as keyof typeof HEARING_MODES] ?? e.hearingMode}</span>}
               </p>
@@ -100,6 +102,13 @@ export function EventsList({
                     Borrar evento
                   </ConfirmButton>
                 </form>
+                {e.seriesId && (
+                  <form action={deleteSeriesFromAction.bind(null, e.id)}>
+                    <ConfirmButton message="¿Eliminar este evento y los siguientes de la serie que aún no están hechos?" className="btn-ghost btn-sm text-red-700">
+                      Borrar este y los siguientes
+                    </ConfirmButton>
+                  </form>
+                )}
               </MoreMenu>
             </div>
           </li>

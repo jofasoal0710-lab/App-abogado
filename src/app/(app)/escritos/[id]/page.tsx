@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
 import { LegalDocument } from "@/components/legal-document";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/db";
-import { deeds, demandAnalyses, matters } from "@/db/schema";
+import { deeds, demandAnalyses, matters, users, writingComments } from "@/db/schema";
 import { and } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { formatDateTime, todayISO } from "@/lib/dates";
@@ -17,6 +17,8 @@ import { getAccessibleWriting } from "@/lib/writings";
 import { createWritingFollowUpAction, deleteWritingAction } from "../actions";
 import { addBusinessDaysCR } from "@/lib/cr-holidays";
 import { PrintButton } from "./print-button";
+import { WritingComments, type CommentView } from "./comments";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Escrito" };
 
@@ -32,6 +34,13 @@ export default async function WritingPage({ params, searchParams }: { params: Pr
   const [matter] = w.matterId ? await db.select({ id: matters.id, number: matters.number }).from(matters).where(eq(matters.id, w.matterId)) : [];
   const [deed] = await db.select({ id: deeds.id, number: deeds.number }).from(deeds).where(and(eq(deeds.writingId, w.id), eq(deeds.notaryId, user.id)));
   if (w.matterId) await logRead(user, { matterId: w.matterId, kind: "documento", detail: `Escrito: ${w.title}` });
+  const commentRows = await db
+    .select({ c: writingComments, author: users.name })
+    .from(writingComments)
+    .leftJoin(users, eq(users.id, writingComments.authorId))
+    .where(eq(writingComments.writingId, w.id))
+    .orderBy(asc(writingComments.createdAt));
+  const commentViews: CommentView[] = commentRows.map(({ c, author }) => ({ id: c.id, author, quote: c.quote, body: c.body, resolved: c.resolvedAt !== null, when: formatDateTime(c.createdAt), mine: c.authorId === user.id }));
   const blocks = tpl ? tpl.render(w.values) : [];
   const pending = pendingItems(blocks);
   const [analysis] = w.matterId ? await db.select({ id: demandAnalyses.id }).from(demandAnalyses).where(eq(demandAnalyses.writingId, w.id)) : [];
@@ -175,6 +184,7 @@ export default async function WritingPage({ params, searchParams }: { params: Pr
       {!tpl && (
         <p className="card card-pad text-sm text-ink-600">El formulario de este escrito ya no existe.</p>
       )}
+      <WritingComments writingId={w.id} comments={commentViews} canDeleteAny={can(user, "equipo.gestionar")} />
       <form action={deleteWritingAction.bind(null, w.id)} className="no-print mt-4">
         <ConfirmButton message="¿Eliminar este escrito? No se puede deshacer." className="btn-ghost btn-sm text-red-700">
           Eliminar escrito

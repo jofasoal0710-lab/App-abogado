@@ -84,6 +84,11 @@ export default async function InvoicesPage({
                 </Link>
               </>
             )}
+            {can(user, "facturacion.emitir") && (
+              <Link href="/facturas/recurrentes" className="btn-secondary" data-testid="ver-recurrentes">
+                Cobros recurrentes
+              </Link>
+            )}
             <Link href="/facturas/nueva" className="btn-primary">
               Nueva factura
             </Link>

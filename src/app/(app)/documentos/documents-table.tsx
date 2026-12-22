@@ -7,6 +7,9 @@ import { formatDate } from "@/lib/dates";
 import { formatBytes } from "@/lib/file-types";
 import { deleteDocumentAction } from "./actions";
 import { can } from "@/lib/permissions";
+import { TagBar } from "@/components/tag-bar";
+import type { TagRow } from "@/lib/tags-db";
+import { addDocumentTagAction, removeDocumentTagAction } from "../etiquetas/actions";
 
 export type DocRow = {
   id: number;
@@ -19,16 +22,20 @@ export type DocRow = {
   matterNumber: string;
   /** Trozo del texto con [[ ]] alrededor de lo buscado (solo al buscar). */
   snippet?: string | null;
+  tags?: TagRow[];
 };
 
 export function DocumentsTable({
   rows,
   user,
   showMatter = true,
+  tagOptions,
 }: {
   rows: DocRow[];
   user: CurrentUser;
   showMatter?: boolean;
+  /** Etiquetas existentes: si se pasan, cada documento muestra su barra de etiquetas. */
+  tagOptions?: TagRow[];
 }) {
   if (rows.length === 0) return <EmptyState title="Sin documentos" />;
   return (
@@ -53,6 +60,11 @@ export function DocumentsTable({
                   {d.name}
                 </Link>
                 {d.snippet && d.snippet.includes("[[") && <Snippet text={d.snippet} />}
+                {tagOptions && (
+                  <div className="mt-1">
+                    <TagBar tags={d.tags ?? []} options={tagOptions} add={addDocumentTagAction.bind(null, d.id)} remove={removeDocumentTagAction.bind(null, d.id)} label={`el documento ${d.name}`} compact />
+                  </div>
+                )}
               </td>
               {showMatter && (
                 <td>

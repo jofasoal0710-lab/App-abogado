@@ -1,6 +1,7 @@
 "use server";
 
-import { and, eq, gte, lt, ne } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, eq, gt, gte, isNotNull, lt, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -22,6 +23,10 @@ import { notifyTaskAssigned } from "@/lib/task-mail";
 const taskPriorityFrom = (f: FormData) => { const v = String(f.get("priority") ?? ""); return isTaskPriority(v) ? v : "normal"; };
 import { asSessionActor, asActor } from "@/lib/data-audit";
 import { offerUndo } from "@/lib/trash";
+import { pickHourlyRate } from "@/lib/rates";
+import { clientRateOf } from "@/lib/rates-db";
+import { expandSeries, isRepeatRule, MAX_OCCURRENCES } from "@/lib/recurrence";
+import { isSaneISODate } from "@/lib/date-limits";
 
 const inEventRange = (d: Date) => d.getTime() >= new Date("2000-01-01T00:00:00").getTime() && d.getTime() <= new Date("2100-12-31T23:59:59").getTime();
 
@@ -119,6 +124,41 @@ export async function createEventAction(_prev: ActionState, formData: FormData):
   const clash = await hearingClash(parsed.data, formData);
   if (clash) return { error: clash };
 
+  const repeat = str(formData, "repeat");
+  if (isRepeatRule(repeat)) {
+    const countRaw = intOrNull(formData, "repeatCount");
+    const until = optStr(formData, "repeatUntil");
+    if (!countRaw && !until) return { error: "Indica cuántas veces se repite o hasta qué fecha." };
+    if (countRaw !== null && (countRaw < 2 || countRaw > MAX_OCCURRENCES)) return { error: `Las repeticiones deben ser entre 2 y ${MAX_OCCURRENCES}.` };
+    if (until && !isSaneISODate(until)) return { error: "La fecha final de la repetición no es válida." };
+    if (until && new Date(`${until}T23:59:59`) < parsed.data.startsAt) return { error: "La fecha final de la repetición es anterior al inicio del evento." };
+    const { dates, truncated } = expandSeries(parsed.data.startsAt, repeat, { count: countRaw, until });
+    const inRange = dates.filter(inEventRange);
+    if (inRange.length < 2) return { error: "Con esas fechas la serie queda en un solo evento. Revisa la repetición." };
+    const durationMs = parsed.data.endsAt ? parsed.data.endsAt.getTime() - parsed.data.startsAt.getTime() : null;
+    // Una audiencia no puede chocar con otra de la misma persona en ninguna de las fechas de la serie.
+    if (parsed.data.kind === "audiencia") {
+      for (const d of inRange.slice(1)) {
+        const c = await hearingClash({ ...parsed.data, startsAt: d, endsAt: durationMs === null ? null : new Date(d.getTime() + durationMs) }, formData);
+        if (c) return { error: `${c} (en la repetición del ${d.toLocaleDateString("es-CR")})` };
+      }
+    }
+    const seriesId = randomUUID();
+    const rows = inRange.map((d) => ({
+      ...parsed.data,
+      startsAt: d,
+      endsAt: durationMs === null ? null : new Date(d.getTime() + durationMs),
+      createdById: user.id,
+      priority: taskPriorityFrom(formData),
+      seriesId,
+    }));
+    const ids = await db.insert(events).values(rows).returning({ id: events.id });
+    if (parsed.data.assignedId && parsed.data.assignedId !== user.id) await notifyTaskAssigned(ids[0].id, user);
+    revalidateAgenda(parsed.data.matterId);
+    const back = safeNext(str(formData, "returnTo"), "/agenda");
+    redirect(`${back}${back.includes("?") ? "&" : "?"}serie=${inRange.length}${truncated ? "t" : ""}`);
+  }
+
   const [created] = await db.insert(events).values({ ...parsed.data, createdById: user.id, priority: taskPriorityFrom(formData) }).returning({ id: events.id });
   if (parsed.data.assignedId && parsed.data.assignedId !== user.id) await notifyTaskAssigned(created.id, user);
   revalidateAgenda(parsed.data.matterId);
@@ -139,8 +179,17 @@ export async function updateEventAction(
   const clash = await hearingClash(parsed.data, formData, id);
   if (clash) return { error: clash };
 
-  const [before] = await db.select({ assignedId: events.assignedId }).from(events).where(eq(events.id, id));
-  await asSessionActor((tx) => tx.update(events).set({ ...parsed.data, priority: taskPriorityFrom(formData) }).where(eq(events.id, id)));
+  const [before] = await db.select({ assignedId: events.assignedId, seriesId: events.seriesId, startsAt: events.startsAt }).from(events).where(eq(events.id, id));
+  await asSessionActor(async (tx) => {
+    await tx.update(events).set({ ...parsed.data, priority: taskPriorityFrom(formData) }).where(eq(events.id, id));
+    // «Aplicar a los siguientes de la serie»: cambia el contenido (no las fechas) de los eventos posteriores que no están hechos.
+    if (before?.seriesId && formData.get("aplicarSerie") === "on") {
+      const { startsAt: _s, endsAt: _e, ...shared } = parsed.data;
+      void _s; void _e;
+      await tx.update(events).set({ ...shared, priority: taskPriorityFrom(formData) })
+        .where(and(eq(events.seriesId, before.seriesId), gt(events.startsAt, before.startsAt), eq(events.completed, false)));
+    }
+  });
   if (parsed.data.assignedId && parsed.data.assignedId !== before?.assignedId && parsed.data.assignedId !== user.id) await notifyTaskAssigned(id, user);
   revalidateAgenda(parsed.data.matterId);
   redirect(safeNext(str(formData, "returnTo"), "/agenda"));
@@ -161,6 +210,19 @@ export async function deleteEventAction(id: number) {
   const [ev] = await asActor(user.id, (tx) => tx.delete(events).where(eq(events.id, id)).returning({ matterId: events.matterId }));
   if (ev) await offerUndo(user.id, "events", id);
   revalidateAgenda(ev?.matterId);
+}
+
+/** Borra este evento y los siguientes de su serie que aún no están hechos (los anteriores y los hechos se conservan). */
+export async function deleteSeriesFromAction(id: number) {
+  const user = await requireUser();
+  if (!(await canAccessEvent(user, id))) return;
+  const [ev] = await db.select({ seriesId: events.seriesId, startsAt: events.startsAt, matterId: events.matterId }).from(events).where(eq(events.id, id)).limit(1);
+  if (!ev) return;
+  if (!ev.seriesId) { await deleteEventAction(id); return; }
+  await asActor(user.id, (tx) =>
+    tx.delete(events).where(and(eq(events.seriesId, ev.seriesId!), gte(events.startsAt, ev.startsAt), eq(events.completed, false), isNotNull(events.seriesId))),
+  );
+  revalidateAgenda(ev.matterId);
 }
 
 /** «Posponer a mañana» desde el panel o la agenda: solo tareas y reuniones (ver postponeTarget). */
@@ -190,7 +252,7 @@ export async function logEventTimeAction(id: number, duration: string): Promise<
   if (!matter) return { error: ACCESS_DENIED };
   const minutes = parseDurationToMinutes(String(duration ?? ""));
   if (minutes === null || minutes < 1 || minutes > 24 * 60) return { error: "Duración no válida. Usa 30m, 1:30 o 1,5 (horas)." };
-  const rateCents = matter.billingType === "por_horas" && matter.hourlyRateCents ? matter.hourlyRateCents : user.hourlyRateCents;
+  const rateCents = pickHourlyRate({ matterBillingType: matter.billingType, matterRateCents: matter.hourlyRateCents, clientRateCents: await clientRateOf(matter.clientId), userRateCents: user.hourlyRateCents }).cents;
   const description = `${eventKindLabels[ev.kind] ?? "Evento"}: ${ev.title}`.slice(0, 1000);
   await db.insert(timeEntries).values({ matterId: ev.matterId, userId: user.id, workedOn: todayISO(), minutes, description, rateCents, billable: true });
   revalidatePath("/horas");

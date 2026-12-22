@@ -26,7 +26,7 @@ const kindDot: Record<string, string> = {
 export default async function AgendaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string; mios?: string; vista?: string; semana?: string; responsable?: string }>;
+  searchParams: Promise<{ mes?: string; mios?: string; vista?: string; semana?: string; responsable?: string; serie?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -115,12 +115,20 @@ export default async function AgendaPage({
         title="Control de plazos"
         subtitle={assigneeName ? <>{monthLabel(month)} · Solo lo asignado a {assigneeName} · <Link className="link" href="/agenda">Ver todo</Link></> : monthLabel(month)}
         actions={
-          <Link href="/agenda/nuevo" className="btn-primary">
-            Nuevo evento
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/agenda/equipo" className="btn-secondary" data-testid="ver-equipo">Calendario del equipo</Link>
+            <Link href="/agenda/nuevo" className="btn-primary">
+              Nuevo evento
+            </Link>
+          </div>
         }
       />
 
+      {sp.serie !== undefined && /^\d+t?$/.test(sp.serie) && (
+        <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-testid="serie-creada">
+          Se crearon {parseInt(sp.serie, 10)} eventos que se repiten.{sp.serie.endsWith("t") ? " Se limitó al máximo de 60 eventos o 3 años." : ""} Para borrar toda la serie, usa «Borrar este y los siguientes» en el primero.
+        </p>
+      )}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(
           [

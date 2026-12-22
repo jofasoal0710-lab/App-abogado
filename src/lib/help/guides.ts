@@ -175,6 +175,8 @@ export const GUIDES: Guide[] = [
     summary: "La lista de asuntos del despacho que puedes ver, con su número, cliente, materia, estado y responsable.",
     tour: "expedientes",
     howTo: [
+      { title: "Etiquetar un expediente", steps: ["Debajo del título pulsa «+ Etiqueta», escribe una (por ejemplo «urgente» o «prueba pendiente») y pulsa Enter; con la ✕ la quitas.", "En la lista de expedientes, filtra por etiqueta con el selector «Todas las etiquetas».", "Un administrador puede cambiarles el nombre o el color en «Equipo» → «Etiquetas»."] },
+      { title: "Ponerle un presupuesto de honorarios", steps: ["En la pestaña «Cobro», escribe el presupuesto y pulsa «Guardar presupuesto».", "La barra compara el presupuesto con el valor de las horas facturables registradas.", "Al llegar al 80 % y al pasarte, el expediente aparece en «Pendientes»."] },
       { title: "Abrir un expediente nuevo", steps: ["Pulsa «Nuevo expediente».", "Elige el cliente (si no existe, créalo antes en «Mis clientes»).", "Escribe el título del asunto y elige la materia y el responsable.", "Indica cómo se cobra: por horas (con tarifa propia o la del abogado) o por proceso (monto total; el tarifario sugiere un precio).", "Si es delicado, elige la visibilidad: restringido o confidencial.", "Guarda: el número EXP-AAAA-NNNN se asigna solo y te propone generar el primer escrito."] },
       { title: "Aplicar una plantilla de proceso", steps: ["Dentro del expediente, usa «Aplicar plantilla de proceso».", "Elige el tipo de proceso: se crean de golpe sus tareas y plazos habituales, con fechas calculadas en días hábiles."] },
       { title: "Encontrar un expediente", steps: ["Escribe parte del número, título o cliente en el buscador y pulsa «Filtrar».", "O pulsa Ctrl+K desde cualquier pantalla y escribe."] },
@@ -186,7 +188,7 @@ export const GUIDES: Guide[] = [
       { q: "¿Qué diferencia hay entre abierto, restringido y confidencial?", a: "Abierto: lo ve todo el equipo. Restringido: solo el responsable, los miembros añadidos y quien tenga el permiso «ver restringidos». Confidencial: solo el responsable y los miembros, ni siquiera el administrador." },
       { q: "No encuentro un expediente que sé que existe", a: "Puede ser restringido o confidencial y no tener acceso. Pide al responsable que te añada como miembro en la pestaña «Acceso»." },
     ],
-    keywords: "caso asunto expediente nuevo crear abrir numero filtro buscar visibilidad confidencial restringido",
+    keywords: "etiqueta etiquetar presupuesto honorarios tarifa caso asunto expediente nuevo crear abrir numero filtro buscar visibilidad confidencial restringido",
   },
   {
     key: "expediente",
@@ -343,6 +345,7 @@ export const GUIDES: Guide[] = [
     href: "/pendientes",
     summary: "Lo que está parado y se puede estar olvidando: expedientes sin movimiento, plazos sin responsable, pedidos de documentos sin respuesta, facturas sin emitir y horas sin facturar.",
     howTo: [
+      { title: "Expedientes cerca del presupuesto", steps: ["Aparecen los que llegaron al 80 % de su presupuesto de honorarios o lo pasaron.", "Abre el expediente → «Cobro» para ver la barra, subir el presupuesto o cobrar lo trabajado."] },
       { title: "Revisar lo parado", steps: ["Abre «Pendientes» en el menú: cada bloque trae su cantidad y un botón para resolverlo.", "Quien no ve facturación no ve los bloques de facturas ni de horas."] },
       { title: "Registrar un movimiento", steps: ["En un expediente sin movimiento (30 días sin notas, documentos, plazos ni horas), escribe qué pasó y pulsa «Registrar movimiento».", "Queda como nota en el expediente y deja de aparecer aquí."] },
     ],
@@ -427,6 +430,7 @@ export const GUIDES: Guide[] = [
     href: "/clientes",
     summary: "Las fichas de tus clientes (personas o empresas) con su identificación, datos de contacto, expedientes y facturas.",
     howTo: [
+      { title: "Pactar una tarifa por hora con el cliente", steps: ["Al crear o corregir el cliente, escribe «Tarifa por hora pactada» (solo la ve quien tiene acceso a facturación).", "Se usa al registrar horas de sus expedientes. Orden: la tarifa del expediente (si cobra por horas), luego la del cliente y por último la de cada abogado."] },
       { title: "Dar de alta un cliente", steps: ["Pulsa «Nuevo cliente».", "Elige persona física o empresa y escribe el número de identificación.", "Pulsa «Buscar en Hacienda» para traer el nombre (si está inscrito).", "Completa los datos obligatorios (*) y guarda."] },
       { title: "Darle acceso a su portal", steps: ["Abre la ficha del cliente → sección «Portal del cliente».", "Crea un enlace (dura hasta 90 días) y envíaselo por correo o WhatsApp.", "Marca qué expedientes y documentos quieres compartir. El cliente solo ve eso, nunca la app del despacho.", "Puedes revocar el enlace en cualquier momento."] },
       { title: "Cliente confidencial", steps: ["Al crearlo, elige «Confidencial» (necesitas el permiso para gestionar clientes).", "Solo lo verán tú y quien tenga acceso a sus expedientes."] },
@@ -464,11 +468,13 @@ export const GUIDES: Guide[] = [
     howTo: [
       { title: "Añadir un plazo o una audiencia", steps: ["Pulsa «Nuevo evento».", "Elige el tipo, el título, la fecha y la hora.", "Asócialo a un expediente y elige quién lo atiende.", "En audiencias puedes indicar el tipo, la modalidad y el enlace de la sala virtual."] },
       { title: "Calcular un vencimiento", steps: ["En «Herramientas» → «Vencimiento de un plazo procesal» indicas la fecha de notificación y los días.", "O pregúntale al asistente: «me notificaron el 20/11, ¿cuándo vence la apelación?»."] },
+      { title: "Repetir un evento", steps: ["Al crear el evento, abre «Repetir» y elige cada cuánto (diaria, días hábiles, semanal, quincenal, mensual o anual).", "Indica cuántas veces o hasta qué fecha (máximo 60 repeticiones y 3 años).", "Al corregir uno, marca «Aplicar también a los siguientes» para cambiar el resto de la serie; «Borrar este y los siguientes» quita lo que queda."] },
+      { title: "Ver lo de todo el equipo", steps: ["Pulsa «Calendario del equipo».", "Verás la semana con las audiencias y reuniones de todos; las que chocan (la misma persona a la misma hora) llevan la marca «Choca».", "Con «Anterior» y «Siguiente» cambias de semana."] },
       { title: "Verlos en tu calendario", steps: ["En «Mi cuenta» → calendario, crea tu enlace privado y añádelo en Google Calendar, Outlook o el iPhone."] },
       { title: "Preparar una audiencia", steps: ["En la audiencia, pulsa «Hoja de audiencia».", "Tienes el juzgado, las partes, los últimos movimientos, los plazos abiertos y las normas citadas en una sola hoja; puedes imprimirla.", "Copia el recordatorio para el cliente y envíalo por WhatsApp o correo el día anterior.", "Al volver, escribe los apuntes y pulsa «Guardar en el expediente»: quedan como nota."] },
     ],
     tips: ["El semáforo cuenta días hábiles: no incluye fines de semana ni feriados de Costa Rica.", "Los avisos por correo salen solo si el despacho configuró el correo en «Recordatorios»."],
-    keywords: "plazo plazos audiencia reunion agenda calendario vencimiento semaforo dias habiles feriado hoja recordatorio cliente",
+    keywords: "repetir recurrente serie equipo choque plazo plazos audiencia reunion agenda calendario vencimiento semaforo dias habiles feriado hoja recordatorio cliente",
   },
   {
     key: "tareas",
@@ -509,6 +515,7 @@ export const GUIDES: Guide[] = [
     summary: "Modelos de escritos de abogado y escrituras notariales que se rellenan con los datos del expediente y del cliente.",
     tour: "formularios",
     howTo: [
+      { title: "Comentar un escrito con el equipo", steps: ["Abajo del escrito, en «Comentarios del equipo», selecciona un párrafo del documento y pulsa «Usar el texto seleccionado».", "Escribe el comentario y pulsa «Agregar comentario».", "Cuando se atienda, «Marcar como resuelto»: pasa a la lista de resueltos y se puede reabrir."] },
       { title: "Generar un escrito", steps: ["Abre el formulario que necesitas.", "Elige el expediente: los datos se rellenan solos.", "Completa el resto, revisa la vista previa y pulsa «Generar».", "Desde el escrito puedes «Corregir», revisar la ortografía, imprimir o descargar en Word o PDF."] },
       { title: "Citar leyes en el fundamento de derecho", steps: ["En el campo de fundamento, pulsa «+ Buscar y agregar artículos de ley».", "Busca o recorre las leyes y pulsa «+ Agregar» en cada artículo: se juntan en la bandeja.", "En la bandeja, «Insertar en el escrito» (marca «Con el texto de cada artículo» si quieres citarlos completos).", "Las leyes citadas en el expediente (pestaña «Normativa») se añaden solas."] },
       { title: "Ver versiones anteriores y volver a una", steps: ["En el escrito, pulsa «Versiones». Cada vez que lo corriges se guarda cómo estaba antes.", "Elige una versión: lo agregado después sale en verde y lo quitado en rojo tachado.", "Pulsa «Restaurar esta versión» para volver a ella; la versión actual también se guarda, así que puedes deshacerlo."] },
@@ -537,13 +544,14 @@ export const GUIDES: Guide[] = [
     href: "/documentos",
     summary: "Todos los documentos de los expedientes que puedes ver, con visor integrado para PDF, Word e imágenes.",
     howTo: [
+      { title: "Etiquetar y filtrar documentos", steps: ["En cada documento, «+ Etiqueta» para marcarlo (por ejemplo «prueba» o «firmado»).", "Arriba, el selector «Todas las etiquetas» deja solo los que la llevan."] },
       { title: "Subir un documento", steps: ["Pulsa «Subir documento», elige el expediente y el archivo (hasta 25 MB).", "Ponle una categoría si quieres (prueba, notificación, contrato…)."] },
       { title: "Subir varios a la vez", steps: ["En «Archivos», elige varios (o toma fotos desde el teléfono).", "La app propone una categoría según el nombre («Cédula», «Poder», «Sentencia»…) y un nombre claro si el del teléfono no dice nada (IMG_0042).", "Corrige lo que quieras en cada fila y pulsa «Subir»."] },
       { title: "Compartirlo con el cliente", steps: ["En la ficha del expediente, marca el documento como compartido en el portal (el expediente también debe estar compartido)."] },
       { title: "Buscar dentro de los documentos", steps: ["Escribe una palabra o frase en el buscador (por ejemplo «cláusula penal» o un número de finca).", "Aparecen también los documentos que la contienen en su texto, con el fragmento resaltado.", "Ctrl+K también busca dentro del texto."] },
     ],
-    tips: ["La app lee el texto de PDF, Word y archivos de texto. Los PDF escaneados (solo imagen) no tienen texto que buscar."],
-    keywords: "documento archivo subir varios multiple fotos pdf word visor compartir buscar texto contenido",
+    tips: ["La app lee el texto de PDF, Word y archivos de texto. Los PDF escaneados (solo imagen) no tienen texto que buscar. Las fotos (JPG, PNG, WebP) solo se leen si el administrador activó el reconocimiento de texto (OCR)."],
+    keywords: "etiqueta etiquetar ocr foto documento archivo subir varios multiple fotos pdf word visor compartir buscar texto contenido",
   },
   {
     key: "normativa",
@@ -624,12 +632,13 @@ export const GUIDES: Guide[] = [
     tour: "facturas",
     howTo: [
       { title: "Hacer una factura", steps: ["Pulsa «Nueva factura» y elige cliente y expediente.", "Añade las horas facturables pendientes, los gastos o las etapas del cobro por proceso, o líneas libres.", "Revisa el IVA y pulsa «Emitir factura»: recibe número y ya no se puede modificar."] },
+      { title: "Cobrar todos los meses (iguala)", steps: ["Pulsa «Cobros recurrentes» y programa el cliente, el servicio, el importe y el día del mes.", "Cada mes la app deja un BORRADOR (nunca la emite sola); aparece en Pendientes como «Facturas sin emitir».", "Revísalo y emítelo. Con «Pausar» detienes el cobro y con «Quitar» lo eliminas sin tocar los borradores ya hechos."] },
       { title: "Registrar un cobro", steps: ["En la factura, «Registrar cobro»: monto, fecha y forma de pago (también desde la provisión de fondos del cliente).", "Cuando se cobra todo, pasa a «Pagada»."] },
       { title: "Corregir una factura emitida", steps: ["Pulsa «Rectificar esta factura»: se crea un borrador de rectificativa con el motivo.", "Emítela. La original queda como «Rectificada»."] },
       { title: "Factura electrónica (Hacienda)", steps: ["En «Factura electrónica», configura los datos del emisor y la llave criptográfica.", "En cada factura emitida, «Enviar a Hacienda» y consulta su estado."] },
     ],
     faq: [{ q: "¿Por qué no puedo borrar una factura emitida?", a: "Por ley y por control interno, una factura emitida no se borra ni se modifica: se corrige con una rectificativa." }],
-    keywords: "factura facturar cobro pago emitir rectificativa pdf iva hacienda electronica exportar csv",
+    keywords: "recurrente iguala mensual factura facturar cobro pago emitir rectificativa pdf iva hacienda electronica exportar csv",
   },
   {
     key: "tarifario",
@@ -678,11 +687,13 @@ export const GUIDES: Guide[] = [
     permission: "equipo.gestionar",
     summary: "Las personas con acceso a la app y lo que puede hacer cada rol.",
     howTo: [
+      { title: "Ver qué se usa y dónde falla", steps: ["Pulsa «Uso de la app»: las pantallas más usadas, cuántas personas las usan y dónde apareció un error.", "Solo se guarda la ruta genérica (por ejemplo /expedientes/:id), nunca el contenido ni datos de clientes."] },
+      { title: "Ordenar las etiquetas", steps: ["Pulsa «Etiquetas»: puedes cambiarles el nombre o el color, o borrarlas (se quitan de todo)."] },
       { title: "Añadir a una persona", steps: ["Pulsa «Añadir usuario», escribe su nombre, correo y rol.", "Dale la contraseña provisional: deberá cambiarla al entrar."] },
       { title: "Crear un rol a medida", steps: ["Pulsa «Crear un rol» y marca los permisos (ver facturas, emitir, notaría, gestionar clientes…)."] },
       { title: "Si alguien pierde el móvil", steps: ["En su ficha: «Quitar su verificación en dos pasos». Y si sospechas de un acceso, «Cerrar sus sesiones»."] },
     ],
-    keywords: "equipo usuario rol permiso añadir contraseña desactivar",
+    keywords: "uso etiquetas equipo usuario rol permiso añadir contraseña desactivar",
   },
   {
     key: "seguridad",

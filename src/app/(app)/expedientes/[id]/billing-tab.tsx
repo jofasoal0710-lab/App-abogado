@@ -1,3 +1,7 @@
+import { pickHourlyRate, RATE_SOURCE_LABEL } from "@/lib/rates";
+import { budgetStatus, BUDGET_LABEL, WARN_PERCENT } from "@/lib/budget";
+import { consumedFor } from "@/lib/budget-db";
+import { BudgetForm } from "./budget-form";
 import Link from "next/link";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
@@ -14,7 +18,10 @@ import { getFeeSettings, toGuideService } from "@/lib/tariff";
 import { addExpenseAction, deleteExpenseAction, setStagesAction, toggleExpenseAction } from "../billing-actions";
 
 /** Pestaña «Cobro»: cómo se cobra, etapas, rendimiento por hora y gastos (aparte de los honorarios). */
-export async function BillingTab({ matter, canEmit, canCollect, defaultRateCents }: { matter: Matter; canEmit: boolean; canCollect: boolean; defaultRateCents: number }) {
+export async function BillingTab({ matter, canEmit, canCollect, defaultRateCents, clientRateCents = null }: { matter: Matter; canEmit: boolean; canCollect: boolean; defaultRateCents: number; clientRateCents?: number | null }) {
+  const rate = pickHourlyRate({ matterBillingType: matter.billingType, matterRateCents: matter.hourlyRateCents, clientRateCents, userRateCents: defaultRateCents });
+  const consumed = matter.budgetCents ? await consumedFor(matter.id) : 0;
+  const budget = budgetStatus(consumed, matter.budgetCents);
   const [service, stages, expenses, hours, settings, funded] = await Promise.all([
     matter.serviceId ? db.select().from(feeServices).where(eq(feeServices.id, matter.serviceId)).then((r) => r[0] ?? null) : null,
     db
@@ -68,7 +75,7 @@ export async function BillingTab({ matter, canEmit, canCollect, defaultRateCents
           {perProcess ? (
             <Item label="Honorarios pactados" value={formatMoney(fee)} />
           ) : (
-            <Item label="Tarifa por hora" value={`${formatMoney(matter.hourlyRateCents ?? defaultRateCents)}${matter.hourlyRateCents ? " (de este expediente)" : " (la de cada abogado)"}`} />
+            <Item label="Tarifa por hora" value={`${formatMoney(rate.cents)} (${RATE_SOURCE_LABEL[rate.source]})`} />
           )}
           {matter.feeBaseCents ? <Item label="Cuantía o valor del acto" value={formatMoney(matter.feeBaseCents)} /> : null}
           {sug && <Item label="Sugerido por el tarifario" value={sug.amountCents != null ? `${formatMoney(sug.amountCents)}${sug.perHour ? "/h" : ""}` : "—"} hint={sug.explanation} />}
@@ -80,11 +87,30 @@ export async function BillingTab({ matter, canEmit, canCollect, defaultRateCents
             Los honorarios pactados son inferiores al mínimo del arancel. Revísalos o deja constancia de la causa.
           </p>
         )}
-        {!perProcess && (matter.hourlyRateCents ?? defaultRateCents) < hourMin && (matter.hourlyRateCents ?? defaultRateCents) > 0 && (
+        {!perProcess && rate.cents < hourMin && rate.cents > 0 && (
           <p role="alert" className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
             La tarifa por hora es inferior al mínimo del arancel ({formatMoney(hourMin)}).
           </p>
         )}
+      </section>
+
+      <section className="card card-pad" data-testid="presupuesto">
+        <h2 className="font-serif text-lg font-semibold">Presupuesto de honorarios</h2>
+        {budget.level === "sin" ? (
+          <p className="mt-1 text-sm text-ink-600">Sin presupuesto. Si fijas uno, te avisamos al llegar al {WARN_PERCENT} % y al pasarte, comparándolo con el valor de las horas facturables registradas.</p>
+        ) : (
+          <div className="mt-3" aria-live="polite">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <span className="font-medium text-ink-900">{formatMoney(budget.consumedCents)} de {formatMoney(budget.budgetCents ?? 0)} ({budget.percent} %)</span>
+              <span className={budget.level === "excedido" ? "badge-red" : budget.level === "aviso" ? "badge-amber" : "badge-green"}>{BUDGET_LABEL[budget.level]}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-valuenow={Math.min(100, budget.percent)} aria-valuemin={0} aria-valuemax={100} aria-label="Presupuesto consumido">
+              <div className={`h-full ${budget.level === "excedido" ? "bg-red-600" : budget.level === "aviso" ? "bg-amber-500" : "bg-emerald-600"}`} style={{ width: `${Math.min(100, budget.percent)}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-ink-600">{budget.remainingCents >= 0 ? `Quedan ${formatMoney(budget.remainingCents)}.` : `Se superó en ${formatMoney(-budget.remainingCents)}.`}</p>
+          </div>
+        )}
+        {canEmit && <div className="mt-4"><BudgetForm matterId={matter.id} current={matter.budgetCents} /></div>}
       </section>
 
       {perProcess && (

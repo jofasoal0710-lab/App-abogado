@@ -12,12 +12,15 @@ export function ClientForm({
   action,
   client,
   canSetConfidential = false,
+  canSetRate = false,
   cancelHref,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   client?: Client;
   /** Solo en el alta, y no para asistentes. */
   canSetConfidential?: boolean;
+  /** Quien ve la facturación puede fijar la tarifa por hora pactada con el cliente. */
+  canSetRate?: boolean;
   cancelHref: string;
 }) {
   return (
@@ -51,6 +54,11 @@ export function ClientForm({
               <option value="abierto">Abierto (todo el equipo)</option>
               <option value="confidencial">Confidencial</option>
             </select>
+          </Field>
+        )}
+        {canSetRate && (
+          <Field label="Tarifa por hora pactada (₡, opcional)" hint="Se usa al registrar horas de sus expedientes, salvo que el expediente tenga tarifa propia. Vacío: la de cada abogado." className="sm:col-span-3">
+            <input className="input max-w-xs" name="hourlyRate" inputMode="decimal" defaultValue={client?.hourlyRateCents != null ? String(Math.round(client.hourlyRateCents / 100)) : ""} placeholder="p. ej. 45000" />
           </Field>
         )}
         <Field label="Notas internas (opcional)" className="sm:col-span-3">

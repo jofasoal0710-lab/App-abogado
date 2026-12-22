@@ -1,3 +1,4 @@
+import { can } from "@/lib/permissions";
 import type { Metadata } from "next";
 
 import { notFound } from "next/navigation";
@@ -22,6 +23,7 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
       <ClientForm
         action={updateClientAction.bind(null, client.id)}
         client={client}
+        canSetRate={can(user, "facturacion.ver")}
         cancelHref={`/clientes/${client.id}`}
       />
     </>

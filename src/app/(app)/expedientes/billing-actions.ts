@@ -96,3 +96,20 @@ export async function deleteExpenseAction(expenseId: number, matterId: number) {
   await asActor(user.id, (tx) => tx.delete(matterExpenses).where(and(eq(matterExpenses.id, expenseId), eq(matterExpenses.matterId, matterId))));
   refresh(matterId);
 }
+
+/** Fija o quita el presupuesto de honorarios del expediente. Lo hace quien emite facturas. */
+export async function setBudgetAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requirePermission("facturacion.emitir");
+  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  const raw = str(formData, "budget");
+  let cents: number | null = null;
+  if (raw) {
+    cents = parseMoneyToCents(raw);
+    if (cents === null || cents < 0 || cents > 2_000_000_000_000) return { error: "El presupuesto no es un importe válido." };
+    if (cents === 0) cents = null;
+  }
+  await asSessionActor((tx) => tx.update(matters).set({ budgetCents: cents }).where(eq(matters.id, matterId)));
+  revalidatePath(`/expedientes/${matterId}`);
+  revalidatePath("/pendientes");
+  return { ok: cents === null ? "Presupuesto quitado." : "Presupuesto guardado." };
+}

@@ -3,6 +3,7 @@ import { getReminderConfig } from "@/lib/reminders/config";
 import { runMaintenance } from "@/lib/maintenance";
 import { runReminders } from "@/lib/reminders/runner";
 import { runPush } from "@/lib/push";
+import { runRecurring } from "@/lib/recurring-db";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,10 @@ export async function POST(request: Request) {
   }
 
   const push = await runPush().catch((err) => ({ status: "error", error: String(err) }));
+  // Facturas recurrentes: prepara los borradores del mes. Independiente del correo.
+  const recurring = await runRecurring().catch((err) => ({ error: String(err) }));
   const result = await runReminders();
   // Mantenimiento (limpieza de subidas abandonadas): independiente de que el correo esté configurado.
   const maintenance = await runMaintenance().catch((err) => ({ error: String(err) }));
-  return Response.json({ ...result, maintenance, push }, { status: result.status === "skipped" ? 503 : 200 });
+  return Response.json({ ...result, maintenance, push, recurring }, { status: result.status === "skipped" ? 503 : 200 });
 }

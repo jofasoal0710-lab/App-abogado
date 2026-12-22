@@ -16,6 +16,7 @@ export const eventSelect = {
   hearingMode: events.hearingMode,
   meetingUrl: events.meetingUrl,
   completed: events.completed,
+  seriesId: events.seriesId,
   matterId: matters.id,
   matterNumber: matters.number,
   assignedName: users.name,

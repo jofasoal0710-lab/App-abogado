@@ -10,11 +10,13 @@ import { dayKey, daysUntil, formatDate, todayISO } from "@/lib/dates";
 import { countdown, EXPIRING_KINDS, URGENCY, urgencyOf } from "@/lib/deadlines";
 import { areaLabels, entries, matterStatusLabels } from "@/lib/labels";
 import { likePattern, pageParam, qs } from "@/lib/search";
+import { allTags, matterHasTag, tagsForMatters } from "@/lib/tags-db";
+import { TagChips } from "@/components/tag-bar";
 
 export const metadata: Metadata = { title: "Expedientes" };
 const PAGE_SIZE = 20;
 
-type Sp = { q?: string; estado?: string; area?: string; mios?: string; page?: string };
+type Sp = { q?: string; estado?: string; area?: string; mios?: string; etiqueta?: string; page?: string };
 
 export default async function MattersPage({ searchParams }: { searchParams: Promise<Sp> }) {
   const user = await requireUser();
@@ -41,6 +43,8 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
   else if (estado in matterStatusLabels) filters.push(eq(matters.status, estado as keyof typeof matterStatusLabels));
   if (area in areaLabels) filters.push(eq(matters.area, area as keyof typeof areaLabels));
   if (mine) filters.push(eq(matters.responsibleId, user.id));
+  const tagFilter = /^\d+$/.test(sp.etiqueta ?? "") ? Number(sp.etiqueta) : null;
+  if (tagFilter) filters.push(matterHasTag(matters.id, tagFilter));
   filters.push(matterAccessSql(user, matters.id)); // confidencialidad
   const where = and(...filters);
 
@@ -91,8 +95,9 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
   const nextByMatter = new Map<number, (typeof pendingEvents)[number]>();
   for (const e of pendingEvents) if (e.matterId && !nextByMatter.has(e.matterId)) nextByMatter.set(e.matterId, e);
   const today = todayISO();
+  const [tagOptions, tagsByMatter] = await Promise.all([allTags(), tagsForMatters(ids)]);
 
-  const filterParams = { q, estado, area, mios: mine ? "1" : "" };
+  const filterParams = { q, estado, area, mios: mine ? "1" : "", etiqueta: tagFilter ? String(tagFilter) : "" };
 
   return (
     <>
@@ -135,12 +140,22 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
             </option>
           ))}
         </select>
+        {tagOptions.length > 0 && (
+          <select className="input w-auto" name="etiqueta" defaultValue={tagFilter ? String(tagFilter) : ""} aria-label="Etiqueta">
+            <option value="">Todas las etiquetas</option>
+            {tagOptions.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="flex items-center gap-2 text-sm text-ink-700">
           <input type="checkbox" name="mios" value="1" defaultChecked={mine} />
           Solo los míos
         </label>
         <button className="btn-secondary">Filtrar</button>
-        {(q || area || mine || estado !== "activos") && (
+        {(q || area || mine || tagFilter || estado !== "activos") && (
           <Link href="/expedientes" className="btn-ghost">
             Limpiar
           </Link>
@@ -176,6 +191,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
                     {m.visibility === "restringido" && <span className="badge-amber ml-2">Restringido</span>}
                     {m.visibility === "confidencial" && <span className="badge-red ml-2">Confidencial</span>}
                     <span className="block max-w-xs text-ink-700">{m.title}</span>
+                    <TagChips tags={tagsByMatter.get(m.id) ?? []} />
                   </td>
                   <td>
                     <Link href={`/clientes/${m.clientId}`} className="hover:underline">

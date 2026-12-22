@@ -12,7 +12,7 @@ export default async function NewClientPage() {
   return (
     <>
       <PageHeader title="Nuevo cliente" />
-      <ClientForm action={createClientAction} canSetConfidential={can(user, "clientes.gestionar")} cancelHref="/clientes" />
+      <ClientForm action={createClientAction} canSetConfidential={can(user, "clientes.gestionar")} canSetRate={can(user, "facturacion.ver")} cancelHref="/clientes" />
     </>
   );
 }

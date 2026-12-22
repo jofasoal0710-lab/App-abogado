@@ -1,3 +1,4 @@
+import { WARN_PERCENT } from "@/lib/budget";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -34,7 +35,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const sp = await searchParams;
   const p = await pendingFor(user);
-  const total = p.stale.length + p.unassigned.length + p.drafts.length + p.unbilled.length + p.requests.length + p.messages.length + p.notices.length;
+  const total = p.stale.length + p.unassigned.length + p.drafts.length + p.unbilled.length + p.requests.length + p.messages.length + p.notices.length + p.budgets.length;
   return (
     <div>
       <PageHeader title="Pendientes" subtitle="Lo que está parado y se puede estar olvidando." />
@@ -62,6 +63,15 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
                 <form action={rejectNoticeAction.bind(null, n.id)}><button className="btn-secondary btn-sm" data-testid="rechazar-aviso">Rechazar</button></form>
               </div>
             )}
+          </li>
+        ))}
+      </Section>
+
+      <Section id="presupuesto" title="Expedientes cerca del presupuesto" hint={`El trabajo registrado llegó al ${WARN_PERCENT} % del presupuesto de honorarios o lo pasó.`} count={p.budgets.length}>
+        {p.budgets.map((b) => (
+          <li key={b.matterId} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm" data-testid="pend-item">
+            <p className="min-w-0"><Link href={`/expedientes/${b.matterId}?tab=cobro`} className="link">{b.number}</Link> <span className="text-ink-800">{b.title}</span> <span className="text-xs text-ink-600">· {b.client}</span></p>
+            <span className={b.level === "excedido" ? "badge-red" : "badge-amber"}>{b.level === "excedido" ? `Superado (${b.percent} %)` : `${b.percent} % del presupuesto`}</span>
           </li>
         ))}
       </Section>

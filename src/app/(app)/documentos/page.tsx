@@ -9,8 +9,9 @@ import { matterAccessSql } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { likePattern, pageParam, qs } from "@/lib/search";
 import { after } from "next/server";
-import { documentSnippet, documentTextMatch, indexPendingDocuments } from "@/lib/document-index";
+import { documentSnippet, documentTextMatch, indexPendingDocuments, requeueImagesForOcr } from "@/lib/document-index";
 import { DocumentsTable } from "./documents-table";
+import { allTags, documentHasTag, tagsForDocuments } from "@/lib/tags-db";
 
 export const metadata: Metadata = { title: "Documentos" };
 const PAGE_SIZE = 25;
@@ -18,7 +19,7 @@ const PAGE_SIZE = 25;
 export default async function DocumentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; etiqueta?: string; page?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -36,7 +37,8 @@ export default async function DocumentsPage({
         ),
       )
     : undefined;
-  const where = and(search, matterAccessSql(user, matters.id));
+  const tagFilter = /^\d+$/.test(sp.etiqueta ?? "") ? Number(sp.etiqueta) : null;
+  const where = and(search, tagFilter ? documentHasTag(documents.id, tagFilter) : undefined, matterAccessSql(user, matters.id));
 
   const [{ total }] = await db
     .select({ total: count() })
@@ -64,8 +66,11 @@ export default async function DocumentsPage({
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE);
 
+  const [tagOptions, tagsByDoc] = await Promise.all([allTags(), tagsForDocuments(rows.map((r) => r.id))]);
+  const rowsWithTags = rows.map((r) => ({ ...r, tags: tagsByDoc.get(r.id) ?? [] }));
+
   // Los documentos subidos antes de esta función se leen poco a poco, en segundo plano.
-  after(() => indexPendingDocuments().catch(() => null));
+  after(() => requeueImagesForOcr().then(() => indexPendingDocuments()).catch(() => null));
 
   return (
     <>
@@ -81,16 +86,24 @@ export default async function DocumentsPage({
       />
       <form className="mb-4 flex gap-2" role="search">
         <input className="input max-w-sm" type="search" name="q" aria-label="Buscar documentos" defaultValue={q} placeholder="Buscar por nombre, expediente o texto del documento" />
+        {tagOptions.length > 0 && (
+          <select className="input w-auto" name="etiqueta" defaultValue={tagFilter ? String(tagFilter) : ""} aria-label="Etiqueta">
+            <option value="">Todas las etiquetas</option>
+            {tagOptions.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        )}
         <button className="btn-secondary">Buscar</button>
-        {q && (
+        {(q || tagFilter) && (
           <Link href="/documentos" className="btn-ghost">
             Limpiar
           </Link>
         )}
       </form>
       <div className="card">
-        <DocumentsTable rows={rows} user={user} />
-        <Pagination page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(p) => `/documentos${qs({ q, page: p })}`} />
+        <DocumentsTable rows={rowsWithTags} user={user} tagOptions={tagOptions} />
+        <Pagination page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(p) => `/documentos${qs({ q, etiqueta: tagFilter ? String(tagFilter) : "", page: p })}`} />
       </div>
     </>
   );

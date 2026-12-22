@@ -7,6 +7,7 @@ import { invoiceAccessSql, matterAccessSql } from "./access";
 import type { CurrentUser } from "./auth";
 import { addDaysISO, todayISO } from "./dates";
 import { can } from "./permissions";
+import { budgetAlerts, type BudgetAlert } from "./budget-db";
 
 /** Días sin ningún movimiento a partir de los cuales un expediente activo se marca como «sin movimiento». */
 export const STALE_DAYS = 30;
@@ -49,6 +50,7 @@ export type PendingBundle = {
   requests: { id: number; matterId: number; number: string; message: string | null; createdAt: Date; missing: number }[];
   messages: Awaited<ReturnType<typeof unreadClientMessages>>;
   notices: Awaited<ReturnType<typeof pendingPaymentNotices>>;
+  budgets: BudgetAlert[];
 };
 
 /** Todo lo que está parado y se puede estar olvidando, solo de lo que la persona puede ver. */
@@ -107,6 +109,6 @@ export async function pendingFor(user: CurrentUser): Promise<PendingBundle> {
       .orderBy(asc(documentRequests.createdAt))
       .limit(50),
   ]);
-  const [messages, notices] = await Promise.all([unreadClientMessages(user), pendingPaymentNotices(user)]);
-  return { stale, unassigned, drafts, unbilled, requests, messages, notices };
+  const [messages, notices, budgets] = await Promise.all([unreadClientMessages(user), pendingPaymentNotices(user), billing ? budgetAlerts(user) : Promise.resolve([])]);
+  return { stale, unassigned, drafts, unbilled, requests, messages, notices, budgets };
 }

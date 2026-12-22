@@ -14,6 +14,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { stampSessionActor, asSessionActor, asActor } from "@/lib/data-audit";
 
+import { parseMoneyToCents } from "@/lib/money";
 import { parseClient } from "@/lib/client-parse";
 import { offerUndo } from "@/lib/trash";
 
@@ -32,6 +33,19 @@ async function duplicateIdMessage(user: Awaited<ReturnType<typeof requireUser>>,
     : "Ya existe un cliente con esa identificación, pero no tienes acceso a su ficha. Pide acceso a quien lo registró.";
 }
 
+/**
+ * Tarifa por hora pactada con el cliente. Solo la fija quien ve la facturación; si el campo no viene
+ * (o la persona no tiene ese permiso) se deja como estaba.
+ */
+function clientRatePatch(user: Parameters<typeof can>[0], formData: FormData): { hourlyRateCents?: number | null; error?: string } {
+  if (!can(user, "facturacion.ver") || !formData.has("hourlyRate")) return {};
+  const raw = str(formData, "hourlyRate");
+  if (!raw) return { hourlyRateCents: null };
+  const cents = parseMoneyToCents(raw);
+  if (cents === null || cents < 0 || cents > 2_000_000_000) return { error: "La tarifa por hora del cliente no es un importe válido." };
+  return { hourlyRateCents: cents === 0 ? null : cents };
+}
+
 export async function createClientAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = parseClient(formData);
@@ -41,9 +55,11 @@ export async function createClientAction(_prev: ActionState, formData: FormData)
 
   // Solo con el permiso «gestionar clientes» se puede dar de alta un cliente confidencial.
   const visibility = str(formData, "visibility") === "confidencial" && can(user, "clientes.gestionar") ? "confidencial" : "abierto";
+  const rate = clientRatePatch(user, formData);
+  if (rate.error) return { error: rate.error };
   const row = await db.transaction(async (tx) => {
     await stampSessionActor(tx);
-    const [created] = await tx.insert(clients).values({ ...parsed.data, visibility, createdById: user.id }).returning({ id: clients.id });
+    const [created] = await tx.insert(clients).values({ ...parsed.data, ...rate, visibility, createdById: user.id }).returning({ id: clients.id });
     if (visibility === "confidencial") await logClientAccessChange(created.id, user.id, "Cliente creado como confidencial", tx);
     return created;
   });
@@ -63,7 +79,9 @@ export async function updateClientAction(
   const dupMsg = await duplicateIdMessage(user, parsed.data.taxId, id);
   if (dupMsg) return { error: dupMsg };
 
-  await asSessionActor((tx) => tx.update(clients).set(parsed.data).where(eq(clients.id, id)));
+  const rate = clientRatePatch(user, formData);
+  if (rate.error) return { error: rate.error };
+  await asSessionActor((tx) => tx.update(clients).set({ ...parsed.data, ...rate }).where(eq(clients.id, id)));
   revalidatePath("/clientes");
   redirect(`/clientes/${id}`);
 }

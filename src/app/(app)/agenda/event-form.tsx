@@ -7,6 +7,7 @@ import { toDateTimeLocalValue } from "@/lib/dates";
 import { entries, eventKindLabels } from "@/lib/labels";
 import { HEARING_MODES, HEARING_TYPES } from "@/lib/hearings";
 import { TASK_PRIORITIES } from "@/lib/tasks";
+import { MAX_OCCURRENCES, REPEAT_RULES } from "@/lib/recurrence";
 
 export function EventForm({
   action,
@@ -116,6 +117,33 @@ export function EventForm({
         <Field label="Notas" className="sm:col-span-2">
           <textarea className="input min-h-24" name="notes" defaultValue={event?.notes ?? ""} maxLength={5000} />
         </Field>
+        {!event && (
+          <fieldset className="grid gap-4 rounded-md border border-ink-200 p-4 sm:col-span-2 sm:grid-cols-3" data-testid="repetir">
+            <legend className="px-1 text-sm font-medium text-ink-700">Repetir</legend>
+            <Field label="Se repite" hint="Se crea un evento por cada fecha.">
+              <select className="input" name="repeat" defaultValue="">
+                <option value="">No se repite</option>
+                {Object.entries(REPEAT_RULES).map(([k, l]) => (
+                  <option key={k} value={k}>{l}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Veces en total" hint={`De 2 a ${MAX_OCCURRENCES}.`}>
+              <input className="input" type="number" name="repeatCount" min={2} max={MAX_OCCURRENCES} inputMode="numeric" />
+            </Field>
+            <Field label="O hasta el" hint="Lo que ocurra primero.">
+              <input className="input" type="date" name="repeatUntil" min="2000-01-01" max="2100-12-31" />
+            </Field>
+          </fieldset>
+        )}
+        {event?.seriesId && (
+          <label className="flex items-start gap-2 rounded-md border border-ink-200 p-3 text-sm text-ink-700 sm:col-span-2" data-testid="aplicar-serie">
+            <input type="checkbox" name="aplicarSerie" className="mt-1" />
+            <span>
+              <strong>Este evento se repite.</strong> Aplicar también estos cambios (título, responsable, lugar, notas…) a los siguientes de la serie que aún no están hechos. Las fechas no cambian.
+            </span>
+          </label>
+        )}
       </div>
       <div className="flex gap-2">
         <SubmitButton>Guardar</SubmitButton>

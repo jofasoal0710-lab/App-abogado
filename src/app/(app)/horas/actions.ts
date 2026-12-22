@@ -1,5 +1,7 @@
 "use server";
 
+import { pickHourlyRate } from "@/lib/rates";
+import { clientRateOf } from "@/lib/rates-db";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -66,8 +68,10 @@ export async function addTimeEntryAction(_prev: ActionState, formData: FormData)
   const rateRaw = str(formData, "rate");
   // Sin tarifa escrita: la del expediente (si se cobra por horas con tarifa propia) o la del abogado.
   const matterForRate = intOrNull(formData, "matterId");
-  const [mRate] = !rateRaw && matterForRate ? await db.select({ rate: matters.hourlyRateCents, type: matters.billingType }).from(matters).where(eq(matters.id, matterForRate)).limit(1) : [];
-  const rateCents = rateRaw ? parseMoneyToCents(rateRaw) : mRate?.type === "por_horas" && mRate.rate ? mRate.rate : user.hourlyRateCents;
+  const [mRate] = !rateRaw && matterForRate ? await db.select({ rate: matters.hourlyRateCents, type: matters.billingType, clientId: matters.clientId }).from(matters).where(eq(matters.id, matterForRate)).limit(1) : [];
+  const rateCents = rateRaw
+    ? parseMoneyToCents(rateRaw)
+    : pickHourlyRate({ matterBillingType: mRate?.type, matterRateCents: mRate?.rate, clientRateCents: mRate ? await clientRateOf(mRate.clientId) : null, userRateCents: user.hourlyRateCents }).cents;
   if (rateCents === null || rateCents < 0) return { error: "La tarifa por hora no es un importe válido." };
 
   const parsed = entrySchema.safeParse({

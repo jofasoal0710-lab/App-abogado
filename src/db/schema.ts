@@ -169,6 +169,8 @@ export const clients = pgTable(
     phone: text(),
     address: text(),
     notes: text(),
+    /** Tarifa por hora acordada con este cliente (céntimos). Null = la de la persona o del expediente. Ver lib/rates.ts. */
+    hourlyRateCents: integer("hourly_rate_cents"),
     visibility: clientVisibilityEnum().notNull().default("abierto"),
     /** Quien dio de alta al cliente: siempre lo ve, aunque sea confidencial y aún no tenga expedientes. */
     createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
@@ -191,6 +193,8 @@ export const matters = pgTable(
     status: matterStatusEnum().notNull().default("abierto"),
     /** Etapa del proceso en el tablero (admisión, prueba, sentencia…). Vacío = sin etapa. Ver lib/stages.ts. */
     stage: text(),
+    /** Presupuesto de honorarios del expediente (céntimos). Null = sin presupuesto. Ver lib/budget.ts. */
+    budgetCents: bigint("budget_cents", { mode: "number" }),
     /**
      * abierto: lo ve todo el equipo. restringido: solo el responsable, los miembros
      * añadidos explícitamente y los administradores.
@@ -352,9 +356,12 @@ export const events = pgTable(
     priority: taskPriorityEnum().notNull().default("normal"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    /** Eventos que se repiten: todos los de una serie comparten este identificador (ver lib/recurrence.ts). */
+    seriesId: text("series_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("events_series_idx").on(t.seriesId),
     index("events_starts_idx").on(t.startsAt),
     index("events_matter_idx").on(t.matterId),
     index("events_assigned_idx").on(t.assignedId),
@@ -1682,4 +1689,87 @@ export const portalMessages = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("portal_messages_matter_idx").on(t.matterId)],
+).enableRLS();
+
+
+/** Etiquetas del despacho («urgente», «esperando al cliente»…): se usan en expedientes y documentos. */
+export const tags = pgTable(
+  "tags",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: text().notNull(),
+    /** Uno de los colores de lib/tags.ts. */
+    color: text().notNull().default("gris"),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("tags_name_lower_idx").on(sql`lower(${t.name})`)],
+).enableRLS();
+
+export const matterTags = pgTable(
+  "matter_tags",
+  {
+    matterId: integer("matter_id").notNull().references(() => matters.id, { onDelete: "cascade" }),
+    tagId: integer("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.matterId, t.tagId] }), index("matter_tags_tag_idx").on(t.tagId)],
+).enableRLS();
+
+export const documentTags = pgTable(
+  "document_tags",
+  {
+    documentId: integer("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+    tagId: integer("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.documentId, t.tagId] }), index("document_tags_tag_idx").on(t.tagId)],
+).enableRLS();
+
+/** Facturas que se generan solas cada mes, en borrador, para revisar (iguala mensual). */
+export const recurringInvoices = pgTable(
+  "recurring_invoices",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    matterId: integer("matter_id").references(() => matters.id, { onDelete: "set null" }),
+    description: text().notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    /** Día del mes (1-28) en que se prepara el borrador. */
+    dayOfMonth: integer("day_of_month").notNull(),
+    active: boolean().notNull().default(true),
+    /** Último mes (AAAA-MM) para el que ya se preparó el borrador: evita repetirlo. */
+    lastMonth: text("last_month"),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("recurring_invoices_client_idx").on(t.clientId)],
+).enableRLS();
+
+/** Comentarios sobre un fragmento de un escrito, que se resuelven cuando se atienden. */
+export const writingComments = pgTable(
+  "writing_comments",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    writingId: integer("writing_id").notNull().references(() => writings.id, { onDelete: "cascade" }),
+    authorId: integer("author_id").references(() => users.id, { onDelete: "set null" }),
+    /** Fragmento del escrito al que se refiere (texto citado). */
+    quote: text().notNull().default(""),
+    body: text().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedById: integer("resolved_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("writing_comments_writing_idx").on(t.writingId)],
+).enableRLS();
+
+/** Uso de la app por día, persona y pantalla (ruta con identificadores genéricos). Sin contenido de pantallas. */
+export const usageDaily = pgTable(
+  "usage_daily",
+  {
+    day: date().notNull(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    path: text().notNull(),
+    views: integer().notNull().default(0),
+    errors: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.userId, t.path] })],
 ).enableRLS();

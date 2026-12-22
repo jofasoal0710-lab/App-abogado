@@ -7,6 +7,7 @@ import { TourRunner } from "@/components/help/tour-runner";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { UndoBanner } from "@/components/undo-banner";
+import { UsageBeacon } from "@/components/usage-beacon";
 import { users } from "@/db/schema";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -116,6 +117,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">
           <Suspense fallback={null}>
             <UndoBanner />
+            <UsageBeacon />
           </Suspense>
           {children}
         </main>

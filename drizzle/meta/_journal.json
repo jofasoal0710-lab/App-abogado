@@ -351,6 +351,13 @@
       "when": 1797950467391,
       "tag": "0049_lote5_firma_pagos_mensajes_etapas",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797953684767,
+      "tag": "0050_lote6_recurrencia_etiquetas_tarifas",
+      "breakpoints": true
     }
   ]
 }

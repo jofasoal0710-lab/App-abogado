@@ -9,14 +9,16 @@ export function SubmitButton({
   children,
   className = "btn-primary",
   pendingText = "Guardando…",
+  "data-testid": testId,
 }: {
   children: React.ReactNode;
   className?: string;
   pendingText?: string;
+  "data-testid"?: string;
 }) {
   const pending = useContext(PendingContext);
   return (
-    <button type="submit" className={className} disabled={pending}>
+    <button type="submit" className={className} disabled={pending} data-testid={testId}>
       {pending ? pendingText : children}
     </button>
   );

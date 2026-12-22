@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "26mb" },
   },
-  serverExternalPackages: ["pg", "@dojocoding/hacienda-sdk", "nspell", "dictionary-es", "mammoth"],
+  serverExternalPackages: ["pg", "@dojocoding/hacienda-sdk", "nspell", "dictionary-es", "mammoth", "tesseract.js"],
   // No anunciar el framework en cada respuesta (X-Powered-By: Next.js).
   poweredByHeader: false,
   async headers() {

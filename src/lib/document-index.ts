@@ -3,6 +3,7 @@ import { eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { readDocumentText } from "./demand-db";
+import { isOcrImage, ocrEnabled, ocrImage } from "./ocr";
 import { readStoredFile } from "./storage";
 
 /** Hasta cuánto texto se guarda por documento (suficiente para buscar; el archivo sigue entero). */
@@ -35,7 +36,12 @@ export async function indexDocument(id: number): Promise<TextStatus | null> {
     const data = await readStoredFile(d.storageKey, MAX_FILE_BYTES);
     if (!data) status = "error";
     else {
-      const r = await readDocumentText(data, d.mimeType);
+      let r = await readDocumentText(data, d.mimeType);
+      // Fotos de documentos: si el OCR está activado, se lee el texto de la imagen.
+      if (!r && ocrEnabled() && isOcrImage(d.mimeType)) {
+        const ocr = await ocrImage(data, d.mimeType);
+        if (ocr !== null) r = { text: ocr } as NonNullable<typeof r>;
+      }
       if (!r) status = "no_legible";
       else {
         text = cleanIndexText(r.text);
@@ -62,6 +68,20 @@ export async function indexPendingDocuments(limit = 15, budgetMs = 8000): Promis
     n++;
   }
   return n;
+}
+
+/**
+ * Con el OCR recién activado, las fotos que antes quedaron «no legibles» se vuelven a poner en cola para leerlas.
+ * Es idempotente: una vez leídas pasan a «leido» o «sin_texto» y no se vuelven a encolar.
+ */
+export async function requeueImagesForOcr(): Promise<number> {
+  if (!ocrEnabled()) return 0;
+  const r = await db
+    .update(documents)
+    .set({ textStatus: null })
+    .where(sql`${documents.textStatus} = 'no_legible' and ${documents.mimeType} in ('image/jpeg','image/png','image/webp')`)
+    .returning({ id: documents.id });
+  return r.length;
 }
 
 export async function pendingDocumentCount(): Promise<number> {

@@ -1,5 +1,7 @@
 "use server";
 
+import { pickHourlyRate } from "@/lib/rates";
+import { clientRateOf } from "@/lib/rates-db";
 import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -331,7 +333,7 @@ export async function logRoomHoursAction(roomId: number, minutes: number, descri
   const desc = String(description ?? "").trim().slice(0, 1000);
   if (desc.length < 3) return { error: "Describa el trabajo realizado." };
   // Misma tarifa que al registrar horas a mano: la del expediente si cobra por horas con tarifa propia; si no, la de la abogada.
-  const rate = h.matter.billingType === "por_horas" && h.matter.hourlyRateCents ? h.matter.hourlyRateCents : h.user.hourlyRateCents;
+  const rate = pickHourlyRate({ matterBillingType: h.matter.billingType, matterRateCents: h.matter.hourlyRateCents, clientRateCents: await clientRateOf(h.matter.clientId), userRateCents: h.user.hourlyRateCents }).cents;
   const [entry] = await db.insert(timeEntries).values({ matterId: room.matterId, userId: h.user.id, workedOn: todayISO(), minutes: mins, description: desc, rateCents: rate ?? 0, billable }).returning({ id: timeEntries.id });
   // Si dos pestañas lo registran a la vez, solo una gana: la otra deshace su entrada.
   const won = await db.update(videoRooms).set({ timeEntryId: entry.id }).where(and(eq(videoRooms.id, roomId), isNull(videoRooms.timeEntryId))).returning({ id: videoRooms.id });
