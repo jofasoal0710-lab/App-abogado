@@ -3,14 +3,14 @@ import { eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { readDocumentText } from "./demand-db";
-import { isOcrImage, ocrEnabled, ocrImage } from "./ocr";
+import { isOcrImage, isPdfMime, ocrEnabled, ocrImage, ocrPdf } from "./ocr";
 import { readStoredFile } from "./storage";
 
 /** Hasta cuánto texto se guarda por documento (suficiente para buscar; el archivo sigue entero). */
 const MAX_TEXT = 200_000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-export type TextStatus = "leido" | "sin_texto" | "no_legible" | "error";
+export type TextStatus = "leido" | "sin_texto" | "sin_texto_ocr" | "no_legible" | "error";
 
 /** Limpia el texto para guardarlo: sin caracteres nulos ni espacios repetidos. */
 export function cleanIndexText(text: string): string {
@@ -46,7 +46,16 @@ export async function indexDocument(id: number): Promise<TextStatus | null> {
       else {
         text = cleanIndexText(r.text);
         status = text.replace(/\s/g, "").length >= 20 ? "leido" : "sin_texto";
-        if (status === "sin_texto") text = null;
+        // PDF escaneado (sin texto propio): si el OCR está activado, se dibujan sus páginas y se leen en un proceso aparte.
+        if (status === "sin_texto" && ocrEnabled() && isPdfMime(d.mimeType)) {
+          const ocr = await ocrPdf(data);
+          const t = ocr === null ? "" : cleanIndexText(ocr);
+          if (t.replace(/\s/g, "").length >= 20) {
+            text = t;
+            status = "leido";
+          } else status = "sin_texto_ocr";
+        }
+        if (status !== "leido") text = null;
       }
     }
   } catch (err) {
@@ -71,7 +80,7 @@ export async function indexPendingDocuments(limit = 15, budgetMs = 8000): Promis
 }
 
 /**
- * Con el OCR recién activado, las fotos que antes quedaron «no legibles» se vuelven a poner en cola para leerlas.
+ * Con el OCR recién activado, las fotos «no legibles» y los PDF escaneados «sin texto» se vuelven a poner en cola.
  * Es idempotente: una vez leídas pasan a «leido» o «sin_texto» y no se vuelven a encolar.
  */
 export async function requeueImagesForOcr(): Promise<number> {
@@ -79,7 +88,7 @@ export async function requeueImagesForOcr(): Promise<number> {
   const r = await db
     .update(documents)
     .set({ textStatus: null })
-    .where(sql`${documents.textStatus} = 'no_legible' and ${documents.mimeType} in ('image/jpeg','image/png','image/webp')`)
+    .where(sql`(${documents.textStatus} = 'no_legible' and ${documents.mimeType} in ('image/jpeg','image/png','image/webp')) or (${documents.textStatus} = 'sin_texto' and ${documents.mimeType} = 'application/pdf')`)
     .returning({ id: documents.id });
   return r.length;
 }

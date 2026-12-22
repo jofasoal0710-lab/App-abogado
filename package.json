@@ -24,6 +24,7 @@
     "@aws-sdk/client-s3": "^3.1169.0",
     "@aws-sdk/s3-request-presigner": "^3.1169.0",
     "@dojocoding/hacienda-sdk": "0.13.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@tesseract.js-data/spa": "^1.0.0",
     "@types/web-push": "^3.6.4",
     "bcryptjs": "^3.0.3",

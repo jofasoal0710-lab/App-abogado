@@ -91,3 +91,48 @@ export const pct = (part: number, whole: number) => (whole > 0 ? Math.round((par
 
 /** Horas con un decimal a partir de minutos, p. ej. 90 → "1,5". */
 export const fmtHours = (minutes: number) => (Math.round(minutes / 6) / 10).toLocaleString("es-CR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/* ---------------- Rentabilidad por expediente y por cliente ---------------- */
+
+export type ProfitRow = {
+  key: string;
+  label: string;
+  detail: string;
+  href: string;
+  minutes: number;
+  billableMinutes: number;
+  hoursValueCents: number;
+  invoicedCents: number;
+  paidCents: number;
+  budgetCents: number | null;
+};
+
+/** Tarifa efectiva: lo facturado dividido entre las horas facturables trabajadas (en céntimos por hora). */
+export function effectiveRateCents(invoicedCents: number, billableMinutes: number): number | null {
+  return billableMinutes > 0 ? Math.round((invoicedCents * 60) / billableMinutes) : null;
+}
+
+/** Realización: qué parte del valor de las horas se llegó a facturar (en %). null si no hay horas facturables con valor. */
+export function realizationPct(invoicedCents: number, hoursValueCents: number): number | null {
+  return hoursValueCents > 0 ? Math.round((invoicedCents / hoursValueCents) * 100) : null;
+}
+
+/** Suma las filas de expediente por cliente (el presupuesto se suma solo si todos los expedientes lo tienen). */
+export function rollUpByClient(rows: (ProfitRow & { clientId: number; clientName: string })[]): ProfitRow[] {
+  const map = new Map<number, ProfitRow & { allBudgeted: boolean; n: number }>();
+  for (const r of rows) {
+    const x = map.get(r.clientId) ?? { key: `c${r.clientId}`, label: r.clientName, detail: "", href: `/clientes/${r.clientId}`, minutes: 0, billableMinutes: 0, hoursValueCents: 0, invoicedCents: 0, paidCents: 0, budgetCents: 0, allBudgeted: true, n: 0 };
+    x.minutes += r.minutes;
+    x.billableMinutes += r.billableMinutes;
+    x.hoursValueCents += r.hoursValueCents;
+    x.invoicedCents += r.invoicedCents;
+    x.paidCents += r.paidCents;
+    x.n += 1;
+    if (r.budgetCents == null) x.allBudgeted = false;
+    else x.budgetCents = (x.budgetCents ?? 0) + r.budgetCents;
+    map.set(r.clientId, x);
+  }
+  return [...map.values()]
+    .map(({ allBudgeted, n, ...x }) => ({ ...x, detail: `${n} ${n === 1 ? "expediente" : "expedientes"}`, budgetCents: allBudgeted ? x.budgetCents : null }))
+    .sort((a, b) => b.invoicedCents - a.invoicedCents || b.hoursValueCents - a.hoursValueCents);
+}

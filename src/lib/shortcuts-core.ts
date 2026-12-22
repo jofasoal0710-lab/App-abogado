@@ -5,6 +5,7 @@ export const GO_KEYS: Record<string, { href: string; label: string }> = {
   t: { href: "/expedientes/tablero", label: "Tablero por etapa" },
   c: { href: "/clientes", label: "Clientes" },
   a: { href: "/agenda", label: "Control de plazos" },
+  o: { href: "/hoy", label: "Hoy" },
   s: { href: "/semana", label: "Mi semana" },
   l: { href: "/pendientes", label: "Pendientes" },
   h: { href: "/horas", label: "Horas" },

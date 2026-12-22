@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/db";
-import { clients, events } from "@/db/schema";
+import { clients, events, matterNotifications } from "@/db/schema";
 import { getAccessibleMatter } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
-import { buildClientMessage, firstName, whatsappLink } from "@/lib/client-message";
+import { buildClientMessage, buildWeeklySummary, firstName, whatsappLink } from "@/lib/client-message";
 import { config } from "@/lib/config";
-import { formatDateTime } from "@/lib/dates";
+import { addDaysISO, formatDate, formatDateTime, todayISO } from "@/lib/dates";
+import { getNotificationKind } from "@/lib/notification-deadlines";
 import { HEARING_MODES } from "@/lib/hearings";
 import { matterStatusLabels } from "@/lib/labels";
 import { MessageEditor } from "./message-editor";
@@ -17,9 +18,10 @@ import { customMessage } from "@/lib/message-templates";
 
 export const metadata: Metadata = { title: "Mensaje al cliente" };
 
-export default async function ClientMessagePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientMessagePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tipo?: string }> }) {
   const user = await requireUser();
   const matterId = Number((await params).id);
+  const weekly = (await searchParams).tipo === "semanal";
   if (!Number.isInteger(matterId) || matterId <= 0) notFound();
   const matter = await getAccessibleMatter(user, matterId);
   if (!matter) notFound();
@@ -52,6 +54,32 @@ export default async function ClientMessagePage({ params }: { params: Promise<{ 
       abogada: built.senderName,
       despacho: built.firmName,
     })) ?? buildClientMessage(built);
+  let finalText = text;
+  if (weekly) {
+    const today = todayISO();
+    const weekAgo = new Date(`${addDaysISO(today, -7)}T00:00:00`);
+    const now = new Date();
+    const in14 = new Date(`${addDaysISO(today, 15)}T00:00:00`);
+    const talk = (k: string) => (k === "audiencia" ? "Audiencia" : "Reunión");
+    const cols = { kind: events.kind, startsAt: events.startsAt, location: events.location, hearingType: events.hearingType };
+    const [past, next, notifs] = await Promise.all([
+      db.select(cols).from(events).where(and(eq(events.matterId, matterId), eq(events.completed, true), gte(events.startsAt, weekAgo), lt(events.startsAt, now), sql`${events.kind} in ('audiencia','reunion')`)).orderBy(asc(events.startsAt)).limit(10),
+      db.select(cols).from(events).where(and(eq(events.matterId, matterId), eq(events.completed, false), gte(events.startsAt, now), lt(events.startsAt, in14), sql`${events.kind} in ('audiencia','reunion')`)).orderBy(asc(events.startsAt)).limit(10),
+      db.select({ kind: matterNotifications.kind, on: matterNotifications.notifiedOn }).from(matterNotifications).where(and(eq(matterNotifications.matterId, matterId), gte(matterNotifications.notifiedOn, addDaysISO(today, -7)))).orderBy(asc(matterNotifications.notifiedOn)).limit(10),
+    ]);
+    finalText = buildWeeklySummary({
+      clientName: built.clientName,
+      matterNumber: built.matterNumber,
+      matterTitle: built.matterTitle,
+      statusLabel: built.statusLabel,
+      done: past.map((e) => ({ kind: e.hearingType ?? talk(e.kind), when: formatDateTime(e.startsAt) })),
+      notifications: notifs.map((n) => ({ label: getNotificationKind(n.kind)?.label ?? "notificación", on: formatDate(n.on) })),
+      upcoming: next.map((e) => ({ kind: e.hearingType ?? talk(e.kind), when: formatDateTime(e.startsAt), place: e.location })),
+      portalShared: built.portalShared,
+      firmName: built.firmName,
+      senderName: built.senderName,
+    });
+  }
   return (
     <>
       <PageHeader
@@ -59,10 +87,16 @@ export default async function ClientMessagePage({ params }: { params: Promise<{ 
         subtitle={<>{matter.number} · {client?.name}</>}
         actions={<Link href={`/expedientes/${matterId}`} className="btn-secondary">← Volver al expediente</Link>}
       />
+      <nav className="mb-3 flex gap-2" aria-label="Tipo de mensaje">
+        <Link href={`/expedientes/${matterId}/mensaje`} className={weekly ? "btn-secondary btn-sm" : "btn-primary btn-sm"} aria-current={weekly ? undefined : "page"} data-testid="mensaje-estado">Estado del caso</Link>
+        <Link href={`/expedientes/${matterId}/mensaje?tipo=semanal`} className={weekly ? "btn-primary btn-sm" : "btn-secondary btn-sm"} aria-current={weekly ? "page" : undefined} data-testid="mensaje-semanal">Resumen de la semana</Link>
+      </nav>
       <p className="mb-4 max-w-2xl text-sm text-ink-600">
-        Texto listo para enviar por WhatsApp o correo con el estado del caso. Solo incluye el estado y la próxima audiencia; revísalo y ajústalo antes de enviarlo. La app no lo envía ni lo guarda.
+        {weekly
+          ? "Lo que pasó en los últimos 7 días y lo que viene en los próximos 14: audiencias, reuniones y notificaciones del juzgado. No incluye notas internas ni plazos del despacho; revísalo y ajústalo antes de enviarlo. La app no lo envía ni lo guarda."
+          : "Texto listo para enviar por WhatsApp o correo con el estado del caso. Solo incluye el estado y la próxima audiencia; revísalo y ajústalo antes de enviarlo. La app no lo envía ni lo guarda."}
       </p>
-      <MessageEditor initial={text} phone={client?.phone ?? null} email={client?.email ?? null} subject={`Su caso ${matter.number}`} whatsappBase={whatsappLink(client?.phone, "").replace(/\?text=$/, "")} />
+      <MessageEditor key={weekly ? "semanal" : "estado"} initial={finalText} phone={client?.phone ?? null} email={client?.email ?? null} subject={weekly ? `Resumen de la semana: caso ${matter.number}` : `Su caso ${matter.number}`} whatsappBase={whatsappLink(client?.phone, "").replace(/\?text=$/, "")} />
     </>
   );
 }

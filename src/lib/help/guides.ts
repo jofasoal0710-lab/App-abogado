@@ -181,6 +181,7 @@ export const GUIDES: Guide[] = [
       { title: "Aplicar una plantilla de proceso", steps: ["Dentro del expediente, usa «Aplicar plantilla de proceso».", "Elige el tipo de proceso: se crean de golpe sus tareas y plazos habituales, con fechas calculadas en días hábiles."] },
       { title: "Encontrar un expediente", steps: ["Escribe parte del número, título o cliente en el buscador y pulsa «Filtrar».", "O pulsa Ctrl+K desde cualquier pantalla y escribe."] },
       { title: "Ver la historia del caso", steps: ["Abre la pestaña «Línea de tiempo».", "Verás en orden de fecha las notas, notificaciones, plazos, escritos, documentos, horas y cobros.", "Usa los filtros de arriba para ver solo un tipo."] },
+      { title: "Enviar un resumen de la semana al cliente", steps: ["Abre «Mensaje al cliente» y pulsa «Resumen de la semana».", "Trae lo que pasó en los últimos 7 días (audiencias, reuniones y notificaciones del juzgado) y lo que viene en los próximos 14. No incluye notas internas ni plazos del despacho.", "Revísalo, ajústalo y cópialo, o ábrelo en WhatsApp o el correo. La app no lo envía."] },
       { title: "Pedir documentos al cliente", steps: ["En la pestaña «Documentos», abre «Pedir documentos al cliente».", "Marca los de la lista sugerida para la materia o escribe otros, y pulsa «Crear pedido».", "Copia el mensaje y envíaselo; el cliente sube cada archivo desde su portal.", "Verás «X de Y recibidos» y los archivos aparecen en el expediente. El expediente debe estar compartido en el portal."] },
       { title: "Facturar las horas pendientes", steps: ["En la pestaña «Horas», si hay horas facturables sin facturar, pulsa «Facturar lo pendiente».", "Se abre el borrador de la factura con esas horas; revísalo antes de emitir."] },
     ],
@@ -305,6 +306,19 @@ export const GUIDES: Guide[] = [
       { title: "Estado de cuenta en PDF", steps: ["Pulsa «Estado de cuenta (PDF)» en el cliente, aquí o en su ficha.", "Incluye cada factura emitida con lo pagado, el saldo y si está vencida."] },
     ],
     keywords: "cobro cobrar morosos deudas vencidas antiguedad recordatorio pago whatsapp estado cuenta saldo",
+  },
+  {
+    key: "hoy",
+    title: "Hoy",
+    group: "Trabajo diario",
+    match: /^\/hoy$/,
+    href: "/hoy",
+    summary: "Lo que tienes asignado para hoy, una tarjeta por cosa y con botones grandes para usar con el pulgar: Hecho, Llamar, WhatsApp, Abrir expediente, Hoja de audiencia y Entrar a la sala.",
+    howTo: [
+      { title: "Ver tu día", steps: ["Abre «Hoy» en el menú (o escribe g y luego o).", "Arriba aparece lo atrasado; debajo, lo de hoy por hora."] },
+      { title: "Hacer algo desde la tarjeta", steps: ["«Hecho» completa la tarea o el plazo y pregunta cuánto tiempo te llevó.", "«Llamar» y «WhatsApp» usan el teléfono del cliente del expediente.", "En una audiencia, «Hoja de audiencia» abre lo que necesitas en el juzgado."] },
+    ],
+    keywords: "hoy dia telefono celular llamar whatsapp hecho audiencia plazo tarea reunion sala",
   },
   {
     key: "semana",
@@ -472,6 +486,7 @@ export const GUIDES: Guide[] = [
       { title: "Ver lo de todo el equipo", steps: ["Pulsa «Calendario del equipo».", "Verás la semana con las audiencias y reuniones de todos; las que chocan (la misma persona a la misma hora) llevan la marca «Choca».", "Con «Anterior» y «Siguiente» cambias de semana."] },
       { title: "Verlos en tu calendario", steps: ["En «Mi cuenta» → calendario, crea tu enlace privado y añádelo en Google Calendar, Outlook o el iPhone."] },
       { title: "Preparar una audiencia", steps: ["En la audiencia, pulsa «Hoja de audiencia».", "Tienes el juzgado, las partes, los últimos movimientos, los plazos abiertos y las normas citadas en una sola hoja; puedes imprimirla.", "Copia el recordatorio para el cliente y envíalo por WhatsApp o correo el día anterior.", "Al volver, escribe los apuntes y pulsa «Guardar en el expediente»: quedan como nota."] },
+      { title: "Llevar la hoja al juzgado sin señal", steps: ["Con la hoja abierta, pulsa «Guardar para usar sin conexión». Se guarda una copia en este teléfono.", "Sin conexión, abre la misma hoja (desde «Hoy» o la agenda) y verás la copia con un aviso de «solo lectura». Abajo dice a qué hora son los datos.", "«Quitar del teléfono» la borra. Al cerrar sesión se borran todas las copias."] },
     ],
     tips: ["El semáforo cuenta días hábiles: no incluye fines de semana ni feriados de Costa Rica.", "Los avisos por correo salen solo si el despacho configuró el correo en «Recordatorios»."],
     keywords: "repetir recurrente serie equipo choque plazo plazos audiencia reunion agenda calendario vencimiento semaforo dias habiles feriado hoja recordatorio cliente",
@@ -550,7 +565,7 @@ export const GUIDES: Guide[] = [
       { title: "Compartirlo con el cliente", steps: ["En la ficha del expediente, marca el documento como compartido en el portal (el expediente también debe estar compartido)."] },
       { title: "Buscar dentro de los documentos", steps: ["Escribe una palabra o frase en el buscador (por ejemplo «cláusula penal» o un número de finca).", "Aparecen también los documentos que la contienen en su texto, con el fragmento resaltado.", "Ctrl+K también busca dentro del texto."] },
     ],
-    tips: ["La app lee el texto de PDF, Word y archivos de texto. Los PDF escaneados (solo imagen) no tienen texto que buscar. Las fotos (JPG, PNG, WebP) solo se leen si el administrador activó el reconocimiento de texto (OCR)."],
+    tips: ["La app lee el texto de PDF, Word y archivos de texto. Los PDF escaneados (solo imagen) y las fotos (JPG, PNG, WebP) solo se leen si el administrador activó el reconocimiento de texto (OCR); de un PDF escaneado se leen las primeras 6 páginas."],
     keywords: "etiqueta etiquetar ocr foto documento archivo subir varios multiple fotos pdf word visor compartir buscar texto contenido",
   },
   {
@@ -602,8 +617,11 @@ export const GUIDES: Guide[] = [
     match: /^\/reportes/,
     href: "/reportes",
     summary: "Estadísticas del despacho: expedientes por materia, horas, facturación por cliente, cartera pendiente por antigüedad, rentabilidad y provisiones de fondos.",
-    howTo: [{ title: "Ver un reporte", steps: ["Elige el periodo y pulsa «Ver reporte».", "Solo se incluyen los expedientes a los que tienes acceso."] }],
-    keywords: "reporte estadistica cartera rentabilidad facturacion",
+    howTo: [
+      { title: "Ver un reporte", steps: ["Elige el periodo y pulsa «Ver reporte».", "Solo se incluyen los expedientes a los que tienes acceso."] },
+      { title: "Ver qué casos dejan dinero", steps: ["Pulsa «Rentabilidad por cliente y expediente».", "Compara el valor de las horas con lo facturado y cobrado. La realización baja del 60 % en rojo.", "Para un caso largo, usa un periodo amplio como «Últimos 12 meses»."] },
+    ],
+    keywords: "reporte estadistica cartera rentabilidad facturacion realizacion tarifa efectiva cliente expediente",
   },
   {
     key: "notaria",

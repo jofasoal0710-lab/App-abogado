@@ -1,0 +1,40 @@
+name: CI
+
+# Revisa cada cambio antes de publicarlo: tipos, estilo de código, pruebas unitarias y que la app compile.
+# Las pruebas de navegador (Playwright) necesitan una base de datos con datos de demostración y se corren aparte.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Tipos (TypeScript)
+        run: npm run typecheck
+      - name: Estilo de código (ESLint)
+        run: npm run lint -- --quiet
+      - name: Pruebas unitarias
+        run: npm test
+      - name: Compilar la app
+        run: npm run build
+        env:
+          # Solo para que la compilación no se queje: ninguna consulta se ejecuta al compilar.
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          AUTH_SECRET: ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci

@@ -23,6 +23,7 @@ export function commandsFor(user: CurrentUser): SearchHit[] {
     can(user, "clientes.gestionar") && { group: "Acciones", label: "Nuevo cliente", href: "/clientes/nuevo" },
     { group: "Acciones", label: "Nuevo evento o plazo", href: "/agenda/nuevo" },
     { group: "Acciones", label: "Registrar horas", href: "/horas" },
+    { group: "Acciones", label: "Hoy: lo mío de hoy, con botones grandes para el teléfono", href: "/hoy" },
     { group: "Acciones", label: "Mi semana: lo mío de los próximos 7 días", href: "/semana" },
     { group: "Acciones", label: "Pendientes: lo que se me puede estar olvidando", href: "/pendientes" },
     { group: "Acciones", label: "Tablero de expedientes por etapa", href: "/expedientes/tablero" },
@@ -33,6 +34,7 @@ export function commandsFor(user: CurrentUser): SearchHit[] {
     can(user, "notaria.usar") && { group: "Acciones", label: "Registrar escritura", href: "/notaria/escrituras/nueva" },
     ...TOOLS.map((t) => ({ group: "Herramientas", label: `${t.title}: ${t.summary}`, href: `/herramientas?h=${t.id}` })),
     { group: "Acciones", label: "Reportes: horas, facturación, cartera y rentabilidad", href: "/reportes" },
+    can(user, "reportes.ver") && { group: "Acciones", label: "Rentabilidad por cliente y por expediente", href: "/reportes/rentabilidad" },
     { group: "Acciones", label: "Nueva entrada de conocimiento", href: "/conocimiento/nueva" },
     { group: "Acciones", label: "Cambiar apariencia (colores, modo oscuro)", href: "/cuenta#apariencia" },
   ];

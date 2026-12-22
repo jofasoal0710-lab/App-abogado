@@ -76,7 +76,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Reportes"
         subtitle={`Periodo: ${p.label}. ${full ? "Solo cuentan los expedientes a los que tienes acceso." : "Ves tus propias horas; los reportes del despacho requieren el permiso «Ver reportes y estadísticas»."}`}
-        actions={<PrintButton />}
+        actions={<>{full && <Link href="/reportes/rentabilidad" className="no-print btn-secondary btn-sm" data-testid="ver-rentabilidad">Rentabilidad por cliente y expediente</Link>}<PrintButton /></>}
       />
 
       <form className="no-print card card-pad mb-6 grid gap-3 sm:grid-cols-4" action="/reportes">

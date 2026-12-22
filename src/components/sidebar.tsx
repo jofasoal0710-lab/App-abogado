@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logoutAction } from "@/app/login/actions";
+import { clearOfflineSheets } from "@/lib/offline-sheets";
 import { toggleDarkAction } from "@/app/(app)/cuenta/theme-actions";
 import { openCommandPalette, SearchButton } from "./command-palette";
 import { Icon, type IconName } from "./icons";
@@ -164,7 +165,7 @@ export function Sidebar({
             <span className="sr-only">{modeLabel}</span>
           </button>
         </form>
-        <form action={logoutAction}>
+        <form action={logoutAction} onSubmit={() => void clearOfflineSheets()}>
           <button className={iconBtn} title="Cerrar sesión">
             <Icon name="salir" className="h-5 w-5" />
             <span className="sr-only">Cerrar sesión</span>

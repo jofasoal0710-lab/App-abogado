@@ -62,3 +62,40 @@ export function buildHearingReminder(i: { clientName: string; hearing: string; w
   lines.push("", "Si no puede asistir o tiene dudas, avísenos lo antes posible.", "", `Saludos,\n${i.senderName}\n${i.firmName}`);
   return lines.join("\n");
 }
+
+
+export type WeeklySummaryInput = {
+  clientName: string;
+  matterNumber: string;
+  matterTitle: string;
+  statusLabel: string;
+  /** Audiencias y reuniones que ya ocurrieron en los últimos 7 días. */
+  done: { kind: string; when: string }[];
+  /** Notificaciones del juzgado recibidas en los últimos 7 días (solo su tipo, nunca el detalle). */
+  notifications: { label: string; on: string }[];
+  /** Audiencias y reuniones de los próximos 14 días. */
+  upcoming: { kind: string; when: string; place?: string | null }[];
+  portalShared: boolean;
+  firmName: string;
+  senderName: string;
+};
+
+/**
+ * «Resumen de la semana» para el cliente: lo que pasó y lo que viene, en lenguaje sencillo. Igual que el mensaje
+ * de estado, no lleva notas internas ni plazos del despacho; solo audiencias, reuniones y notificaciones recibidas.
+ */
+const endSentence = (s: string) => s.replace(/\.?\s*$/, ".");
+
+export function buildWeeklySummary(i: WeeklySummaryInput): string {
+  const lines = [`Hola, ${firstName(i.clientName)}:`, "", `Le comparto el resumen de la semana de su caso «${i.matterTitle}» (expediente ${i.matterNumber}).`, `Estado actual: ${i.statusLabel.toLowerCase()}.`, ""];
+  lines.push("Lo que pasó esta semana:");
+  const past = [...i.done.map((d) => `• ${endSentence(`${d.kind}: ${d.when}`)}`), ...i.notifications.map((n) => `• Recibimos una notificación del juzgado (${n.label.toLowerCase()}), el ${n.on}.`)];
+  if (past.length) lines.push(...past);
+  else lines.push("• Sin novedades: el caso sigue su curso y no hubo audiencias ni notificaciones nuevas.");
+  lines.push("", "Lo que viene:");
+  if (i.upcoming.length) lines.push(...i.upcoming.map((u) => `• ${endSentence(`${u.kind}: ${u.when}${u.place ? `, ${u.place}` : ""}`)}`));
+  else lines.push("• Por ahora no hay audiencias ni reuniones programadas en los próximos días.");
+  if (i.portalShared) lines.push("", "Puede ver el estado y los documentos compartidos en su portal de cliente, con el enlace que le enviamos.");
+  lines.push("", "Si tiene alguna duda, con gusto le ayudamos.", "", `Saludos,\n${i.senderName}\n${i.firmName}`);
+  return lines.join("\n");
+}

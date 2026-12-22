@@ -7,7 +7,7 @@ import type { CurrentUser } from "./auth";
 import { loadAdjustments } from "./invoice-queries";
 import { summarizeInvoice } from "./invoices";
 import { areaLabels } from "./labels";
-import { AGING_BUCKETS, agingBucket, daysOverdue, groupSum, hoursValueCents, type AgingBucket, type Period } from "./report-calc";
+import { AGING_BUCKETS, agingBucket, daysOverdue, groupSum, hoursValueCents, type AgingBucket, type Period, type ProfitRow } from "./report-calc";
 
 /**
  * Reportes del despacho. TODO pasa por las reglas de acceso: un expediente confidencial o restringido solo
@@ -180,4 +180,52 @@ export async function fundsInCustody(user: CurrentUser): Promise<{ rows: FundsRo
     .orderBy(sql`${bal} desc`);
   const out = rows.map((r) => ({ ...r, balanceCents: Number(r.balanceCents), low: r.minCents != null ? Number(r.balanceCents) < r.minCents : false }));
   return { rows: out, totalCents: out.reduce((s, r) => s + r.balanceCents, 0), low: out.filter((r) => r.low).length };
+}
+
+
+/* ---------------- Rentabilidad por expediente y por cliente ---------------- */
+
+/** Por expediente en el periodo: horas y su valor, lo facturado (neto de rectificativas), lo cobrado de eso y el presupuesto. */
+export async function profitabilityByMatter(user: CurrentUser, p: Period, today: string): Promise<(ProfitRow & { clientId: number; clientName: string })[]> {
+  const hours = await db
+    .select({ matterId: timeEntries.matterId, minutes: timeEntries.minutes, rateCents: timeEntries.rateCents, billable: timeEntries.billable })
+    .from(timeEntries)
+    .where(and(gte(timeEntries.workedOn, p.from), lte(timeEntries.workedOn, p.to), matterAccessSql(user, timeEntries.matterId)));
+  const ids = (
+    await db
+      .select({ id: invoices.id })
+      .from(invoices)
+      .where(and(inArray(invoices.status, ["emitida", "pagada"]), eq(invoices.kind, "factura"), gte(invoices.issueDate, p.from), lte(invoices.issueDate, p.to), invoiceAccessSql(user)))
+  ).map((r) => r.id);
+  const invs = ids.length ? await db.query.invoices.findMany({ where: (i, { inArray: inA }) => inA(i.id, ids), with: { items: true, payments: true } }) : [];
+  const adj = ids.length ? await loadAdjustments(db, ids) : new Map();
+  const per = new Map<number, { minutes: number; billableMinutes: number; hoursValueCents: number; invoicedCents: number; paidCents: number }>();
+  const get = (id: number) => per.get(id) ?? { minutes: 0, billableMinutes: 0, hoursValueCents: 0, invoicedCents: 0, paidCents: 0 };
+  for (const h of hours) {
+    if (h.matterId == null) continue;
+    const x = get(h.matterId);
+    x.minutes += h.minutes;
+    if (h.billable) {
+      x.billableMinutes += h.minutes;
+      x.hoursValueCents += hoursValueCents(h.minutes, h.rateCents);
+    }
+    per.set(h.matterId, x);
+  }
+  for (const inv of invs) {
+    if (inv.matterId == null) continue;
+    const s = summarizeInvoice(inv, today, adj.get(inv.id));
+    const x = get(inv.matterId);
+    x.invoicedCents += s.netTotalCents;
+    x.paidCents += s.paidCents;
+    per.set(inv.matterId, x);
+  }
+  if (!per.size) return [];
+  const info = await db
+    .select({ id: matters.id, number: matters.number, title: matters.title, budget: matters.budgetCents, clientId: clients.id, clientName: clients.name })
+    .from(matters)
+    .innerJoin(clients, eq(clients.id, matters.clientId))
+    .where(and(inArray(matters.id, [...per.keys()]), matterAccessSql(user, matters.id)));
+  return info
+    .map((m) => ({ key: `m${m.id}`, label: m.number, detail: `${m.title} · ${m.clientName}`, href: `/expedientes/${m.id}?tab=cobro`, ...get(m.id), budgetCents: m.budget == null ? null : Number(m.budget), clientId: m.clientId, clientName: m.clientName }))
+    .sort((a, b) => b.invoicedCents - a.invoicedCents || b.hoursValueCents - a.hoursValueCents);
 }

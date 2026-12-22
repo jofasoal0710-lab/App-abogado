@@ -14,6 +14,7 @@ import { areaLabels, matterStatusLabels } from "@/lib/labels";
 import { buildTimeline, dayToDate, type TimelineItem } from "@/lib/matter-timeline";
 import { getNotificationKind } from "@/lib/notification-deadlines";
 import { saveHearingNotesAction } from "./actions";
+import { SaveOffline } from "./save-offline";
 import { buildHearingReminder, whatsappLink } from "@/lib/client-message";
 import { MessageEditor } from "../../../expedientes/[id]/mensaje/message-editor";
 
@@ -60,6 +61,7 @@ export default async function HearingSheetPage({ params }: { params: Promise<{ i
         <Link href={m ? `/expedientes/${m.id}?tab=agenda` : "/agenda"} className="btn-ghost btn-sm">
           ← Volver
         </Link>
+        <SaveOffline eventId={ev.id} />
         <PrintButton />
       </div>
 
@@ -187,6 +189,7 @@ export default async function HearingSheetPage({ params }: { params: Promise<{ i
         )}
         <div className="mt-3 hidden h-48 rounded border border-dashed border-ink-300 print:block" aria-hidden />
       </section>
+      <p className="text-center text-xs text-ink-500" data-testid="hoja-datos-al">Datos al {formatDateTime(new Date())}</p>
     </article>
   );
 }

@@ -30,3 +30,27 @@ describe("mensaje al cliente", () => {
     expect(whatsappLink(null, "a b")).toBe("https://wa.me/?text=a%20b");
   });
 });
+
+import { buildWeeklySummary } from "../src/lib/client-message";
+
+describe("resumen de la semana", () => {
+  const base = { clientName: "Elena Marín Soto", matterNumber: "EXP-1", matterTitle: "Pensión alimentaria", statusLabel: "En trámite", done: [], notifications: [], upcoming: [], portalShared: false, firmName: "Despacho Ejemplo", senderName: "Lucía Fernández" };
+  it("sin novedades lo dice con claridad", () => {
+    const t = buildWeeklySummary(base);
+    expect(t).toContain("Hola, Elena:");
+    expect(t).toContain("Sin novedades");
+    expect(t).toContain("no hay audiencias ni reuniones programadas");
+  });
+  it("lista lo ocurrido y lo que viene, sin datos internos", () => {
+    const t = buildWeeklySummary({ ...base, done: [{ kind: "Audiencia", when: "15/12/2026, 9:00 a. m." }], notifications: [{ label: "Sentencia", on: "16/12/2026" }], upcoming: [{ kind: "Reunión", when: "28/12/2026, 2:00 p. m.", place: "Oficina" }], portalShared: true });
+    expect(t).toContain("• Audiencia: 15/12/2026, 9:00 a. m.")
+    expect(t).not.toContain("m..");
+    expect(t).toContain("notificación del juzgado (sentencia)");
+    expect(t).toContain("• Reunión: 28/12/2026, 2:00 p. m., Oficina.");
+    expect(t).toContain("portal de cliente");
+    expect(t).not.toMatch(/plazo|nota interna/i);
+  });
+  it("una empresa se nombra completa", () => {
+    expect(buildWeeklySummary({ ...base, clientName: "Construcciones Ribera S.A." })).toContain("Hola, Construcciones Ribera S.A.:");
+  });
+});

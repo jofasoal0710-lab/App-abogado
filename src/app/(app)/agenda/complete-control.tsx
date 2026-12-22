@@ -45,6 +45,28 @@ export function CompleteControl({ id, completed, matterId, title }: { id: number
   );
 }
 
+/** Botón grande «Hecho» (pantalla «Hoy»): lo mismo que la casilla, pero fácil de tocar con el pulgar. */
+export function CompleteButton({ id, matterId, title }: { id: number; matterId: number | null; title: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      className="btn-primary min-h-12 flex-1 px-4"
+      disabled={pending}
+      data-testid="hoy-hecho"
+      aria-label={`Marcar como hecho: ${title}`}
+      onClick={() =>
+        start(async () => {
+          await toggleEventAction(id);
+          if (matterId) setPrompt({ id, title });
+        })
+      }
+    >
+      {pending ? "Guardando…" : "✓ Hecho"}
+    </button>
+  );
+}
+
 const QUICK: [string, string][] = [["15m", "15 min"], ["30m", "30 min"], ["1h", "1 h"], ["2h", "2 h"]];
 
 /** El aviso «¿Cuánto tiempo te llevó?» (uno a la vez), abajo a la izquierda; se puede omitir. */
