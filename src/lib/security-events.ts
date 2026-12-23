@@ -44,6 +44,7 @@ export const SECURITY_EVENT_LABELS = {
   video_cita_eliminada: "Cita en video eliminada de la lista",
   video_presentacion_iniciada: "Documento presentado al cliente en una cita en video",
   video_vista_iniciada: "Vista del expediente en vivo mostrada al cliente en una cita en video",
+  video_comentario_cliente: "El cliente dejó un comentario durante una cita en video",
   video_vista_detenida: "Se dejó de mostrar la vista del expediente en una cita en video",
   video_presentacion_detenida: "Se dejó de presentar el documento en una cita en video",
   video_enlace_grabacion: "Enlace para que un cliente vea una grabación creado",

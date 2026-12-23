@@ -1,3 +1,4 @@
+import { ephemeralStorageWarning } from "@/lib/storage-warning";
 import { TiltEffect } from "@/components/tilt-effect";
 import { AssistantChat } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
@@ -114,6 +115,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {process.env.APP_ENV_LABEL && (
           <div role="status" data-testid="aviso-entorno" className="border-b border-amber-200 bg-amber-100 px-4 py-1.5 text-center text-xs font-semibold text-amber-900">
             Entorno de {process.env.APP_ENV_LABEL.slice(0, 40)}: los datos no son reales.
+          </div>
+        )}
+        {can(user, "seguridad.ver") && ephemeralStorageWarning() && (
+          <div role="status" data-testid="aviso-almacenamiento" className="border-b border-amber-200 bg-amber-100 px-4 py-1.5 text-center text-xs font-semibold text-amber-900">
+            {ephemeralStorageWarning()}
           </div>
         )}
         <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8">

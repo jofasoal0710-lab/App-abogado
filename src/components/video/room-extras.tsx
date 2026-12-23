@@ -165,7 +165,7 @@ export function EndCard({ roomId, backHref }: { roomId: number; backHref?: strin
               ✓ Las horas de esta cita ya están registradas en {data.matterNumber}.
             </p>
             <p className="mt-2 text-sm">
-              <Link href={`/facturas/nueva?expediente=${data.matterId}`} className="link" data-testid="facturar-despues-cita">Facturar lo pendiente de este expediente</Link>
+              <Link href={`/facturas/nueva?expediente=${data.matterId}`} className="btn-primary btn-sm inline-flex" data-testid="facturar-despues-cita">Facturar lo pendiente de este expediente</Link>
             </p>
           </>
         ) : (

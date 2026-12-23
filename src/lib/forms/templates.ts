@@ -915,7 +915,120 @@ const medidasProteccion: FormTemplate = {
   ],
 };
 
-export const TEMPLATES: FormTemplate[] = [demandaOrdinaria, demandaLaboral, contestacion, recurso, medidaCautelar, desistimiento, medioNotificaciones, denunciaPenal, querella, apelacionSentenciaPenal, medidaAlterna, cesePrision, demandaPension, apremio, demandaDivorcio, convenioDivorcio, unionHecho, demandaMonitoria, amparo, habeas, recursoAdministrativo, demandaContencioso, boletaTransito, desahucio, avisoNoRenovacion, denunciaConsumidor, revocatoriaTributaria, medidasProteccion, poderGeneralisimo, poderEspecial, compraventaVehiculo, declaracionJurada];
+// ---------- Contratos y cartas del despacho ----------
+
+const contratoServicios: FormTemplate = {
+  key: "contrato-servicios-profesionales",
+  kind: "escrito",
+  category: "Contratos",
+  title: "Contrato de servicios profesionales (honorarios)",
+  description: "Entre el despacho y el cliente: qué se encarga, cuánto cuesta y cómo se paga.",
+  fields: [F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, F.abogado, F.carne,
+    { name: "objeto", label: "Servicio que se encarga", type: "textarea", auto: "expediente.titulo", required: true, hint: "Por ejemplo: representar al cliente en el proceso de cobro contra …" },
+    { name: "honorarios", label: "Honorarios pactados", type: "textarea", required: true, hint: "Monto fijo, por hora, porcentaje o según el arancel vigente." },
+    { name: "pago", label: "Forma y fechas de pago", type: "textarea", hint: "Adelanto, cuotas, contra resultado…" },
+    { name: "gastos", label: "Gastos del proceso", type: "textarea", hint: "Timbres, peritajes, copias y otros: quién los asume y cómo se rinden cuentas." },
+    F.lugar, F.fecha],
+  render: (v) => [
+    { t: "titulo", text: "CONTRATO DE SERVICIOS PROFESIONALES DE ABOGACÍA" },
+    { t: "p", text: `Entre nosotros, ${calidades(v)}, en adelante «el cliente»; y Lic./Licda. ${val(v, "abogado")}, abogado(a), carné del Colegio de Abogados número ${val(v, "carne")}, en adelante «el(la) abogado(a)», convenimos en el siguiente contrato de servicios profesionales:` },
+    { t: "ordinales", items: [
+      `Objeto. El cliente encarga al(a la) abogado(a) lo siguiente: ${val(v, "objeto")}.`,
+      `Honorarios. Por sus servicios se pactan los siguientes honorarios: ${val(v, "honorarios")}. Lo no pactado se regirá por el Arancel de Honorarios por Servicios Profesionales de Abogacía y Notariado vigente.`,
+      `Forma de pago. ${val(v, "pago")}.`,
+      `Gastos. ${val(v, "gastos")}. El(la) abogado(a) rendirá cuentas de los gastos con sus comprobantes.`,
+      "Obligaciones del cliente. Entregar la información y los documentos que se le pidan, informar de cualquier notificación o cambio de domicilio, y asistir a las diligencias en que su presencia sea necesaria.",
+      "Obligaciones del(de la) abogado(a). Atender el asunto con diligencia y conforme a la ley y al Código de Deberes Jurídicos, Morales y Éticos del Profesional en Derecho, informar al cliente de los avances y guardar el secreto profesional.",
+      "Resultado. El(la) abogado(a) se obliga a poner su mejor conocimiento y diligencia, pero no garantiza un resultado determinado, que depende de la autoridad que resuelva.",
+      "Terminación. Cualquiera de las partes puede dar por terminado el contrato por escrito; el cliente pagará los honorarios y gastos causados hasta ese momento.",
+    ] },
+    { t: "p", text: `Leído este contrato, lo firmamos en ${val(v, "lugar")}, el ${longDate(v.fecha ?? "")}.` },
+    { t: "firma", lines: [val(v, "cliente"), `Cédula ${val(v, "cedula")}`, "", `Lic./Licda. ${val(v, "abogado")}`, `Carné ${val(v, "carne")}`] },
+  ],
+};
+
+const poderJudicial: FormTemplate = {
+  key: "poder-especial-judicial",
+  kind: "escrito",
+  category: "Poderes",
+  title: "Poder especial judicial (autenticado por abogado)",
+  description: "Mandato para un proceso concreto, firmado por el cliente y autenticado por el(la) abogado(a).",
+  fields: [F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, F.abogado, F.carne,
+    { name: "proceso", label: "Proceso o asunto", type: "textarea", auto: "expediente.titulo", required: true },
+    F.juzgado, F.expediente, F.contraparte,
+    { name: "facultades", label: "Facultades especiales", type: "textarea", hint: "Por ejemplo: conciliar, desistir, recibir dinero, interponer recursos, sustituir el poder. Solo lo que el cliente autorice." },
+    F.lugar, F.fecha],
+  render: (v) => [
+    { t: "titulo", text: "PODER ESPECIAL JUDICIAL" },
+    { t: "p", text: `Yo, ${calidades(v)}, confiero PODER ESPECIAL JUDICIAL a Lic./Licda. ${val(v, "abogado")}, abogado(a), carné del Colegio de Abogados número ${val(v, "carne")}, para que me represente en el siguiente asunto: ${val(v, "proceso")}${v.contraparte?.trim() ? `, contra ${v.contraparte.trim()}` : ""}, ante ${val(v, "juzgado")}${v.expediente?.trim() ? `, expediente ${v.expediente.trim()}` : ""}.` },
+    { t: "p", text: `Además de las facultades generales del mandato judicial, mi apoderado(a) queda facultado(a) especialmente para: ${val(v, "facultades")}.` },
+    { t: "p", text: `${val(v, "lugar")}, ${longDate(v.fecha ?? "")}.` },
+    { t: "firma", lines: [val(v, "cliente"), `Cédula ${val(v, "cedula")}`] },
+    { t: "seccion", text: "AUTENTICACIÓN" },
+    { t: "p", text: `El(la) suscrito(a) abogado(a), Lic./Licda. ${val(v, "abogado")}, carné ${val(v, "carne")}, autentico la firma que antecede, puesta en mi presencia por ${val(v, "cliente")}, a quien identifiqué con la cédula ${val(v, "cedula")}. ${val(v, "lugar")}, ${longDate(v.fecha ?? "")}.` },
+    { t: "firma", lines: [`Lic./Licda. ${val(v, "abogado")}`, `Carné ${val(v, "carne")}`] },
+  ],
+};
+
+const contratoArrendamiento: FormTemplate = {
+  key: "contrato-arrendamiento-vivienda",
+  kind: "escrito",
+  category: "Contratos",
+  title: "Contrato de arrendamiento de vivienda",
+  description: "Ley General de Arrendamientos Urbanos y Suburbanos (Ley 7527).",
+  fields: [{ ...F.cliente, label: "Arrendador(a): nombre" }, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    { name: "arrendatario", label: "Arrendatario(a): nombre y calidades", type: "textarea", required: true },
+    { name: "inmueble", label: "Inmueble: ubicación y número de finca", type: "textarea", required: true },
+    { name: "plazo", label: "Plazo del contrato", type: "text", required: true, hint: "Por ejemplo: tres años a partir del 1 de enero" },
+    { name: "renta", label: "Renta mensual y moneda", type: "text", required: true },
+    { name: "reajuste", label: "Reajuste de la renta", type: "text", hint: "Por ejemplo: anual, según el índice de precios o el porcentaje pactado" },
+    { name: "deposito", label: "Depósito de garantía", type: "text" },
+    F.lugar, F.fecha],
+  render: (v) => [
+    { t: "titulo", text: "CONTRATO DE ARRENDAMIENTO DE VIVIENDA" },
+    { t: "p", text: `Entre ${calidades(v)}, en adelante «la parte arrendadora»; y ${val(v, "arrendatario")}, en adelante «la parte arrendataria», convenimos el siguiente contrato, que se regirá por la Ley General de Arrendamientos Urbanos y Suburbanos y, en lo que no se oponga, por el Código Civil:` },
+    { t: "ordinales", items: [
+      `Inmueble. La parte arrendadora da en arrendamiento a la parte arrendataria el siguiente inmueble, destinado exclusivamente a vivienda: ${val(v, "inmueble")}.`,
+      `Plazo. El contrato tendrá un plazo de ${val(v, "plazo")}.`,
+      `Renta. La renta mensual es de ${val(v, "renta")}, pagadera por adelantado dentro de los primeros cinco días de cada mes.`,
+      `Reajuste. ${val(v, "reajuste")}.`,
+      `Depósito de garantía. ${val(v, "deposito")}. Se devolverá al terminar el contrato, descontando los daños y las sumas adeudadas.`,
+      "Servicios y mantenimiento. La parte arrendataria paga los servicios públicos y conserva el inmueble en buen estado; las reparaciones mayores son de la parte arrendadora.",
+      "Prohibiciones. No se puede subarrendar, ceder el contrato ni cambiar el destino del inmueble sin autorización escrita de la parte arrendadora.",
+      "Terminación. El incumplimiento de cualquier obligación da derecho a la otra parte a pedir la terminación del contrato, conforme a la ley.",
+    ] },
+    { t: "p", text: `Leído el contrato, lo firmamos en ${val(v, "lugar")}, el ${longDate(v.fecha ?? "")}.` },
+    { t: "firma", lines: [`${val(v, "cliente")} (arrendador/a)`, `Cédula ${val(v, "cedula")}`, "", "Arrendatario(a)"] },
+  ],
+};
+
+const cartaCierre: FormTemplate = {
+  key: "carta-cierre-expediente",
+  kind: "escrito",
+  category: "Cartas",
+  title: "Carta de cierre del expediente",
+  description: "Para el cliente al terminar el asunto: qué se hizo, qué se le devuelve y cómo queda su cuenta.",
+  fields: [F.cliente, F.abogado, F.carne,
+    { name: "asunto", label: "Asunto", type: "text", auto: "expediente.titulo", required: true },
+    { name: "numero", label: "Número del expediente", type: "text", auto: "expediente.numero" },
+    { name: "resultado", label: "Resultado y estado final", type: "textarea", required: true },
+    { name: "devueltos", label: "Documentos que se le devuelven", type: "textarea", hint: "Un documento por línea." },
+    { name: "saldo", label: "Estado de cuenta", type: "textarea", hint: "Honorarios y gastos pendientes o saldo a su favor." },
+    F.lugar, F.fecha],
+  render: (v) => [
+    { t: "encabezado", text: `${val(v, "lugar")}, ${longDate(v.fecha ?? "")}` },
+    { t: "p", text: `Señor(a) ${val(v, "cliente")}` },
+    { t: "p", text: `Asunto: cierre de su expediente${v.numero?.trim() ? ` ${v.numero.trim()}` : ""} — ${val(v, "asunto")}` },
+    { t: "p", text: "Estimado(a) cliente:" },
+    { t: "p", text: `Le informo que damos por concluido el asunto que nos encargó. Resultado: ${val(v, "resultado")}.` },
+    ...(lines(v, "devueltos").length ? [{ t: "p", text: "Le devolvemos los siguientes documentos:" } as Block, { t: "ordinales", items: lines(v, "devueltos") } as Block] : []),
+    { t: "p", text: `Estado de cuenta: ${val(v, "saldo")}.` },
+    { t: "p", text: "Conservaremos copia del expediente durante el plazo que exige la ley. Quedamos a sus órdenes para cualquier consulta posterior." },
+    { t: "firma", lines: [`Lic./Licda. ${val(v, "abogado")}`, `Carné ${val(v, "carne")}`] },
+  ],
+};
+
+export const TEMPLATES: FormTemplate[] = [demandaOrdinaria, demandaLaboral, contestacion, recurso, medidaCautelar, desistimiento, medioNotificaciones, denunciaPenal, querella, apelacionSentenciaPenal, medidaAlterna, cesePrision, demandaPension, apremio, demandaDivorcio, convenioDivorcio, unionHecho, demandaMonitoria, amparo, habeas, recursoAdministrativo, demandaContencioso, boletaTransito, desahucio, avisoNoRenovacion, denunciaConsumidor, revocatoriaTributaria, medidasProteccion, poderGeneralisimo, poderEspecial, compraventaVehiculo, declaracionJurada, contratoServicios, poderJudicial, contratoArrendamiento, cartaCierre];
 
 export function getTemplate(key: string): FormTemplate | null {
   return TEMPLATES.find((t) => t.key === key) ?? null;

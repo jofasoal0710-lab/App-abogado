@@ -1469,6 +1469,23 @@ export const videoRooms = pgTable(
 ).enableRLS();
 export type VideoRoom = typeof videoRooms.$inferSelect;
 
+/** Comentarios que el cliente deja durante una cita mientras se le presenta un documento. Los ve la abogada y pasan a la nota de cierre. */
+export const videoComments = pgTable(
+  "video_comments",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    roomId: integer("room_id")
+      .notNull()
+      .references(() => videoRooms.id, { onDelete: "cascade" }),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Qué se presentaba cuando lo escribió (null si nada). */
+    docName: text("doc_name"),
+    page: integer(),
+    body: text().notNull(),
+  },
+  (t) => [index("video_comments_room_idx").on(t.roomId, t.id)],
+).enableRLS();
+
 /** Señales de conexión (ofertas, respuestas y candidatos) que se pasan los dos navegadores. Se borran al terminar la cita. */
 export const videoSignals = pgTable(
   "video_signals",

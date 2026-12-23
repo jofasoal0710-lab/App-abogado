@@ -11,9 +11,10 @@ import { blockedWhere, canShareHere, isAllowedTarget, type ShareScope } from "@/
 import { consentText, formatDuration } from "@/lib/video-core";
 import { presentationSrc, type Presenting } from "@/lib/video-present-core";
 import { formatBytes } from "@/lib/file-types";
-import { CallController } from "./call-controller";
+import { CallController, type View } from "./call-controller";
 import { EndCard, MicMeter, NotesPanel, playBeep, WeakBanner } from "./room-extras";
 import { LeaveGuard } from "./leave-guard";
+import { commentContext, MAX_COMMENT_CHARS } from "@/lib/video-comments-core";
 
 export type VideoRoomProps = {
   roomId: number;
@@ -54,6 +55,67 @@ function nativeFullscreen(el: HTMLElement | null, on: boolean) {
 type PresentDoc = { id: number; name: string; category: string; sizeBytes: number };
 
 /** El documento que se está presentando: lo mismo lo ve la abogada y el cliente. La abogada además lo controla. */
+/** El cliente deja un comentario corto sobre lo que se le muestra; la abogada lo ve en la sala y queda en la nota de cierre. */
+function CommentBox({ ctl }: { ctl: CallController }) {
+  const [text, setText] = useState("");
+  const [state, setState] = useState<{ kind: "idle" | "sending" | "sent" } | { kind: "error"; msg: string }>({ kind: "idle" });
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    setState({ kind: "sending" });
+    const r = await ctl.sendComment(t);
+    if (r.ok) {
+      setText("");
+      setState({ kind: "sent" });
+    } else setState({ kind: "error", msg: r.error });
+  }
+  return (
+    <form onSubmit={(e) => void send(e)} className="mt-3 border-t border-ink-100 pt-3" data-testid="comentario-form">
+      <label htmlFor="comentario-cliente" className="text-sm font-medium text-ink-900">
+        ¿Tiene una duda o un comentario sobre esto?
+      </label>
+      <div className="mt-1 flex gap-2">
+        <input id="comentario-cliente" className="input min-w-0 flex-1" value={text} maxLength={MAX_COMMENT_CHARS} onChange={(e) => { setText(e.target.value); if (state.kind !== "idle") setState({ kind: "idle" }); }} placeholder="Escríbalo aquí" autoComplete="off" data-testid="comentario-texto" />
+        <button type="submit" className="btn-secondary btn-sm tap" disabled={!text.trim() || state.kind === "sending"} data-testid="comentario-enviar">
+          {state.kind === "sending" ? "Enviando…" : "Enviar"}
+        </button>
+      </div>
+      {state.kind === "sent" && (
+        <p className="mt-1 text-xs text-emerald-800" role="status" data-testid="comentario-enviado">
+          Enviado. La abogada lo verá enseguida.
+        </p>
+      )}
+      {state.kind === "error" && (
+        <p className="mt-1 text-xs text-red-700" role="alert">
+          {state.msg}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Lo que el cliente ha comentado en la cita, a la vista de la abogada (queda también en la nota de cierre). */
+function CommentsCard({ comments }: { comments: NonNullable<View["comments"]> }) {
+  return (
+    <section className="mt-3 rounded-2xl border border-brand-200 bg-brand-50 p-3 dark:bg-surface" aria-labelledby="h-comentarios" data-testid="comentarios-cliente">
+      <h3 id="h-comentarios" className="text-sm font-semibold text-ink-900">
+        Comentarios del cliente ({comments.length})
+      </h3>
+      <ul className="mt-2 space-y-2 text-sm">
+        {comments.slice(-5).map((c) => (
+          <li key={c.id} className="rounded-lg bg-surface p-2">
+            <div className="text-xs text-ink-600">
+              {fmtTime(c.at)} · {commentContext({ docName: c.doc, page: c.page })}
+            </div>
+            <div className="text-ink-900">{c.text}</div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: CallController; roomId: number; side: "host" | "guest"; presenting: Presenting; lawyerName: string }) {
   const src = presentationSrc(roomId, presenting, side === "guest" ? ctl.peerId : null);
   const [pageText, setPageText] = useState<string | null>(null);
@@ -122,6 +184,7 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
       ) : (
         <p className="mt-2 text-xs text-ink-500">Solo ves el documento que se te muestra, mientras dure la cita.</p>
       )}
+      {side === "guest" && !expanded && <CommentBox ctl={ctl} />}
     </section>
   );
   // A pantalla completa va en la raíz de la página: así ningún contenedor con animación o recorte la limita.
@@ -824,6 +887,15 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
     wasHere.current = guestHere;
   }, [guestHere, side, snap.phase, sound]);
 
+  // Un comentario nuevo del cliente: pitido corto (si la abogada tiene el sonido activo).
+  const commentCount = snap.view?.comments?.length ?? 0;
+  const seenComments = useRef<number | null>(null);
+  useEffect(() => {
+    if (side !== "host" || snap.phase !== "room") return;
+    if (seenComments.current !== null && commentCount > seenComments.current && sound) playBeep();
+    seenComments.current = commentCount;
+  }, [commentCount, side, snap.phase, sound]);
+
   // Reloj de la pantalla (temporizador de la cita y de la grabación).
   useEffect(() => {
     if (snap.phase !== "room") return;
@@ -1094,6 +1166,8 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
           aria-label="Su cámara"
         />
       </div>
+
+      {side === "host" && view?.comments && view.comments.length > 0 && <CommentsCard comments={view.comments} />}
 
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-ink-100 bg-surface p-3">
         <button type="button" onClick={() => ctl.toggleTrack("audio")} className={`${snap.micOn ? "btn-secondary" : "btn-danger"} inline-flex items-center gap-2`} aria-pressed={!snap.micOn} data-testid="alternar-microfono">

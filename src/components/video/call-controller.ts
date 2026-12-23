@@ -28,6 +28,8 @@ export type View = {
   presenting: Presenting | null;
   /** La abogada está presentando el expediente (pantalla). */
   sharing: boolean;
+  /** Comentarios que dejó el cliente (solo los ve la abogada). */
+  comments?: { id: number; at: string; doc: string | null; page: number | null; text: string }[];
   /** Vista del expediente en vivo (teléfono): qué partes y desde cuándo; null = ninguna. */
   live?: { sections: string[]; since: string } | null;
   consent: ConsentState;
@@ -757,6 +759,13 @@ export class CallController {
       }
     }
   };
+
+  /** El cliente deja un comentario corto sobre lo que se le presenta. */
+  async sendComment(text: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const r = await this.api("comentario", { method: "POST", body: { text } }).catch(() => null);
+    if (!r) return { ok: false, error: "No se pudo enviar. Revise su conexión." };
+    return r.ok ? { ok: true } : { ok: false, error: String(r.data.error ?? "No se pudo enviar.") };
+  }
 
   async leave() {
     this.set({ busy: true });

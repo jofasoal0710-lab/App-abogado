@@ -1,9 +1,9 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gt, gte, inArray, isNull, like, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, or, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/db";
-import { documents, matterNotes, matters, securityEvents, videoConsentLog, videoRecordingParts, videoRecordings, videoRooms, videoSignals, type VideoRoom } from "@/db/schema";
+import { documents, matterNotes, matters, securityEvents, videoComments, videoConsentLog, videoRecordingParts, videoRecordings, videoRooms, videoSignals, type VideoRoom } from "@/db/schema";
 import { getAccessibleMatter } from "./access";
 import { getCurrentUser, type CurrentUser } from "./auth";
 import { can } from "./permissions";
@@ -26,6 +26,7 @@ import {
 } from "./video-core";
 import { clearPresenting, presentingOf } from "./video-present";
 import { PRESENT_HOST_FRESH_MS, presentedLines, type Presenting } from "./video-present-core";
+import { commentLines } from "./video-comments-core";
 import { SHARE_HOST_FRESH_MS } from "./video-screen-core";
 import { clearLive } from "./video-live";
 import { hashRoomToken } from "./video-token";
@@ -203,11 +204,14 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
     .where(and(inArray(securityEvents.kind, ["video_presentacion_iniciada", "video_pantalla_iniciada", "video_vista_iniciada"]), like(securityEvents.detail, `Cita #${room.id} ·%`), gte(securityEvents.at, room.startedAt)))
     .orderBy(asc(securityEvents.at));
   const shown = presentedLines(shownEvents, (d) => d.toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " "));
+  const said = await db.select().from(videoComments).where(eq(videoComments.roomId, room.id)).orderBy(asc(videoComments.id));
+  const saidLines = commentLines(said, (d) => d.toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " "));
   const body =
     `Cita en video con ${room.guestName ?? "el cliente"}: duró ${formatDuration(secs)}. ` +
     (saved > 0
       ? `Se grabó con el consentimiento del cliente (${saved} ${saved === 1 ? "grabación guardada" : "grabaciones guardadas"} en Documentos${stopped?.documentId ? "" : ""}).`
       : "No se grabó.") +
+    (saidLines.length ? `\n\nComentarios del cliente durante la cita:\n${saidLines.map((l) => `- ${l}`).join("\n")}` : "") +
     (shown.length ? `\n\nSe le presentó al cliente:\n${shown.map((l) => `- ${l}`).join("\n")}` : "") +
     (claimed[0].notes?.trim() ? `\n\nNotas de la cita:\n${claimed[0].notes.trim()}` : "");
   await db.insert(matterNotes).values({ matterId: room.matterId, authorId: user.id, body });
@@ -267,8 +271,14 @@ export async function roomView(actor: Actor) {
     if (!hostIsFresh(room, now, PRESENT_HOST_FRESH_MS)) await clearLive(room.id);
     else live = { sections: room.liveView.sections, since: room.liveSince.toISOString() };
   }
+  // Los comentarios del cliente los ve solo la abogada.
+  const comments =
+    actor.side === "host"
+      ? (await db.select().from(videoComments).where(eq(videoComments.roomId, room.id)).orderBy(desc(videoComments.id)).limit(30)).reverse().map((c) => ({ id: c.id, at: c.at.toISOString(), doc: c.docName, page: c.page, text: c.body }))
+      : undefined;
   return {
     status: room.status,
+    comments,
     presenting,
     sharing,
     live,
