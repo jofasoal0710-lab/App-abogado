@@ -3,7 +3,8 @@ import nodemailer from "nodemailer";
 import type { ReminderConfig } from "./config";
 import { describeMailError as describeError } from "./logic";
 
-export type Mail = { to: string; subject: string; text: string; html: string };
+export type MailAttachment = { filename: string; content: Buffer; contentType: string };
+export type Mail = { to: string; subject: string; text: string; html: string; attachments?: MailAttachment[] };
 
 export function createTransport(c: ReminderConfig) {
   return nodemailer.createTransport({

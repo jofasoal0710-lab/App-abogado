@@ -1,3 +1,4 @@
+import { restoreTestAlert } from "@/lib/backup-alert";
 import { ephemeralStorageWarning } from "@/lib/storage-warning";
 import { TiltEffect } from "@/components/tilt-effect";
 import { AssistantChat } from "@/components/assistant-chat";
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // El recorrido de bienvenida se ofrece solo una vez (la primera visita al panel).
   const [seen] = await db.select({ tours: users.toursSeen }).from(users).where(eq(users.id, user.id));
   const autoTour = seen && !seen.tours.includes("bienvenida") ? "bienvenida" : null;
+  const restoreAlert = can(user, "equipo.gestionar") ? await restoreTestAlert().catch(() => null) : null;
 
   const groups: NavGroup[] = [
     { title: null, items: [{ href: "/", label: "Panel", icon: "panel" }] },
@@ -115,6 +117,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {process.env.APP_ENV_LABEL && (
           <div role="status" data-testid="aviso-entorno" className="border-b border-amber-200 bg-amber-100 px-4 py-1.5 text-center text-xs font-semibold text-amber-900">
             Entorno de {process.env.APP_ENV_LABEL.slice(0, 40)}: los datos no son reales.
+          </div>
+        )}
+        {restoreAlert && (
+          <div role="alert" data-testid="aviso-restauracion" className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-center text-xs font-semibold text-red-800">
+            <a href="/seguridad/respaldos" className="underline">{restoreAlert}</a>
           </div>
         )}
         {can(user, "seguridad.ver") && ephemeralStorageWarning() && (

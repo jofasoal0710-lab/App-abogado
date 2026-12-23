@@ -2,7 +2,7 @@
 
 import { pickHourlyRate } from "@/lib/rates";
 import { clientRateOf } from "@/lib/rates-db";
-import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { clients, events, matters, timeEntries, videoRecordings, videoRooms, type VideoRoom } from "@/db/schema";
@@ -12,7 +12,11 @@ import { config } from "@/lib/config";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { decryptSecret, encryptSecret } from "@/lib/mfa";
 import { can } from "@/lib/permissions";
-import { getReminderConfig } from "@/lib/reminders/config";
+import { getReminderConfig, isSmtpConfigured } from "@/lib/reminders/config";
+import { escapeHtml } from "@/lib/reminders/logic";
+import { describeMailError, sendMail } from "@/lib/reminders/mailer";
+import { loadRoomReport, roomReportPdf } from "@/lib/video-report";
+import { roomReportFilename } from "@/lib/video-report-core";
 import { logSecurityEvent, requestMeta } from "@/lib/security-log";
 import { endRoom } from "@/lib/video";
 import { callMinutes, callWindow, formatWhen, inviteText, reminderText, summaryText, waLink, type InviteInput } from "@/lib/video-sched";
@@ -53,11 +57,11 @@ function parseWhen(value: string): Date | null | undefined {
 }
 
 /** Cliente del expediente: nombre para saludar (solo personas físicas: el primer nombre) y teléfono para el WhatsApp. */
-async function guestOf(matterId: number): Promise<{ greet: string | null; phone: string | null; name: string | null }> {
-  const [row] = await db.select({ name: clients.name, type: clients.type, phone: clients.phone }).from(matters).innerJoin(clients, eq(clients.id, matters.clientId)).where(eq(matters.id, matterId)).limit(1);
-  if (!row) return { greet: null, phone: null, name: null };
+async function guestOf(matterId: number): Promise<{ greet: string | null; phone: string | null; name: string | null; email: string | null }> {
+  const [row] = await db.select({ name: clients.name, type: clients.type, phone: clients.phone, email: clients.email }).from(matters).innerJoin(clients, eq(clients.id, matters.clientId)).where(eq(matters.id, matterId)).limit(1);
+  if (!row) return { greet: null, phone: null, name: null, email: null };
   const first = row.type === "persona" ? row.name.trim().split(/\s+/)[0] : "";
-  return { greet: first || null, phone: row.phone, name: row.name };
+  return { greet: first || null, phone: row.phone, name: row.name, email: row.email?.trim() || null };
 }
 
 /** Todo lo que la abogada necesita para invitar: el texto, el WhatsApp y el enlace. */
@@ -309,6 +313,11 @@ export type EndSummary = {
   hasPhone: boolean;
   logged: boolean;
   description: string;
+  /** Correo del cliente (null si no tiene) y si el servidor puede enviar correos. */
+  clientEmail: string | null;
+  mailReady: boolean;
+  /** Cuándo se le mandó el resumen por correo (ISO) o null. */
+  sentAt: string | null;
 };
 
 /** Lo que se ofrece al terminar la cita: registrar las horas y un resumen para el cliente a partir de las notas. */
@@ -319,7 +328,7 @@ export async function endSummaryAction(roomId: number): Promise<EndSummary | nul
   const minutes = Math.max(1, Math.round((room.endedAt.getTime() - room.startedAt.getTime()) / 60_000));
   const g = await guestOf(room.matterId);
   const summary = summaryText({ guest: g.greet, lawyer: h.user.name, firm: config.firmName, when: room.startedAt, notes: room.notes ?? "" });
-  return { minutes, matterId: room.matterId, matterNumber: h.matter.number, summary, waHref: waLink(summary, g.phone), hasPhone: !!g.phone, logged: !!room.timeEntryId, description: `Cita en video con ${room.guestName ?? g.name ?? "el cliente"}` };
+  return { minutes, matterId: room.matterId, matterNumber: h.matter.number, summary, waHref: waLink(summary, g.phone), hasPhone: !!g.phone, logged: !!room.timeEntryId, description: `Cita en video con ${room.guestName ?? g.name ?? "el cliente"}`, clientEmail: g.email, mailReady: isSmtpConfigured(getReminderConfig()), sentAt: room.summarySentAt?.toISOString() ?? null };
 }
 
 /** Registra los minutos de la cita como horas del expediente (una sola vez por cita). */
@@ -343,7 +352,56 @@ export async function logRoomHoursAction(roomId: number, minutes: number, descri
   }
   const { ip } = await requestMeta();
   await logSecurityEvent("video_horas_registradas", { actorId: h.user.id, ip, detail: `Cita #${roomId} · expediente ${h.matter.number} · ${mins} min` });
-  revalidatePath("/horas");
-  revalidatePath(`/expedientes/${room.matterId}`);
+  // Sin revalidatePath: refrescaría esta pantalla y la tarjeta de cierre desaparecería («Esta cita ya terminó»).
+  // /horas y el expediente se consultan en cada visita (no hay caché de páginas dinámicas).
   return { ok: "Horas registradas." };
+}
+
+
+const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
+
+/**
+ * Manda al cliente el resumen de la cita (con el PDF adjunto) al correo que tiene en su ficha. Solo a ese correo, solo si
+ * hay SMTP y la cita terminó. El texto va como lo dejó la abogada; nunca lleva notas internas ni otros datos del expediente.
+ */
+export async function emailSummaryAction(roomId: number, summary: string): Promise<{ ok?: string; error?: string }> {
+  const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
+  const h = room ? await host(room.matterId) : null;
+  if (!room || !h || room.status !== "finalizada") return { error: DENIED };
+  const c = getReminderConfig();
+  if (!isSmtpConfigured(c)) return { error: "El servidor todavía no tiene correo configurado. Descargue el PDF o use WhatsApp." };
+  const g = await guestOf(room.matterId);
+  if (!g.email || !EMAIL_RE.test(g.email)) return { error: "El cliente no tiene un correo válido en su ficha." };
+  const text = String(summary ?? "").trim().slice(0, 6000);
+  if (text.length < 10) return { error: "Escriba el resumen antes de enviarlo." };
+  // Un solo envío por minuto: evita dobles clics y reenvíos por error.
+  const claimed = await db
+    .update(videoRooms)
+    .set({ summarySentAt: new Date() })
+    .where(and(eq(videoRooms.id, roomId), sql`(${videoRooms.summarySentAt} is null or ${videoRooms.summarySentAt} < now() - interval '60 seconds')`))
+    .returning({ id: videoRooms.id });
+  if (!claimed[0]) return { error: "El resumen ya se envió hace un momento." };
+  const data = await loadRoomReport(room, h.user.name, text);
+  if (!data) {
+    await db.update(videoRooms).set({ summarySentAt: room.summarySentAt }).where(eq(videoRooms.id, roomId));
+    return { error: DENIED };
+  }
+  const pdf = await roomReportPdf(data);
+  try {
+    await sendMail(c, {
+      to: g.email,
+      subject: `${c.firmName}: resumen de su cita`,
+      text: `${text}\n\nAdjuntamos el resumen en PDF.`,
+      html: `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p><p>Adjuntamos el resumen en PDF.</p>`,
+      attachments: [{ filename: roomReportFilename(h.matter.number, data.startedAt), content: pdf, contentType: "application/pdf" }],
+    });
+  } catch (err) {
+    await db.update(videoRooms).set({ summarySentAt: room.summarySentAt }).where(eq(videoRooms.id, roomId));
+    console.error("[citas] No se pudo enviar el resumen:", describeMailError(err, c));
+    return { error: "No se pudo enviar el correo. Revise la configuración del correo o use el PDF." };
+  }
+  const { ip } = await requestMeta();
+  await logSecurityEvent("video_resumen_enviado", { actorId: h.user.id, ip, detail: `Cita #${roomId} · expediente ${h.matter.number}` });
+  // Sin revalidatePath: refrescaría esta pantalla y la tarjeta de cierre (con lo que la abogada acaba de escribir) se perdería.
+  return { ok: `Resumen enviado a ${g.email}.` };
 }

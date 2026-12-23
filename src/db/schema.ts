@@ -1121,6 +1121,22 @@ export const backupRuns = pgTable(
   (t) => [index("backup_runs_at_idx").on(t.at)],
 ).enableRLS();
 
+/** Restauraciones de prueba de la última copia (sobre un esquema temporal que se descarta: no toca los datos reales). */
+export const backupRestoreTests = pgTable(
+  "backup_restore_tests",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    storageKey: text("storage_key"),
+    ok: boolean().notNull(),
+    tables: integer(),
+    rows: integer(),
+    ms: integer(),
+    error: text(),
+  },
+  (t) => [index("backup_restore_tests_at_idx").on(t.at)],
+).enableRLS();
+
 /**
  * Cronómetro de horas en marcha (uno por persona como mucho). `startedAt` null = en pausa; lo ya medido
  * en tramos anteriores se guarda en `accumulatedSeconds`. Al detenerlo se convierte en una entrada de horas.
@@ -1459,6 +1475,8 @@ export const videoRooms = pgTable(
     notes: text(),
     /** La abogada pidió silenciar el micrófono del cliente (el navegador del cliente lo aplica una vez). */
     muteGuestAt: timestamp("mute_guest_at", { withTimezone: true }),
+    /** Cuándo se le mandó al cliente el resumen de la cita por correo (null = no se ha mandado). */
+    summarySentAt: timestamp("summary_sent_at", { withTimezone: true }),
     /** Horas registradas desde esta cita (para no registrarlas dos veces). */
     timeEntryId: integer("time_entry_id").references(() => timeEntries.id, { onDelete: "set null" }),
     startedAt: timestamp("started_at", { withTimezone: true }),

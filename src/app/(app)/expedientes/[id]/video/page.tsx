@@ -121,6 +121,16 @@ export default async function VideoCitasPage({ params }: { params: Promise<{ id:
                             </ConfirmButton>
                           </form>
                         )}
+                        {r.status === "finalizada" && r.summarySentAt && (
+                          <div className="mb-1 text-xs text-emerald-800" data-testid={`resumen-enviado-${r.id}`}>
+                            Resumen enviado por correo el {formatDateTime(r.summarySentAt)}
+                          </div>
+                        )}
+                        {r.status === "finalizada" && r.startedAt && (
+                          <a href={`/api/resumen-cita/${r.id}`} className="btn-secondary btn-sm mr-1 inline-block" data-testid={`resumen-pdf-${r.id}`}>
+                            Resumen PDF
+                          </a>
+                        )}
                         {r.status === "abierta" && (
                           <div className="flex flex-wrap items-center justify-end gap-1">
                             {/* <a> y no <Link>: la política de permisos (cámara) es del documento, y solo una carga completa recibe la de la sala. */}

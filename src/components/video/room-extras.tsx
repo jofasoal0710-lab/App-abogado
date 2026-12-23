@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/icons";
-import { endSummaryAction, logRoomHoursAction, saveRoomNotesAction, type EndSummary } from "@/app/(app)/expedientes/[id]/video/actions";
+import { emailSummaryAction, endSummaryAction, logRoomHoursAction, saveRoomNotesAction, type EndSummary } from "@/app/(app)/expedientes/[id]/video/actions";
 import { copyText } from "@/lib/clipboard";
 
 /** Barra que se mueve con la voz: sirve para comprobar que el micrófono capta sonido antes de entrar. No usa estado de React (se anima sola). */
@@ -135,6 +135,8 @@ export function EndCard({ roomId, backHref }: { roomId: number; backHref?: strin
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
+  const [mailStep, setMailStep] = useState<"idle" | "confirm">("idle");
+  const [mailMsg, setMailMsg] = useState<{ ok?: string; error?: string } | null>(null);
   useEffect(() => {
     let alive = true;
     void endSummaryAction(roomId).then((d) => {
@@ -214,6 +216,47 @@ export function EndCard({ roomId, backHref }: { roomId: number; backHref?: strin
           <a className="btn-secondary btn-sm inline-flex items-center gap-1.5" href={waHref} target="_blank" rel="noopener noreferrer" data-testid="resumen-whatsapp">
             <Icon name="enviar" className="h-4 w-4" /> {data.hasPhone ? "Enviar por WhatsApp al cliente" : "Enviar por WhatsApp"}
           </a>
+        </div>
+        <div className="mt-3 border-t border-ink-100 pt-3" data-testid="enviar-resumen">
+          <div className="flex flex-wrap items-center gap-2">
+            <form method="post" action={`/api/resumen-cita/${roomId}`} target="_blank">
+              <input type="hidden" name="summary" value={summary} />
+              <button className="btn-secondary btn-sm inline-flex items-center gap-1.5" data-testid="descargar-pdf">
+                <Icon name="documentos" className="h-4 w-4" /> Descargar PDF
+              </button>
+            </form>
+            {data.clientEmail && data.mailReady && mailStep === "idle" && !mailMsg?.ok && (
+              <button type="button" className="btn-secondary btn-sm inline-flex items-center gap-1.5" onClick={() => { setMailMsg(null); setMailStep("confirm"); }} data-testid="enviar-correo">
+                <Icon name="enviar" className="h-4 w-4" /> Enviar por correo
+              </button>
+            )}
+          </div>
+          {mailStep === "confirm" && !mailMsg?.ok && (
+            <div className="mt-2 rounded-md border border-brand-200 bg-brand-50 p-3 text-sm dark:bg-surface" role="group" aria-label="Confirmar el envío" data-testid="confirmar-correo">
+              <p>Se enviará el resumen, con el PDF adjunto, a <strong>{data.clientEmail}</strong>. ¿Enviar?</p>
+              <div className="mt-2 flex gap-2">
+                <button type="button" className="btn-primary btn-sm" disabled={pending} data-testid="confirmar-envio" onClick={() => start(async () => { const r = await emailSummaryAction(roomId, summary); setMailMsg(r); if (r.ok) setMailStep("idle"); })}>
+                  {pending ? "Enviando…" : "Sí, enviar"}
+                </button>
+                <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => setMailStep("idle")}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+          {mailMsg?.ok && (
+            <p className="mt-2 text-sm text-emerald-800" role="status" data-testid="correo-enviado">
+              ✓ {mailMsg.ok}
+            </p>
+          )}
+          {mailMsg?.error && (
+            <p className="mt-2 text-sm text-red-700" role="alert">
+              {mailMsg.error}
+            </p>
+          )}
+          {!mailMsg?.ok && data.sentAt && <p className="mt-2 text-xs text-ink-600" data-testid="ya-enviado">Ya se envió por correo el {new Date(data.sentAt).toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" })}.</p>}
+          {!data.clientEmail && <p className="mt-2 text-xs text-ink-600" data-testid="sin-correo">El cliente no tiene correo en su ficha: descargue el PDF o use WhatsApp.</p>}
+          {data.clientEmail && !data.mailReady && <p className="mt-2 text-xs text-ink-600" data-testid="sin-smtp">El servidor aún no tiene el correo configurado: descargue el PDF o use WhatsApp.</p>}
         </div>
       </section>
       {backHref && (

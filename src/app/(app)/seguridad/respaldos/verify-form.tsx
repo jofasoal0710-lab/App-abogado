@@ -10,7 +10,7 @@ export function VerifyForm({ keys }: { keys: string[] }) {
   return (
     <section className="card card-pad mb-6" data-testid="verificar-respaldo">
       <h2 className="mb-1 font-serif text-lg font-semibold">Comprobar una copia</h2>
-      <p className="mb-3 text-sm text-ink-600">Abre la copia y revisa que está completa y es de esta versión de la app. No toca la base de datos. Para una restauración de prueba completa, usa una base vacía (ver la guía de despliegue).</p>
+      <p className="mb-3 text-sm text-ink-600">Abre la copia y revisa que está completa y es de esta versión de la app. No toca la base de datos. La restauración de prueba completa se hace arriba, en un espacio temporal.</p>
       <form action={action} className="flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">
           <label className="label" htmlFor="verify-key">Copia</label>

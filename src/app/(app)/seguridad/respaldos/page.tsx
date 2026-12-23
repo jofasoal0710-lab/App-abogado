@@ -5,12 +5,12 @@ import { desc } from "drizzle-orm";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/db";
-import { backupRuns } from "@/db/schema";
+import { backupRestoreTests, backupRuns } from "@/db/schema";
 import { requirePermission } from "@/lib/auth";
 import { backupKeep, listBackupObjects } from "@/lib/backup";
 import { appLocale } from "@/lib/locale";
 import { storageDriver } from "@/lib/storage";
-import { backupNowAction } from "./actions";
+import { backupNowAction, restoreTestAction } from "./actions";
 import { VerifyForm } from "./verify-form";
 
 export const metadata: Metadata = { title: "Copias de seguridad" };
@@ -18,6 +18,9 @@ export const metadata: Metadata = { title: "Copias de seguridad" };
 export default async function BackupsPage() {
   await requirePermission("equipo.gestionar");
   const runs = await db.select().from(backupRuns).orderBy(desc(backupRuns.at)).limit(20);
+  const tests = await db.select().from(backupRestoreTests).orderBy(desc(backupRestoreTests.at)).limit(8);
+  const lastTest = tests[0];
+  const testStale = !lastTest || !lastTest.ok || olderThan(lastTest.at, 10 * 86_400_000);
   const keys = (await listBackupObjects().catch(() => [] as string[])).reverse();
   const lastOk = runs.find((r) => r.ok);
   const stale = !lastOk || olderThan(lastOk.at, 48 * 3600_000);
@@ -49,6 +52,34 @@ export default async function BackupsPage() {
           <p className="mt-2">Restaurar: <code className="text-xs">npm run db:restore -- fichero.json.gz</code> (ver la guía de despliegue).</p>
         </section>
       </div>
+      <section className="card card-pad mb-6" aria-labelledby="h-prueba" data-testid="restauracion-prueba">
+        <h2 id="h-prueba" className="mb-1 font-serif text-lg font-semibold">Restauración de prueba</h2>
+        <p className="text-sm text-ink-700">
+          Una vez a la semana la app restaura sola la última copia en un espacio temporal y comprueba que cada tabla quedó completa. No toca los datos reales y, si falla, avisa por correo a los administradores.
+        </p>
+        <div className={`mt-3 rounded-md border px-3 py-2 text-sm ${testStale ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} role="status" data-testid="estado-restauracion">
+          {!lastTest
+            ? "Todavía no se ha probado ninguna restauración."
+            : lastTest.ok
+              ? `Última prueba correcta: ${fmt(lastTest.at)} (${lastTest.tables} tablas, ${lastTest.rows} filas).${testStale ? " Ya pasaron más de 10 días: haz una prueba." : ""}`
+              : `La última prueba FALLÓ el ${fmt(lastTest.at)}: ${lastTest.error ?? "motivo desconocido"}`}
+        </div>
+        <div className="mt-3">
+          <ActionForm action={restoreTestAction}>
+            <SubmitButton pendingText="Probando…">Probar la restauración ahora</SubmitButton>
+          </ActionForm>
+        </div>
+        {tests.length > 1 && (
+          <ul className="mt-3 divide-y divide-ink-100 text-xs text-ink-600">
+            {tests.slice(1).map((t) => (
+              <li key={t.id} className="flex flex-wrap justify-between gap-2 py-1">
+                <span>{fmt(t.at)}</span>
+                <span>{t.ok ? `Correcta · ${t.rows} filas` : `Falló: ${t.error ?? ""}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <VerifyForm keys={keys} />
       <section className="card mb-6">
         <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Copias disponibles ({keys.length})</h2>

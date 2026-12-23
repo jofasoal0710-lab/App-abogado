@@ -74,6 +74,7 @@ export async function runMaintenance(): Promise<{ orphanUploads: OrphanCleanup; 
   // Conservación (Ley 8968: lo justo): registro de cambios un año, historial de copias 90 días.
   await db.execute(sql`delete from data_audit where at < now() - interval '365 days'`);
   await db.execute(sql`delete from backup_runs where at < now() - interval '90 days'`);
+  await db.execute(sql`delete from backup_restore_tests where at < now() - interval '365 days'`);
   await purgeDiscardedIntake();
   await purgeTrashedFiles().catch((err) => console.error("[papelera] no se pudo limpiar:", err));
   // Copia de seguridad diaria (SEC-001). Un fallo queda en backup_runs y se ve en /seguridad/respaldos.
@@ -87,6 +88,14 @@ export async function runMaintenance(): Promise<{ orphanUploads: OrphanCleanup; 
     }
   } catch (err) {
     console.error("[respaldo] error:", err);
+  }
+  // Una vez a la semana se restaura la última copia en un esquema temporal (no toca los datos reales).
+  try {
+    const { runWeeklyRestoreTest } = await import("./backup");
+    const t = await runWeeklyRestoreTest();
+    if (t) console.log(`[respaldo] restauración de prueba: ${t.ok ? `correcta (${t.rows} filas, ${t.ms} ms)` : "FALLÓ"}`);
+  } catch (err) {
+    console.error("[respaldo] error en la restauración de prueba:", err);
   }
   return { orphanUploads, backup };
 }
