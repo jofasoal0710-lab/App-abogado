@@ -13,6 +13,7 @@ import { presentationSrc, type Presenting } from "@/lib/video-present-core";
 import { formatBytes } from "@/lib/file-types";
 import { CallController } from "./call-controller";
 import { EndCard, MicMeter, NotesPanel, playBeep, WeakBanner } from "./room-extras";
+import { LeaveGuard } from "./leave-guard";
 
 export type VideoRoomProps = {
   roomId: number;
@@ -25,6 +26,8 @@ export type VideoRoomProps = {
   initialNotes?: string;
   /** Adónde vuelve el abogado al terminar. */
   endHref?: string;
+  /** El expediente de la cita: desde la sala se abre en otra pestaña sin dejar la llamada. */
+  matterHref?: string;
 };
 
 const NARROW = "(max-width: 767px)";
@@ -713,6 +716,39 @@ function SharePanel({ ctl, sharing, remoteVer, onClose }: { ctl: CallController;
             </button>
           </div>
         )}
+        {scope && !blocked && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Moverse por el expediente">
+            <button
+              type="button"
+              className="btn-secondary btn-sm tap"
+              onClick={() => {
+                try {
+                  frameRef.current?.contentWindow?.history.back();
+                } catch {
+                  /* el marco aún no cargó */
+                }
+              }}
+              data-testid="expediente-atras"
+            >
+              ← Atrás
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm tap"
+              onClick={() => {
+                // Se reemplaza la pantalla del marco (no se suma otra al historial del navegador); si no se puede, se rehace el marco.
+                try {
+                  frameRef.current?.contentWindow?.location.replace(`/expedientes/${scope.matterId}?embed=1`);
+                } catch {
+                  setReload((n) => n + 1);
+                }
+              }}
+              data-testid="expediente-inicio"
+            >
+              Volver al expediente
+            </button>
+          </div>
+        )}
         <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-ink-200 bg-white" data-testid="escenario">
           {scope && !blocked && <iframe key={reload} ref={frameRef} title="Expediente que se presenta" src={`/expedientes/${scope.matterId}?embed=1`} className="h-full w-full bg-white" data-testid="marco-expediente" />}
           {scope && blocked && <iframe key={`b${reload}`} ref={frameRef} title="Pantalla en pausa" src="about:blank" className="hidden" />}
@@ -735,7 +771,7 @@ function SharePanel({ ctl, sharing, remoteVer, onClose }: { ctl: CallController;
 
 type Mirada = "ambos" | "cliente" | "yo";
 
-export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref, initialNotes = "" }: VideoRoomProps) {
+export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, endHref, matterHref, initialNotes = "" }: VideoRoomProps) {
   const [ctl] = useState(() => new CallController(roomId, side, endHref));
   const snap = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot, ctl.getSnapshot);
   const [name, setName] = useState("");
@@ -916,6 +952,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
 
   return (
     <div className={`mx-auto ${view?.presenting || view?.live || shareOpen ? "max-w-5xl" : "max-w-3xl"}`} data-testid="cita-sala" data-presenting={view?.presenting ? "si" : "no"} data-conn={conn} data-consent={consent} data-recording={view?.recording ? "si" : "no"} data-other={otherHere ? "si" : "no"}>
+      <LeaveGuard active={phase === "room"} onHangUp={() => ctl.leave()} otherName={side === "host" ? (view?.guestName ?? "el cliente") : lawyerName} fallbackHref={side === "host" ? (endHref ?? "/") : "/cita"} />
       {/* Aviso permanente mientras se graba */}
       {recording && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-700 px-4 py-2 text-white" role="status" aria-live="polite" data-testid="aviso-grabando">
@@ -1167,6 +1204,12 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
             <Icon name={sound ? "sonido" : "sonido-off"} className="h-4 w-4" />
             {sound ? "Aviso sonoro" : "Sin aviso sonoro"}
           </button>
+        )}
+        {side === "host" && matterHref && (
+          <a href={matterHref} target="_blank" rel="noopener" className="btn-secondary inline-flex items-center gap-2" data-testid="abrir-expediente" title="Se abre en otra pestaña: la llamada sigue">
+            <Icon name="presentar" className="h-4 w-4" />
+            Abrir el expediente
+          </a>
         )}
         {side === "host" ? (
           <button

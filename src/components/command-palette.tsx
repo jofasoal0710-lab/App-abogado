@@ -1,5 +1,6 @@
 "use client";
 
+import { navigateGuarded } from "@/lib/call-guard";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
@@ -69,7 +70,7 @@ export function CommandPalette() {
   const go = (h: Hit) => {
     ref.current?.close();
     setQ("");
-    router.push(h.href);
+    navigateGuarded(router, h.href);
   };
 
   // Resultados agrupados, conservando el orden.

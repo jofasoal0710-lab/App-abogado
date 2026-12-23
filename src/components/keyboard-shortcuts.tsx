@@ -1,5 +1,6 @@
 "use client";
 
+import { navigateGuarded } from "@/lib/call-guard";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { GO_KEYS, NEW_KEYS, isTypingTarget } from "@/lib/shortcuts-core";
@@ -37,13 +38,13 @@ export function KeyboardShortcuts() {
           const go = GO_KEYS[k];
           if (go) {
             e.preventDefault();
-            router.push(go.href);
+            navigateGuarded(router, go.href);
           }
         } else {
           const hit = quickAddItems(window.location.pathname).find((it) => NEW_KEYS[it.testid] === k);
           if (hit) {
             e.preventDefault();
-            router.push(hit.href);
+            navigateGuarded(router, hit.href);
           }
         }
         return;

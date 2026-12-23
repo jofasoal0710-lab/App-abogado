@@ -35,7 +35,7 @@ export default async function VideoRoomPage({ params }: { params: Promise<{ id: 
           Esta cita ya terminó. <Link className="link" href={back}>Ver las citas del expediente</Link>.
         </div>
       ) : (
-        <VideoRoom roomId={room.id} side="host" title={room.title} firm={config.firmName} lawyerName={user.name} matterLabel={`${matter.number} · ${matter.title}`} endHref={back} initialNotes={room.notes ?? ""} />
+        <VideoRoom roomId={room.id} side="host" title={room.title} firm={config.firmName} lawyerName={user.name} matterLabel={`${matter.number} · ${matter.title}`} endHref={back} matterHref={`/expedientes/${matter.id}`} initialNotes={room.notes ?? ""} />
       )}
     </>
   );

@@ -32,3 +32,25 @@ export function presentationSrc(roomId: number, p: Presenting, peer: string | nu
   const hash = p.kind === "pdf" ? `#page=${p.page}&toolbar=0&navpanes=0` : "";
   return `/api/video/${roomId}/presentacion?${q}${hash}`;
 }
+
+/** Un aviso del registro de seguridad sobre lo que se mostró en una cita. */
+export type PresentedEvent = { at: Date; kind: string; detail: string | null };
+
+/**
+ * Líneas para la nota de cierre de la cita: qué se le mostró al cliente y a qué hora. Sale del registro que ya se
+ * lleva al presentar, así que queda constancia en el expediente aunque la cita no se haya grabado.
+ */
+export function presentedLines(events: PresentedEvent[], time: (d: Date) => string): string[] {
+  const out: string[] = [];
+  for (const e of events) {
+    if (e.kind === "video_presentacion_iniciada") {
+      const m = /«([^»]+)»/.exec(e.detail ?? "");
+      out.push(`${time(e.at)} · documento «${m?.[1] ?? "sin nombre"}»`);
+    } else if (e.kind === "video_pantalla_iniciada") out.push(`${time(e.at)} · el expediente (pantalla)`);
+    else if (e.kind === "video_vista_iniciada") {
+      const m = /partes: ([^·]+)/.exec(e.detail ?? "");
+      out.push(`${time(e.at)} · vista del expediente${m ? ` (${m[1].trim()})` : ""}`);
+    }
+  }
+  return out;
+}

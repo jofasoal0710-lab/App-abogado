@@ -17,8 +17,10 @@ import {
   type ConsentState,
   type IceServer,
 } from "@/lib/video-core";
-import type { Presenting } from "@/lib/video-present-core";
-import type { LiveContent, LiveSpec } from "@/lib/video-live-core";
+import { presentationSrc, type Presenting } from "@/lib/video-present-core";
+import { LIVE_SECTION_LABELS, type LiveContent, type LiveSection, type LiveSpec } from "@/lib/video-live-core";
+import { REC_H, REC_W, fitRect, presentationCaption, recordingLayout, type Rect } from "@/lib/video-record-layout";
+import { PresentRenderer, type Drawn } from "./present-render";
 import { canShareHere, type ShareScope } from "@/lib/video-screen-core";
 
 export type View = {
@@ -758,7 +760,10 @@ export class CallController {
 
   async leave() {
     this.set({ busy: true });
+    const recording = this.side === "host" && (!!this.rec || !!this.snap.view?.recording);
     await this.haltAndWait();
+    // Si la abogada cuelga mientras se graba, la grabación se cierra y se guarda en el expediente en ese momento (no queda a medias).
+    if (recording) await this.api("consentimiento", { body: { accion: "detener" } }).catch(() => {});
     await this.api("salir", { method: "POST", body: {} }).catch(() => {});
     this.finish("left");
     this.set({ busy: false });
@@ -860,13 +865,15 @@ export class CallController {
     r.cleanup();
   }
 
-  /** Une la imagen del cliente (izquierda) y la propia (derecha) en un solo video, dibujándolas en un lienzo. */
+  /**
+   * Une en un solo video lo que ocurre en la cita: la imagen del cliente, la propia y, si se está presentando algo
+   * (un documento, el expediente o una vista del expediente), eso mismo en grande. Así la grabación deja constancia de
+   * qué se mostró y de que las dos personas estaban en la cita.
+   */
   private composeVideo(remote: MediaStream): { stream: MediaStream; stop: () => void } {
-    const W = 1280;
-    const H = 540;
     const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = REC_W;
+    canvas.height = REC_H;
     const g = canvas.getContext("2d")!;
     const mk = (tracks: MediaStreamTrack[]) => {
       const v = document.createElement("video");
@@ -878,26 +885,82 @@ export class CallController {
     };
     const rv = mk(remote.getVideoTracks());
     const lv = mk(this.localStream?.getVideoTracks() ?? []);
-    const draw = (v: HTMLVideoElement, x: number, label: string) => {
-      const tw = W / 2;
-      g.fillStyle = "#0b1220";
-      g.fillRect(x, 0, tw, H);
-      if (v.videoWidth > 0 && v.videoHeight > 0) {
-        const k = Math.min(tw / v.videoWidth, H / v.videoHeight);
-        const w = v.videoWidth * k;
-        const h = v.videoHeight * k;
-        g.drawImage(v, x + (tw - w) / 2, (H - h) / 2, w, h);
-      }
-      g.font = "600 22px sans-serif";
-      g.fillStyle = "rgba(0,0,0,.55)";
-      g.fillRect(x + 12, H - 44, g.measureText(label).width + 20, 32);
+    let sv: HTMLVideoElement | null = null; // la pantalla del expediente, cuando se presenta
+    let svTrack: MediaStreamTrack | null = null;
+    const docs = new PresentRenderer();
+    let liveCard: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+    const label = (text: string, x: number, y: number, size = 20) => {
+      g.font = `600 ${size}px sans-serif`;
+      g.fillStyle = "rgba(0,0,0,.6)";
+      g.fillRect(x, y, g.measureText(text).width + 20, size + 14);
       g.fillStyle = "#fff";
-      g.fillText(label, x + 22, H - 20);
+      g.fillText(text, x + 10, y + size + 2);
+    };
+    const drawVideo = (v: HTMLVideoElement, box: Rect, text: string) => {
+      g.fillStyle = "#0b1220";
+      g.fillRect(box.x, box.y, box.w, box.h);
+      if (v.videoWidth > 0 && v.videoHeight > 0) {
+        const r = fitRect(v.videoWidth, v.videoHeight, box);
+        g.drawImage(v, r.x, r.y, r.w, r.h);
+      }
+      label(text, box.x + 10, box.y + box.h - 44, 18);
+    };
+    /** Lo que se presenta ahora mismo, como imagen que se puede dibujar (o null si no hay nada o aún no está lista). */
+    const presented = (): { img: Drawn; text: string } | null => {
+      const view = this.snap.view;
+      if (this.shareTrack) {
+        if (svTrack !== this.shareTrack) {
+          svTrack = this.shareTrack;
+          if (sv) sv.srcObject = null;
+          sv = mk([this.shareTrack]);
+        }
+        if (sv && sv.videoWidth > 0) return { img: { src: sv, w: sv.videoWidth, h: sv.videoHeight }, text: presentationCaption({ kind: "expediente" }) };
+        return null;
+      }
+      svTrack = null;
+      const p = view?.presenting;
+      if (p) {
+        docs.want(presentationSrc(this.roomId, p, null), `${p.documentId}:${p.since}`, p.kind, p.page);
+        const d = docs.current();
+        return d ? { img: d, text: presentationCaption({ kind: "documento", name: p.name, page: p.page, isPdf: p.kind === "pdf" }) } : null;
+      }
+      if (view?.live) {
+        const key = `${view.live.since}|${view.live.sections.join(",")}`;
+        if (liveCard?.key !== key) {
+          const c = document.createElement("canvas");
+          c.width = 960;
+          c.height = 720;
+          const x = c.getContext("2d")!;
+          x.fillStyle = "#f8fafc";
+          x.fillRect(0, 0, c.width, c.height);
+          x.fillStyle = "#0f172a";
+          x.font = "600 34px sans-serif";
+          x.fillText("Vista del expediente", 48, 90);
+          x.font = "26px sans-serif";
+          x.fillStyle = "#334155";
+          view.live.sections.slice(0, 10).forEach((sec, i) => x.fillText(`• ${LIVE_SECTION_LABELS[sec as LiveSection]?.title ?? sec}`, 48, 160 + i * 46));
+          liveCard = { key, canvas: c };
+        }
+        return { img: { src: liveCard.canvas, w: 960, h: 720 }, text: presentationCaption({ kind: "vista" }) };
+      }
+      return null;
     };
     const name = this.snap.view?.guestName?.trim() || "Cliente";
     const tick = () => {
-      draw(rv, 0, name);
-      draw(lv, W / 2, "Abogado/a");
+      g.fillStyle = "#0b1220";
+      g.fillRect(0, 0, REC_W, REC_H);
+      const pres = presented();
+      const L = recordingLayout(!!pres);
+      if (pres && L.present) {
+        g.fillStyle = "#ffffff";
+        g.fillRect(L.present.x, L.present.y, L.present.w, L.present.h);
+        const r = fitRect(pres.img.w, pres.img.h, L.present);
+        g.drawImage(pres.img.src, r.x, r.y, r.w, r.h);
+        label(pres.text, L.present.x + 12, L.present.y + 12, 22);
+      }
+      drawVideo(rv, L.client, name);
+      drawVideo(lv, L.lawyer, "Abogado/a");
     };
     tick();
     const timer = setInterval(tick, 1000 / 15);
@@ -909,6 +972,8 @@ export class CallController {
         stream.getTracks().forEach((t) => t.stop());
         rv.srcObject = null;
         lv.srcObject = null;
+        if (sv) sv.srcObject = null;
+        docs.dispose();
       },
     };
   }
