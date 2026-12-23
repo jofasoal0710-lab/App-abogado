@@ -49,6 +49,8 @@ Los nombres de los menús de Supabase pueden variar un poco; lo importante es lo
 
 ## 3. Almacenamiento (bucket S3)
 
+> **Aviso en la app:** mientras los archivos se guarden en el disco del servidor (sin `STORAGE_DRIVER=s3`), los administradores ven un aviso amarillo arriba de todas las pantallas, porque documentos y grabaciones se pierden en cada reinicio de Render gratuito. El aviso desaparece al configurar S3 (o, si usas un disco persistente, al poner `STORAGE_PERSISTENT=1`).
+
 Los documentos se suben **directamente del navegador al bucket** con una URL firmada de 10 minutos, y se descargan con otra de 60 segundos que la app solo emite tras comprobar el acceso.
 
 ### Opción A — Supabase Storage (la misma cuenta que la base de datos)

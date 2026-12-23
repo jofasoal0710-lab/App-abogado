@@ -130,6 +130,8 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
     setChoice({ key, open: next });
     nativeFullscreen(box.current, next);
   };
+  // En pantalla completa (teléfono) el cuadro de comentarios se abre con un botón.
+  const [commenting, setCommenting] = useState(false);
   const shown = pageText ?? String(presenting.page);
   const go = (n: number) => {
     if (!Number.isInteger(n) || n < 1 || n > 9999) return;
@@ -144,6 +146,11 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
           <div className="truncate font-medium text-ink-900" title={presenting.name}>{presenting.name}</div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {side === "guest" && expanded && (
+            <button type="button" className="btn-secondary btn-sm tap" onClick={() => setCommenting((v) => !v)} aria-expanded={commenting} data-testid="abrir-comentario">
+              Comentar
+            </button>
+          )}
           <button type="button" className="btn-secondary btn-sm tap" onClick={toggleFull} aria-pressed={expanded} aria-label={expanded ? "Salir de pantalla completa" : undefined} data-testid="presentacion-pantalla-completa">
             {expanded ? (side === "guest" ? "Salir" : "Salir de pantalla completa") : "Pantalla completa"}
           </button>
@@ -184,7 +191,7 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
       ) : (
         <p className="mt-2 text-xs text-ink-500">Solo ves el documento que se te muestra, mientras dure la cita.</p>
       )}
-      {side === "guest" && !expanded && <CommentBox ctl={ctl} />}
+      {side === "guest" && (!expanded || commenting) && <CommentBox ctl={ctl} />}
     </section>
   );
   // A pantalla completa va en la raíz de la página: así ningún contenedor con animación o recorte la limita.
