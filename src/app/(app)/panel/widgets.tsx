@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { CompleteControl, PostponeButton } from "../agenda/complete-control";
 import { CountUp } from "@/components/count-up";
@@ -5,6 +6,9 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, sql } from "dr
 import { BarList, Columns, Donut } from "@/components/charts";
 import { Icon, type IconName } from "@/components/icons";
 import { Badge, EmptyState, Stat } from "@/components/ui";
+import { Spark } from "@/components/spark";
+import { dailySeries, forwardSeries } from "@/lib/spark-core";
+import { APP_TIMEZONE } from "@/lib/timezone";
 import { db } from "@/db";
 import { clients, documents, events, invoices, matterFunds, matterNotes, matters, payments, runningTimers, timeEntries, users } from "@/db/schema";
 import { eventSelect } from "@/lib/agenda-data";
@@ -141,7 +145,10 @@ async function Cifras({ user }: { user: CurrentUser }) {
   const sod = startOfToday();
   const in7 = new Date(sod.getTime() + 7 * 86_400_000);
   const today = todayISO();
-  const [[active], [unbilled], [overdue], [week], emitted] = await Promise.all([
+  // La zona horaria es una constante del servidor (no viene del usuario); va como texto fijo para que el SELECT y el GROUP BY sean idénticos.
+  const tzLit = sql.raw(`'${APP_TIMEZONE.replace(/[^A-Za-z0-9_/+-]/g, "")}'`);
+  const dayOf = (col: unknown) => sql<string>`to_char(${col} at time zone ${tzLit}, 'YYYY-MM-DD')`;
+  const [[active], [unbilled], [overdue], [week], emitted, [opened30], weekRows, hourRows] = await Promise.all([
     db.select({ n: count() }).from(matters).where(and(inArray(matters.status, [...ACTIVE]), matterAccessSql(user, matters.id))),
     db
       .select({ minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`, cents: sql<number>`coalesce(sum(round(${timeEntries.minutes}::bigint * ${timeEntries.rateCents} / 60.0)), 0)::float8` })
@@ -151,7 +158,16 @@ async function Cifras({ user }: { user: CurrentUser }) {
     db.select({ n: count() }).from(events).where(mine(user, and(lt(events.startsAt, sod), inArray(events.kind, ["plazo", "tarea"])))),
     db.select({ n: count() }).from(events).where(mine(user, and(gte(events.startsAt, sod), lt(events.startsAt, in7)))),
     seesBilling ? db.query.invoices.findMany({ where: and(eq(invoices.status, "emitida"), invoiceAccessSql(user)), with: { items: true, payments: true } }) : Promise.resolve([]),
+    db.select({ n: count() }).from(matters).where(and(inArray(matters.status, [...ACTIVE]), matterAccessSql(user, matters.id), gte(matters.openedAt, new Date(sod.getTime() - 30 * 86_400_000).toISOString().slice(0, 10)))),
+    db.select({ day: dayOf(events.startsAt), n: count() }).from(events).where(mine(user, and(gte(events.startsAt, sod), lt(events.startsAt, in7)))).groupBy(dayOf(events.startsAt)),
+    db
+      .select({ day: sql<string>`to_char(${timeEntries.workedOn}, 'YYYY-MM-DD')`, n: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int` })
+      .from(timeEntries)
+      .where(and(eq(timeEntries.userId, user.id), gte(timeEntries.workedOn, new Date(sod.getTime() - 13 * 86_400_000).toISOString().slice(0, 10))))
+      .groupBy(sql`to_char(${timeEntries.workedOn}, 'YYYY-MM-DD')`),
   ]);
+  const weekSeries = forwardSeries(weekRows, 7, sod);
+  const hourSeries = dailySeries(hourRows, 14, sod);
   const adj = await loadAdjustments(db, emitted.filter((i) => i.kind === "factura").map((i) => i.id));
   const sums = emitted.map((inv) => summarizeInvoice(inv, today, adj.get(inv.id)));
   const outstanding = sums.reduce((s, x) => s + x.outstandingCents, 0);
@@ -159,7 +175,7 @@ async function Cifras({ user }: { user: CurrentUser }) {
   const money = { currency: appCurrency(), locale: appLocale() };
   return (
     <div className="grid h-full gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Stat label="Expedientes activos" value={<CountUp value={active.n} />} href="/expedientes" icon="expedientes" />
+      <Stat label="Expedientes activos" value={<CountUp value={active.n} />} href="/expedientes" icon="expedientes" hint={opened30.n > 0 ? `${opened30.n} ${opened30.n === 1 ? "abierto" : "abiertos"} en los últimos 30 días` : "Ninguno nuevo en 30 días"} />
       <Stat
         label="Mis plazos esta semana"
         value={<CountUp value={week.n} />}
@@ -167,8 +183,9 @@ async function Cifras({ user }: { user: CurrentUser }) {
         icon={overdue.n > 0 ? "alerta" : "agenda"}
         tone={overdue.n > 0 ? "danger" : "default"}
         hint={overdue.n > 0 ? `${overdue.n} ${overdue.n === 1 ? "vencido" : "vencidos"} sin completar` : "Todo al día"}
+        spark={<Spark values={weekSeries} label={`Plazos y eventos por día, próximos 7 días: ${weekSeries.join(", ")}`} />}
       />
-      <Stat label="Horas sin facturar" value={<CountUp value={unbilled.cents} format="money" money={money} />} href="/horas?todos=1" icon="horas" hint={formatDuration(unbilled.minutes)} />
+      <Stat label="Horas sin facturar" value={<CountUp value={unbilled.cents} format="money" money={money} />} href="/horas?todos=1" icon="horas" hint={formatDuration(unbilled.minutes)} spark={<Spark kind="line" values={hourSeries} label={`Minutos que registraste cada día, últimas 2 semanas: ${hourSeries.join(", ")}`} />} />
       {seesBilling ? (
         <Stat
           label="Pendiente de cobro"
@@ -208,11 +225,20 @@ async function Proximos({ user }: { user: CurrentUser }) {
         </EmptyState>
       ) : (
         <ol className="space-y-1 p-3">
-          {rows.map((e) => {
+          {rows.map((e, idx) => {
             const d = new Date(e.startsAt);
             const isToday = dayKey(e.startsAt) === today;
+            const newDay = idx === 0 || dayKey(rows[idx - 1].startsAt) !== dayKey(e.startsAt);
+            const diff = daysUntil(e.startsAt);
+            const dayLabel = isToday ? "Hoy" : diff === 1 ? "Mañana" : d.toLocaleDateString(appLocale(), { weekday: "long", day: "numeric", month: "long" });
             return (
-              <li key={e.id} className="flex flex-wrap items-center gap-2 pl-2" data-testid="proximo">
+              <Fragment key={e.id}>
+              {newDay && (
+                <li className="px-2 pb-0.5 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-500 first:pt-0" aria-hidden="true" data-testid="proximo-dia">
+                  {dayLabel}
+                </li>
+              )}
+              <li className="flex flex-wrap items-center gap-2 pl-2" data-testid="proximo">
                 <CompleteControl id={e.id} completed={e.completed} matterId={e.matterId} title={e.title} />
                 <Link href={e.matterId ? `/expedientes/${e.matterId}?tab=agenda` : "/agenda"} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-ink-50">
                   <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${isToday ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-800"}`}>
@@ -232,6 +258,7 @@ async function Proximos({ user }: { user: CurrentUser }) {
                 </Link>
                 {(e.kind === "tarea" || e.kind === "reunion") && <PostponeButton id={e.id} title={e.title} />}
               </li>
+              </Fragment>
             );
           })}
         </ol>

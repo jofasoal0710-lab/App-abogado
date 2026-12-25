@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/db";
@@ -63,7 +64,7 @@ export default async function HearingsPage({ searchParams }: { searchParams: Pro
               Volver a la agenda
             </Link>
             <Link className="btn-primary" href="/agenda/nuevo?tipo=audiencia&returnTo=/agenda/audiencias">
-              Nueva audiencia
+              <Icon name="mas" className="h-4 w-4" />Nueva audiencia
             </Link>
           </div>
         }

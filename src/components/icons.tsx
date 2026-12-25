@@ -291,6 +291,11 @@ const paths = {
       <path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z" />
     </>
   ),
+  densidad: (
+    <>
+      <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+    </>
+  ),
   check: (
     <>
       <path d="m5 12.5 4.5 4.5L19 7.5" />

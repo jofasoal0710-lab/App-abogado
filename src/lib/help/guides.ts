@@ -45,7 +45,7 @@ export const TOURS: Tour[] = [
       { target: "[data-tour=saludo]", title: "Tu día de un vistazo", text: "Arriba ves cuántas cosas tienes hoy y si hay plazos vencidos sin completar. Los botones te llevan a tus tareas, a crear un plazo o a abrir un expediente nuevo." },
       { target: "[data-tour=widgets]", title: "Tu panel, a tu manera", text: "Debajo están los widgets: cifras, próximos plazos, tareas, calendario, horas… Cada persona ve los suyos." },
       { target: "[data-tour=personalizar]", title: "Personalizar el panel", text: "Con «Personalizar panel» puedes añadir, quitar, mover (arrastrando) y cambiar el tamaño de cada widget. Se guarda solo para ti." },
-      { target: "[data-tour=menu]", title: "El menú", text: "Todo está agrupado: Trabajo diario (expedientes, clientes, plazos, tareas, horas), Escritos y documentos, Consulta (leyes, conocimiento, calculadoras) y, según tus permisos, Notaría, Facturación y Administración. Los grupos se pliegan con un clic." },
+      { target: "[data-tour=menu]", title: "El menú", text: "Todo está agrupado: Trabajo diario (expedientes, clientes, «Agenda y plazos» y «Mi día», que junta hoy, semana, pendientes, tareas y horas, con «Recientes» debajo para volver a los últimos cinco expedientes), Escritos y documentos, Consulta (leyes, conocimiento, calculadoras) y, según tus permisos, Notaría, Facturación y Administración. Los grupos se pliegan con un clic." },
       { target: "[data-tour=buscar]", title: "Buscar cualquier cosa", text: "Pulsa aquí o Ctrl+K (⌘K en Mac) para buscar expedientes, clientes, documentos o ir a cualquier pantalla escribiendo su nombre." },
       { target: "[data-tour=ayuda]", title: "Ayuda en cada pantalla", text: "El botón «?» que verás junto al título de cada pantalla explica para qué sirve, cómo se hace cada cosa y trucos útiles. Algunas pantallas tienen además su propio recorrido." },
       { target: "[data-tour=asistente]", title: "El asistente", text: "Pregúntale por tus expedientes, plazos o cobros, dudas jurídicas o cálculos. También puede hacer cosas por ti, siempre con confirmación: «crea una tarea para mañana: revisar contrato», «registra 2 horas en el EXP-2026-0001…»." },
@@ -61,7 +61,7 @@ export const TOURS: Tour[] = [
       { target: "[data-tour=titulo]", title: "Todos tus expedientes", text: "Aquí están los expedientes que puedes ver. Los restringidos y confidenciales solo aparecen a quien tiene acceso." },
       { target: "[data-tour=acciones]", title: "Abrir un expediente nuevo", text: "Con «Nuevo expediente» eliges el cliente, la materia, el responsable y cómo se cobra (por horas o por proceso). El número (EXP-AAAA-NNNN) se pone solo." },
       { target: "main form", title: "Filtrar", text: "Busca por número, título o cliente y filtra por estado, materia o responsable." },
-      { target: "main table, main ul", title: "La lista", text: "Pulsa en un expediente para abrir su ficha: ahí están sus notas, escritos, documentos, plazos, horas, cobros y facturas." },
+      { target: "main table, main ul", title: "La lista", text: "Cada expediente muestra su etapa, quién lo lleva y su próximo plazo. Con «Tarjetas» arriba cambias a una vista más visual. Pulsa en uno para abrir su ficha: ahí están sus notas, escritos, documentos, plazos, horas, cobros y facturas." },
     ],
   },
   {
@@ -159,6 +159,7 @@ export const GUIDES: Guide[] = [
     tour: "bienvenida",
     howTo: [
       { title: "Personalizar el panel", steps: ["Pulsa «Personalizar panel».", "Arrastra los widgets para cambiar el orden (o usa las flechas ↑ ↓).", "Cambia el tamaño: pequeño (un tercio), mediano (dos tercios) o ancho.", "Quita los que no uses con ✕ y añade otros en «Añadir widgets», abajo.", "Pulsa «Listo». Si quieres volver al diseño original, usa «Restaurar el panel original»."] },
+      { title: "Saber qué atender primero", steps: ["El bloque «Para atender hoy» junta lo que no puede esperar: plazos y tareas vencidos, facturas vencidas y solicitudes sin responder.", "Cada aviso lleva directo a la pantalla donde se resuelve.", "Si no hay nada urgente, lo dice en una línea verde."] },
       { title: "Ver lo de esta semana", steps: ["Mira el widget «Mis próximos 14 días» o pulsa «Mis tareas» arriba.", "El aviso en amarillo de plazos vencidos te lleva directamente a ellos."] },
       { title: "Completar o posponer sin abrir nada", steps: ["Marca la casilla ✓ de un plazo o tarea para darlo por hecho.", "Si es de un expediente, la app pregunta «¿Cuánto tiempo te llevó?»: elige 15 min, 30 min, 1 h, 2 h u otra duración, o «No registrar».", "En tareas y reuniones, «Mañana» las pasa al día siguiente. Los plazos y las audiencias no se posponen."] },
       { title: "Crear algo desde cualquier pantalla", steps: ["Pulsa «+ Nuevo» (bajo el buscador; en el teléfono, el «+» de arriba).", "Dentro de un expediente, lo que crees queda ligado a él: notificación, plazo, tarea, nota u horas."] },
@@ -199,6 +200,7 @@ export const GUIDES: Guide[] = [
     summary: "Todo lo de un asunto en un solo sitio, organizado en pestañas: notas, escritos, documentos, agenda, leyes citadas, horas, cobro, facturas y acceso.",
     tour: "expediente",
     howTo: [
+      { title: "Ver el estado de un vistazo", steps: ["Bajo el título, la franja muestra en qué etapa va el caso (seis pasos), lo próximo que vence o se celebra con su cuenta regresiva, y quién lo lleva.", "Para cambiar la etapa, usa el tablero por etapa.", "«Calcular», «Mensaje al cliente», «Firmas» y «Mensajes del portal» están en el menú «⋯», junto a «Editar»."] },
       { title: "Pedir una calificación al cerrar", steps: ["En un expediente cerrado o archivado aparece «Opinión». Pulsa «Pedir opinión» y copia el mensaje listo (o envíalo por WhatsApp): trae un enlace de un solo uso que vale 30 días.", "Quien lo recibe elige de 1 a 5 estrellas y puede dejar un comentario, sin ver nada del expediente. Ves la respuesta en la misma tarjeta, y el promedio del despacho en Equipo → Informe de uso."] },
       { title: "Añadir una nota", steps: ["Abre la pestaña «Notas».", "Escribe la nota y guarda. Queda con tu nombre y la fecha.", "O díselo al asistente: «añade una nota al EXP-2026-0001: llamó el cliente»."] },
       { title: "Generar un escrito con los datos ya puestos", steps: ["Pestaña «Escritos» → «Generar escrito».", "Elige el formulario: el cliente, el juzgado y el número de expediente se rellenan solos.", "Completa el resto y guarda. Puedes descargarlo en Word o PDF."] },
@@ -209,7 +211,7 @@ export const GUIDES: Guide[] = [
       { title: "Dar acceso a otra persona", steps: ["Pestaña «Acceso» (en «Más»).", "Cambia la visibilidad o añade miembros. Cada cambio queda en el historial."] },
       { title: "Llegó una notificación", steps: ["Pestaña «Agenda» → «Llegó una notificación» (o «+ Nuevo» en el menú).", "Elige qué se notificó y la fecha: la app propone los plazos que corren (revocatoria, apelación, contestación…) con su artículo, contados en días hábiles con feriados.", "Marca los que quieras, ajusta los títulos y guarda: quedan en Control de plazos a las 16:00 del último día."] },
       { title: "Datos para los cálculos", steps: ["En «Resumen», abre «Datos para los cálculos» y anota fechas de ingreso y salida, salario o cuota de pensión.", "Las calculadoras que abras con «Calcular» desde el expediente salen ya rellenadas; la última notificación registrada se usa como fecha de notificación."] },
-      { title: "Mensaje al cliente", steps: ["Pulsa «Mensaje al cliente» en la ficha.", "La app redacta un texto con el estado del caso y la próxima audiencia; ajústalo y cópialo, o ábrelo en WhatsApp o en el correo. No se envía ni se guarda nada."] },
+      { title: "Mensaje al cliente", steps: ["Abre el menú «⋯» de la ficha y pulsa «Mensaje al cliente».", "La app redacta un texto con el estado del caso y la próxima audiencia; ajústalo y cópialo, o ábrelo en WhatsApp o en el correo. No se envía ni se guarda nada."] },
       { title: "Cambiar el estado", steps: ["Usa el selector de estado de la ficha: abierto, en curso, en espera, cerrado o archivado.", "O díselo al asistente: «pasa el EXP-2026-0001 a en espera»."] },
       { title: "Avisar a un compañero en una nota", steps: ["En «Notas», escribe la nota y marca a quién avisar en «Avisar a» (solo salen las personas que pueden ver el expediente).", "A esa persona le aparece en su panel «Te mencionaron»; al abrirlo va directo a las notas."] },
       { title: "Cita en video con el cliente", steps: ["Pulsa «Cita en video» en la ficha: creas una sala privada y un enlace para el cliente, que entra sin cuenta.", "La grabación solo es posible si el cliente la acepta durante la cita; queda como documento del expediente."] },
@@ -319,7 +321,7 @@ export const GUIDES: Guide[] = [
     href: "/hoy",
     summary: "Lo que tienes asignado para hoy, una tarjeta por cosa y con botones grandes para usar con el pulgar: Hecho, Llamar, WhatsApp, Abrir expediente, Hoja de audiencia y Entrar a la sala.",
     howTo: [
-      { title: "Ver tu día", steps: ["Abre «Hoy» en el menú (o escribe g y luego o).", "Arriba aparece lo atrasado; debajo, lo de hoy por hora."] },
+      { title: "Ver tu día", steps: ["Abre «Mi día» en el menú (o escribe g y luego o); arriba aparecen las pestañas Hoy, Mi semana, Pendientes, Tareas y Horas.", "Arriba aparece lo atrasado; debajo, lo de hoy por hora."] },
       { title: "Hacer algo desde la tarjeta", steps: ["«Hecho» completa la tarea o el plazo y pregunta cuánto tiempo te llevó.", "«Llamar» y «WhatsApp» usan el teléfono del cliente del expediente.", "En una audiencia, «Hoja de audiencia» abre lo que necesitas en el juzgado."] },
     ],
     keywords: "hoy dia telefono celular llamar whatsapp hecho audiencia plazo tarea reunion sala",

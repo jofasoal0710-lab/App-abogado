@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
 import { FeeGuideButton } from "@/components/fee-guide";
 import { EmptyState, Field, PageHeader } from "@/components/ui";
@@ -33,7 +34,7 @@ export default async function TariffPage({ searchParams }: { searchParams: Promi
             <FeeGuideButton />
             {manage && (
               <Link href="/tarifario/nuevo" className="btn-primary">
-                Nuevo servicio
+                <Icon name="mas" className="h-4 w-4" />Nuevo servicio
               </Link>
             )}
           </>

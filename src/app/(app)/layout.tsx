@@ -21,6 +21,7 @@ import { config } from "@/lib/config";
 import { can } from "@/lib/permissions";
 import { pendingIntakeCount } from "@/lib/intake-db";
 import { currentTheme } from "@/lib/theme-server";
+import { MyDayTabs } from "@/components/my-day-tabs";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -54,12 +55,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/expedientes", label: "Expedientes", icon: "expedientes" },
         { href: "/clientes", label: "Mis clientes", icon: "clientes" },
         ...(can(user, "solicitudes.gestionar") ? [{ href: "/solicitudes", label: "Solicitudes", icon: "bandeja", badge: intakePending || undefined, badgeLabel: "pendientes" } satisfies NavItem] : []),
-        { href: "/agenda", label: "Control de plazos", icon: "agenda" },
-        { href: "/hoy", label: "Hoy", icon: "agenda" },
-        { href: "/semana", label: "Mi semana", icon: "agenda" },
-        { href: "/pendientes", label: "Pendientes", icon: "tareas" },
-        { href: "/tareas", label: "Tareas", icon: "tareas", badge: myTasks?.open || undefined, alert: (myTasks?.overdue ?? 0) > 0 },
-        { href: "/horas", label: "Horas", icon: "horas" },
+        { href: "/agenda", label: "Agenda y plazos", icon: "agenda" },
+        { href: "/hoy", label: "Mi día", icon: "tareas", also: ["/semana", "/pendientes", "/tareas", "/horas"], badge: myTasks?.open || undefined, alert: (myTasks?.overdue ?? 0) > 0 },
       ],
     },
     {
@@ -135,6 +132,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <TiltEffect />
             <UsageBeacon />
           </Suspense>
+          <MyDayTabs openTasks={myTasks?.open ?? 0} tasksOverdue={(myTasks?.overdue ?? 0) > 0} />
           {children}
         </main>
         <AssistantChat />

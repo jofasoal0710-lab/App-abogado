@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { desc, eq, sql } from "drizzle-orm";
 import { ConfirmButton } from "@/components/form";
 import { EmptyState, PageHeader } from "@/components/ui";
@@ -51,7 +52,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
               </form>
             )}
             <Link className="btn-primary" href="/conocimiento/nueva">
-              Nueva entrada
+              <Icon name="mas" className="h-4 w-4" />Nueva entrada
             </Link>
           </>
         }

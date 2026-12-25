@@ -16,6 +16,7 @@ import { DashboardGrid } from "./panel/dashboard-grid";
 import { HelpButton } from "@/components/help/help-button";
 import { renderWidget } from "./panel/widgets";
 import { MentionsAlert } from "./panel/mentions-alert";
+import { AttentionToday } from "./panel/attention";
 import { VideoAlert } from "./panel/video-alert";
 import { upcomingCalls } from "@/lib/video-upcoming";
 import { unreadMentionCount, unreadMentions } from "@/lib/mentions";
@@ -104,6 +105,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           No tienes permiso para acceder a esa sección.
         </p>
       )}
+
+      <AttentionToday user={user} />
 
       <DashboardGrid widgets={widgets} catalog={fullCatalog} />
     </>

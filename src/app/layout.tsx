@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { EB_Garamond, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
-import { currentTheme } from "@/lib/theme-server";
+import { currentDensity, currentTheme } from "@/lib/theme-server";
 import { PwaRegister } from "@/components/pwa-register";
 
 // Tipografías alojadas por la propia app (next/font las descarga al compilar): no se pide nada a
@@ -22,8 +22,9 @@ export const viewport: Viewport = { themeColor: "#1e3a8a" };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // La apariencia elegida (modo, paleta y barra lateral) se aplica desde el servidor: sin parpadeo.
   const theme = await currentTheme();
+  const density = await currentDensity();
   return (
-    <html lang="es" className={`${display.variable} ${body.variable}`} data-theme={theme.mode} data-palette={theme.palette} data-sidebar={theme.sidebar}>
+    <html lang="es" className={`${display.variable} ${body.variable}`} data-theme={theme.mode} data-palette={theme.palette} data-sidebar={theme.sidebar} data-density={density}>
       <body className="min-h-screen font-sans">
         {children}
         <PwaRegister />

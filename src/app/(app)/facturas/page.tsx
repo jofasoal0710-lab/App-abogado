@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { and, count, desc, eq, ilike, lt, or, type SQL } from "drizzle-orm";
 import { Badge, EmptyState, PageHeader, Pagination } from "@/components/ui";
 import { db } from "@/db";
@@ -95,7 +96,7 @@ export default async function InvoicesPage({
               </Link>
             )}
             <Link href="/facturas/nueva" className="btn-primary">
-              Nueva factura
+              <Icon name="mas" className="h-4 w-4" />Nueva factura
             </Link>
           </>
         }

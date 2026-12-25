@@ -7,6 +7,7 @@ import { RegistryPanel } from "../../registros/registry-panel";
 import { ageOn, formatId, ID_TYPES, MARITAL_STATUS, type IdType, type MaritalStatus } from "@/lib/cr-id";
 import { can } from "@/lib/permissions";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { and, desc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/form";
@@ -90,7 +91,7 @@ export default async function ClientPage({
         actions={
           <>
             <Link href={`/expedientes/nuevo?cliente=${client.id}`} className="btn-primary">
-              Nuevo expediente
+              <Icon name="mas" className="h-4 w-4" />Nuevo expediente
             </Link>
             <Link href={`/clientes/${client.id}/editar`} className="btn-secondary">
               Editar

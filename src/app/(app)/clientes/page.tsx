@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { formatId } from "@/lib/cr-id";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { can } from "@/lib/permissions";
 import { and, count, desc, ilike, or } from "drizzle-orm";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui";
@@ -56,7 +57,7 @@ export default async function ClientsPage({
               </Link>
             )}
             <Link href="/clientes/nuevo" className="btn-primary">
-              Nuevo cliente
+              <Icon name="mas" className="h-4 w-4" />Nuevo cliente
             </Link>
           </div>
         }

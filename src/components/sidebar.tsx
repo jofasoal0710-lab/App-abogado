@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logoutAction } from "@/app/login/actions";
 import { clearOfflineSheets } from "@/lib/offline-sheets";
-import { toggleDarkAction } from "@/app/(app)/cuenta/theme-actions";
+import { toggleDarkAction, toggleDensityAction } from "@/app/(app)/cuenta/theme-actions";
 import { openCommandPalette, SearchButton } from "./command-palette";
 import { Icon, type IconName } from "./icons";
 import { QuickAdd } from "./quick-add";
+import { cleanRecent, RECENT_KEY, type RecentMatter } from "@/lib/recent-matters";
 
 export type NavItem = { href: string; label: string; icon: IconName; /** Otras rutas que cuentan como esta sección. */ also?: string[]; /** Contador (p. ej. tareas abiertas); rojo si `alert`. */ badge?: number; alert?: boolean; /** Qué cuenta el contador, para lectores de pantalla («abiertas», «pendientes»). */ badgeLabel?: string };
 export type NavGroup = { title: string | null; items: NavItem[] };
@@ -39,6 +40,23 @@ export function Sidebar({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
+  const [recent, setRecent] = useState<RecentMatter[]>([]);
+  useEffect(() => {
+    const read = () => {
+      try {
+        setRecent(cleanRecent(JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]")));
+      } catch {
+        setRecent([]);
+      }
+    };
+    read();
+    window.addEventListener("recientes", read);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener("recientes", read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -148,6 +166,24 @@ export function Sidebar({
             </div>
           );
         })}
+        {recent.length > 0 && (
+          <div className="pt-2" data-testid="recientes">
+            <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-side-muted">Recientes</p>
+            <ul className="space-y-0.5">
+              {recent.map((m) => {
+                const here = pathname === `/expedientes/${m.id}` || pathname.startsWith(`/expedientes/${m.id}/`);
+                return (
+                  <li key={m.id}>
+                    <Link href={`/expedientes/${m.id}`} aria-current={here ? "page" : undefined} title={m.title} className={`flex flex-col rounded-lg px-3 py-1.5 text-sm transition-colors ${here ? "bg-side-hover text-side-fg" : "text-side-muted hover:bg-side-hover hover:text-side-fg"}`}>
+                      <span className="truncate font-medium">{m.title}</span>
+                      <span className="truncate text-xs opacity-80">{m.number}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </nav>
       <div className="mx-3 flex items-center gap-2 rounded-lg bg-side-2 px-3 py-3" data-tour="cuenta">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white" aria-hidden="true">
@@ -159,6 +195,12 @@ export function Sidebar({
           </Link>
           <p className="truncate text-xs text-side-muted">{user.roleName}</p>
         </div>
+        <form action={toggleDensityAction} className="hidden lg:block">
+          <button className={iconBtn} title="Vista compacta o cómoda" data-testid="densidad">
+            <Icon name="densidad" className="h-5 w-5" />
+            <span className="sr-only">Vista compacta o cómoda</span>
+          </button>
+        </form>
         <form action={toggleDarkAction}>
           <button className={iconBtn} title={modeLabel}>
             <Icon name={darkMode ? "sol" : "luna"} className="h-5 w-5" />

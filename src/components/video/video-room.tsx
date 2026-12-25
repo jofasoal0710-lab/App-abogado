@@ -313,7 +313,7 @@ function LivePanel({ ctl, side, live, lawyerName, onChange }: { ctl: CallControl
           )}
         </div>
       </div>
-      <div className={expanded ? "min-h-0 flex-1 overflow-y-auto rounded-lg border border-ink-100 p-3" : "max-h-[60vh] overflow-y-auto rounded-lg border border-ink-100 p-3"}>
+      <div tabIndex={0} role="region" aria-label="Contenido que se está mostrando" className={expanded ? "min-h-0 flex-1 overflow-y-auto rounded-lg border border-ink-100 p-3" : "max-h-[60vh] overflow-y-auto rounded-lg border border-ink-100 p-3"}>
         {data ? <LiveContentView content={data.content} /> : <p className="text-sm text-ink-500">Cargando…</p>}
       </div>
       {expanded ? null : side === "host" ? (

@@ -7,6 +7,7 @@ import { CitationsPanel } from "../../normativa/citations-panel";
 import { listMatterWritings } from "@/lib/writings";
 import { can } from "@/lib/permissions";
 import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { notFound } from "next/navigation";
@@ -46,6 +47,8 @@ import { DocumentRequestsSection } from "./document-requests";
 import { TimelineTab } from "./timeline-tab";
 import { mentionableUsers } from "@/lib/mentions";
 import { loadMatterFeedback } from "@/lib/feedback";
+import { TrackRecent } from "@/components/track-recent";
+import { MatterStrip } from "./matter-strip";
 import { FeedbackCard } from "./opinion/feedback-card";
 
 export const metadata: Metadata = { title: "Expediente" };
@@ -150,6 +153,7 @@ export default async function MatterPage({
       {matter.visibility !== "abierto" && (
         <ReadBeacon key={tab} matterId={id} kind="ficha" detail={`${matter.number} · ${TABS.find(([t]) => t === tab)?.[1]}`} />
       )}
+      <TrackRecent matter={{ id, number: matter.number, title: matter.title }} />
       <ConflictAlert conflicts={conflicts} />
       <PageHeader
         title={matter.title}
@@ -193,27 +197,6 @@ export default async function MatterPage({
         actions={
           <>
             <StartTimer user={user} matterId={id} />
-            <Link
-              href={`/herramientas?h=${toolForArea(matter.area).id}&expediente=${id}`}
-              className="btn-secondary"
-              title={`Abre «${toolForArea(matter.area).title}» con este expediente elegido`}
-              data-testid="calcular-expediente"
-            >
-              Calcular
-            </Link>
-            <Link href={`${base}/mensaje`} className="btn-secondary" data-testid="mensaje-cliente">
-              Mensaje al cliente
-            </Link>
-            {can(user, "clientes.gestionar") && (
-              <Link href={`${base}/firmas`} className="btn-secondary" data-testid="firmas-cliente">
-                Firmas del cliente
-              </Link>
-            )}
-            {matter.portalShared && (
-              <Link href={`${base}/mensajes`} className="btn-secondary" data-testid="mensajes-portal">
-                Mensajes del portal
-              </Link>
-            )}
             {can(user, "videocitas.usar") && (
               <Link href={`${base}/video`} className="btn-secondary" data-testid="cita-video">
                 Cita en video
@@ -223,6 +206,22 @@ export default async function MatterPage({
               Editar
             </Link>
             <MoreMenu label="Más acciones del expediente">
+              <Link href={`/herramientas?h=${toolForArea(matter.area).id}&expediente=${id}`} className="btn-ghost btn-sm" title={`Abre «${toolForArea(matter.area).title}» con este expediente elegido`} data-testid="calcular-expediente">
+                Calcular
+              </Link>
+              <Link href={`${base}/mensaje`} className="btn-ghost btn-sm" data-testid="mensaje-cliente">
+                Mensaje al cliente
+              </Link>
+              {can(user, "clientes.gestionar") && (
+                <Link href={`${base}/firmas`} className="btn-ghost btn-sm" data-testid="firmas-cliente">
+                  Firmas del cliente
+                </Link>
+              )}
+              {matter.portalShared && (
+                <Link href={`${base}/mensajes`} className="btn-ghost btn-sm" data-testid="mensajes-portal">
+                  Mensajes del portal
+                </Link>
+              )}
               {matter.status !== "cerrado" && matter.status !== "archivado" && (
                 <Link href={`${base}/cerrar`} className="btn-ghost btn-sm" data-testid="cerrar-expediente">
                   Cerrar expediente…
@@ -288,6 +287,8 @@ export default async function MatterPage({
           No se puede eliminar un expediente con facturas asociadas. Archívalo en su lugar.
         </p>
       )}
+
+      <MatterStrip matterId={id} stage={matter.stage} responsible={row.responsible} canEditStage />
 
       <div className="mb-4">
         <TagBar
@@ -405,7 +406,7 @@ export default async function MatterPage({
             <h2 className="font-serif text-lg font-semibold">Facturas del expediente</h2>
             {can(user, "facturacion.emitir") && (
               <Link href={`/facturas/nueva?expediente=${id}`} className="btn-primary btn-sm">
-                Nueva factura
+                <Icon name="mas" className="h-4 w-4" />Nueva factura
               </Link>
             )}
           </div>

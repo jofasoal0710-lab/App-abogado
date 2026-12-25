@@ -57,7 +57,10 @@ export function EmptyState({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="px-6 py-12 text-center">
+    <div className="px-6 py-12 text-center" data-testid="estado-vacio">
+      <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-500" aria-hidden="true">
+        <Icon name="balanza" className="h-6 w-6" />
+      </span>
       <p className="font-medium text-ink-700">{title}</p>
       {children && <div className="mt-1 text-sm text-ink-500">{children}</div>}
     </div>
@@ -72,6 +75,7 @@ export function Stat({
   icon,
   tone = "default",
   className = "",
+  spark,
 }: {
   label: string;
   value: React.ReactNode;
@@ -80,6 +84,8 @@ export function Stat({
   icon?: IconName;
   tone?: "default" | "warn" | "danger";
   className?: string;
+  /** Mini gráfica debajo de la cifra (ya con su descripción para lectores de pantalla). */
+  spark?: React.ReactNode;
 }) {
   const color = tone === "danger" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-ink-900";
   const chip = tone === "danger" ? "bg-red-50 text-red-600" : tone === "warn" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-600";
@@ -95,6 +101,7 @@ export function Stat({
       </div>
       <p className={`mt-1 font-serif text-2xl font-semibold tabular-nums sm:text-3xl ${color}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
+      {spark && <div className="mt-2">{spark}</div>}
     </div>
   );
   return href ? (
