@@ -259,3 +259,17 @@ describe("roomDeletable / roomNeverHappened", () => {
     expect(roomNeverHappened({ status: "finalizada", guestName: null, startedAt: null }, 1)).toBe(false);
   });
 });
+
+describe("cámara en vertical", () => {
+  it("las variantes verticales piden 3:4 y nunca una imagen horizontal", async () => {
+    const { portraitFallbacks, sizeLabel } = await import("../src/lib/video-camera");
+    const v = portraitFallbacks();
+    expect(v.length).toBeGreaterThanOrEqual(3);
+    for (const c of v) {
+      const ar = c.aspectRatio as { ideal?: number; exact?: number };
+      expect(ar.ideal ?? ar.exact).toBeCloseTo(0.75, 3);
+    }
+    expect(sizeLabel(undefined)).toBeNull();
+    expect(sizeLabel({ getSettings: () => ({ width: 720, height: 1280 }) } as unknown as MediaStreamTrack)).toBe("720×1280");
+  });
+});

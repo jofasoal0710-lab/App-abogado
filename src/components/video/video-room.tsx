@@ -1076,6 +1076,7 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
         <details className="mb-2 rounded-md border border-ink-200 bg-white p-2 text-sm text-ink-700" data-testid="detalles-tecnicos">
           <summary className="cursor-pointer font-medium">Detalles técnicos de la conexión</summary>
           <div className="mt-2 space-y-1 font-mono text-xs" data-testid="diag">
+            <div>Cámara: {snap.camSize ?? "sin cámara"} {snap.camSize && (Number(snap.camSize.split("×")[0]) > Number(snap.camSize.split("×")[1]) ? "(horizontal)" : "(vertical)")}</div>
             <div>Estado de red: {snap.diag.ice} · búsqueda: {snap.diag.gather} · negociación: {snap.diag.sig}</div>
             <div>Direcciones propias: directas {snap.diag.host}, por NAT {snap.diag.srflx}, relevo {snap.diag.relay}</div>
             <div>Direcciones recibidas de la otra persona: {snap.diag.remoteIn}</div>

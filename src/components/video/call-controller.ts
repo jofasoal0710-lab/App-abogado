@@ -79,6 +79,8 @@ export type Snapshot = {
   /** Este aparato permite desenfocar el fondo de la cámara, y si está activado. */
   blurSupported: boolean;
   blurOn: boolean;
+  /** Tamaño real que entrega la cámara, p. ej. «720×1280», para saber si el navegador recorta la imagen. */
+  camSize: string | null;
 };
 
 type Recorder = { id: number; recorder: MediaRecorder; chain: Promise<void>; ctx: AudioContext; halted: boolean; remoteId: string; cleanup: () => void };
@@ -91,6 +93,25 @@ export function cameraSize(): MediaTrackConstraints {
   const portrait = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(orientation: portrait)").matches && window.innerWidth < 900;
   return portrait ? { width: { ideal: 720 }, height: { ideal: 1280 }, facingMode: "user" } : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" };
 }
+
+
+/** Con el teléfono en vertical, si la cámara entregó una imagen horizontal, intenta pedirla vertical con otras formas hasta que salga. */
+async function fixPortrait(track: MediaStreamTrack | undefined): Promise<void> {
+  if (!track || typeof window === "undefined") return;
+  const portrait = window.matchMedia?.("(orientation: portrait)").matches && window.innerWidth < 900;
+  const wide = () => { const st = track.getSettings?.(); return !!st?.width && !!st?.height && st.width > st.height; };
+  if (!portrait || !wide()) return;
+  for (const c of portraitFallbacks()) {
+    try {
+      await track.applyConstraints({ ...c, facingMode: "user" });
+    } catch {
+      continue;
+    }
+    if (!wide()) return;
+  }
+}
+
+import { portraitFallbacks, sizeLabel } from "@/lib/video-camera";
 
 const mediaOk = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== "undefined";
 
@@ -135,6 +156,7 @@ const INITIAL: Snapshot = {
   weak: false,
   blurSupported: false,
   blurOn: false,
+  camSize: null,
 };
 
 export class CallController {
@@ -246,8 +268,10 @@ export class CallController {
         stream.getTracks().forEach((t) => t.stop());
         return false;
       }
+      await fixPortrait(stream.getVideoTracks()[0]);
       this.localStream = stream;
       this.set({
+        camSize: sizeLabel(stream.getVideoTracks()[0]),
         micOn: stream.getAudioTracks()[0]?.enabled ?? false,
         camOn: stream.getVideoTracks()[0]?.enabled ?? false,
         hasLocal: true,
@@ -288,6 +312,7 @@ export class CallController {
     try {
       const s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: { deviceId: { exact: deviceId } } } : { video: { ...cameraSize(), deviceId: { exact: deviceId } } });
       const fresh = s.getTracks()[0];
+      if (kind === "video") await fixPortrait(fresh);
       const stream = this.localStream ?? new MediaStream();
       for (const old of kind === "audio" ? stream.getAudioTracks() : stream.getVideoTracks()) {
         stream.removeTrack(old);
@@ -296,7 +321,7 @@ export class CallController {
       stream.addTrack(fresh);
       this.localStream = stream;
       await this.pc?.getSenders().find((x) => x.track?.kind === fresh.kind)?.replaceTrack(fresh);
-      this.set({ ...(kind === "audio" ? { micOn: true } : { camOn: true }), localVer: this.snap.localVer + 1 });
+      this.set({ ...(kind === "audio" ? { micOn: true } : { camOn: true, camSize: sizeLabel(fresh) }), localVer: this.snap.localVer + 1 });
     } catch (e) {
       this.set({ error: mediaErrorMessage(e) });
     }
