@@ -242,8 +242,8 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
                       {m.clientName}
                     </Link>
                   </td>
-                  <td><span className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${areaAccent(m.area).dot}`} aria-hidden="true" />{areaLabels[m.area]}</span></td>
-                  <td>{m.responsible ? <span className="flex items-center gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800" aria-hidden="true">{initialsOf(m.responsible)}</span>{m.responsible}</span> : "—"}</td>
+                  <td className="whitespace-nowrap"><span className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${areaAccent(m.area).dot}`} aria-hidden="true" />{areaLabels[m.area]}</span></td>
+                  <td className="whitespace-nowrap">{m.responsible ? <span className="flex items-center gap-2"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800" aria-hidden="true">{initialsOf(m.responsible)}</span>{m.responsible}</span> : "—"}</td>
                   <td>
                     {(() => {
                       const e = nextByMatter.get(m.id);

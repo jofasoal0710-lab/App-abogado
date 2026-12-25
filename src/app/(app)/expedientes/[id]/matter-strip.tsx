@@ -66,9 +66,9 @@ export async function MatterStrip({ matterId, stage, responsible, canEditStage }
                 const days = daysUntil(e.startsAt);
                 const u = urgencyOf(days, false, e.kind);
                 return (
-                  <li key={e.id} className="flex items-center gap-2 text-sm">
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${URGENCY[u].dot}`} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">
+                  <li key={e.id} className="flex items-start gap-2 text-sm">
+                    <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${URGENCY[u].dot}`} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 break-words">
                       <span className="font-medium text-ink-900">{e.title}</span>
                       <span className="text-ink-600">
                         {" "}

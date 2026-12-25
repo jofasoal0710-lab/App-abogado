@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { logoutAction } from "@/app/login/actions";
 import { clearOfflineSheets } from "@/lib/offline-sheets";
 import { toggleDarkAction, toggleDensityAction } from "@/app/(app)/cuenta/theme-actions";
@@ -97,6 +97,25 @@ export function Sidebar({
   };
 
   const modeLabel = darkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
+  const recentBlock =
+    recent.length > 0 ? (
+          <div className="pt-2" data-testid="recientes">
+            <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-side-muted">Recientes</p>
+            <ul className="space-y-0.5">
+              {recent.map((m) => {
+                const here = pathname === `/expedientes/${m.id}` || pathname.startsWith(`/expedientes/${m.id}/`);
+                return (
+                  <li key={m.id}>
+                    <Link href={`/expedientes/${m.id}`} aria-current={here ? "page" : undefined} title={m.title} className={`flex flex-col rounded-lg px-3 py-1.5 text-sm transition-colors ${here ? "bg-side-hover text-side-fg" : "text-side-muted hover:bg-side-hover hover:text-side-fg"}`}>
+                      <span className="truncate font-medium">{m.title}</span>
+                      <span className="truncate text-xs">{m.number}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+    ) : null;
   const iconBtn = "rounded-md p-1.5 text-side-muted hover:bg-side-hover hover:text-side-fg focus-visible:outline-2 focus-visible:outline-side-fg";
 
   const panel = (
@@ -124,7 +143,8 @@ export function Sidebar({
           const isCollapsed = !!g.title && collapsed.has(g.title) && !containsActive;
           const listId = `menu-${gi}`;
           return (
-            <div key={g.title ?? gi} className={g.title ? "pt-2" : ""}>
+            <Fragment key={g.title ?? gi}>
+            <div className={g.title ? "pt-2" : ""}>
               {g.title && (
                 <button
                   type="button"
@@ -164,26 +184,10 @@ export function Sidebar({
                 </ul>
               )}
             </div>
+            {gi === 1 && recentBlock}
+            </Fragment>
           );
         })}
-        {recent.length > 0 && (
-          <div className="pt-2" data-testid="recientes">
-            <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-side-muted">Recientes</p>
-            <ul className="space-y-0.5">
-              {recent.map((m) => {
-                const here = pathname === `/expedientes/${m.id}` || pathname.startsWith(`/expedientes/${m.id}/`);
-                return (
-                  <li key={m.id}>
-                    <Link href={`/expedientes/${m.id}`} aria-current={here ? "page" : undefined} title={m.title} className={`flex flex-col rounded-lg px-3 py-1.5 text-sm transition-colors ${here ? "bg-side-hover text-side-fg" : "text-side-muted hover:bg-side-hover hover:text-side-fg"}`}>
-                      <span className="truncate font-medium">{m.title}</span>
-                      <span className="truncate text-xs opacity-80">{m.number}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
       </nav>
       <div className="mx-3 flex items-center gap-2 rounded-lg bg-side-2 px-3 py-3" data-tour="cuenta">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white" aria-hidden="true">
