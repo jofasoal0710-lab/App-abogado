@@ -39,7 +39,7 @@ export default async function SignPage() {
     <main className="mx-auto max-w-2xl px-4 py-8">
       <p className="font-serif text-lg font-semibold">{config.firmName}</p>
       <h1 className="mt-2 font-serif text-2xl font-semibold">{r.title}</h1>
-      <p className="mt-1 text-sm text-ink-600">Lee el documento y firma al final. El enlace vale hasta el {formatDateTime(r.expiresAt)}.</p>
+      <p className="mt-1 text-sm text-ink-600">Lee el documento y firma al final. El enlace vale hasta el {formatDateTime(r.expiresAt).replace(/\.$/, "")}.</p>
       {doc && (
         <section className="card mt-4 overflow-hidden" aria-label="Documento">
           {kind === "image" ? (

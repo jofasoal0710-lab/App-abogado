@@ -58,20 +58,24 @@ export function SignGuestPrompt({ roomId, peer, sign }: { roomId: number; peer: 
   }, [open, signed]);
   return (
     <>
-      <section className={`mt-3 rounded-2xl border p-3 text-sm ${signed ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-brand-200 bg-brand-50 text-ink-900"}`} role="status" data-testid="firma-aviso" data-status={sign.status}>
-        {signed ? (
-          <p>✓ Firmó «{sign.title}». ¡Gracias!</p>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p>
-              Le piden firmar: <strong>{sign.title}</strong>
-            </p>
-            <button type="button" className="btn-primary btn-sm tap" onClick={() => setOpen(true)} data-testid="firmar-ahora">
-              Firmar ahora
-            </button>
-          </div>
-        )}
-      </section>
+      {/* Flotante, por encima de un documento a pantalla completa (z-60): en el teléfono el aviso no puede quedar tapado. */}
+      {createPortal(
+        <section className={`fixed inset-x-3 bottom-3 z-[65] mx-auto max-w-xl rounded-2xl border p-3 text-sm shadow-lg ${signed ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-brand-200 bg-brand-50 text-ink-900"}`} role="status" data-testid="firma-aviso" data-status={sign.status}>
+          {signed ? (
+            <p>✓ Firmó «{sign.title}». ¡Gracias!</p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p>
+                Le piden firmar: <strong>{sign.title}</strong>
+              </p>
+              <button type="button" className="btn-primary btn-sm tap" onClick={() => setOpen(true)} data-testid="firmar-ahora">
+                Firmar ahora
+              </button>
+            </div>
+          )}
+        </section>,
+        document.body,
+      )}
       {open &&
         createPortal(
           <div className="fixed inset-0 z-[70] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={`Firmar: ${sign.title}`} data-testid="firma-pantalla">
