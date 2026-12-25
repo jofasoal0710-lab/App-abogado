@@ -89,3 +89,19 @@ export async function sendTestPush(userId: number): Promise<{ sent: number; fail
   setup();
   return deliver(userId, { kind: "plazo", refId: -Date.now() % 1_000_000, title: "Avisos activados", body: `Así te avisará ${config.firmName} de plazos y citas.`, url: "/semana" });
 }
+
+/**
+ * El cliente entró a su cita en video y la abogada no está en la sala: se le avisa al teléfono (una sola vez por cita)
+ * para que no tenga que estar mirando la pantalla. Nunca falla la entrada del cliente: cualquier error se ignora.
+ */
+export async function pushGuestWaiting(room: { id: number; createdById: number | null; title: string }, guestName: string): Promise<void> {
+  try {
+    if (!pushEnabled() || !room.createdById) return;
+    if (!(await claim(room.createdById, "cita", room.id))) return;
+    setup();
+    const r = await deliver(room.createdById, { kind: "cita", refId: room.id, title: "Su cliente ya está en la cita", body: `${guestName.slice(0, 60)} espera en «${room.title.slice(0, 60)}».`, url: `/video/${room.id}` });
+    if (!r.sent) await unclaim(room.createdById, "cita", room.id);
+  } catch (err) {
+    console.error("[push] no se pudo avisar de la sala de espera:", err);
+  }
+}

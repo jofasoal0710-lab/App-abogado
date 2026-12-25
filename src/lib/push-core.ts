@@ -5,7 +5,7 @@
  *  - una mención nueva en una nota (una vez por mención).
  * Los avisos solo llevan un título y una línea: nunca el contenido de un expediente.
  */
-export type PushKind = "plazo" | "evento" | "mencion";
+export type PushKind = "plazo" | "evento" | "mencion" | "cita";
 
 export type PushEvent = { id: number; kind: "audiencia" | "plazo" | "reunion" | "tarea"; title: string; startsAt: Date; completed: boolean; allDay?: boolean };
 

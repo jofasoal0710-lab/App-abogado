@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { requirePermission } from "@/lib/auth";
 import { addDaysISO, todayISO } from "@/lib/dates";
 import { errorRate, problemScreens, type UsageRow } from "@/lib/usage";
+import { averageRating, stars } from "@/lib/feedback-core";
 
 export const metadata: Metadata = { title: "Uso de la app" };
 
@@ -24,6 +25,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
     db.execute<{ day: string; n: number }>(sql`select day::text as day, count(distinct user_id)::int as n from usage_daily where day >= ${since} group by day order by day`),
     db.execute<{ n: number }>(sql`select count(*)::int as n from users where active`),
   ]);
+  const opinionRows = (await db.execute<{ rating: number }>(sql`select rating from matter_feedback where answered_at is not null and answered_at >= ${since}::date`)).rows;
+  const opinionAvg = averageRating(opinionRows.map((o) => Number(o.rating)));
   const rows: UsageRow[] = rowsRes.rows;
   const problems = problemScreens(rows);
   const top = rows.slice(0, 15);
@@ -47,6 +50,14 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           </nav>
         }
       />
+      <section className="card card-pad mb-4" aria-labelledby="opiniones-h" data-testid="opiniones-clientes">
+        <h2 id="opiniones-h" className="font-serif text-lg font-semibold">Opinión de los clientes</h2>
+        {opinionAvg === null ? (
+          <p className="mt-1 text-sm text-ink-600">Todavía nadie contestó en estos {days} días. La opinión se pide desde un expediente cerrado.</p>
+        ) : (
+          <p className="mt-1 text-sm text-ink-800"><span className="text-xl text-amber-600" aria-hidden="true">{stars(Math.round(opinionAvg))}</span> <strong>{String(opinionAvg).replace(".", ",")}</strong> de 5, según {opinionRows.length} {opinionRows.length === 1 ? "respuesta" : "respuestas"} en {days} días.</p>
+        )}
+      </section>
       {rows.length === 0 ? (
         <div className="card"><EmptyState title="Todavía no hay datos de uso">Se empiezan a contar cuando el equipo navega por la app.</EmptyState></div>
       ) : (

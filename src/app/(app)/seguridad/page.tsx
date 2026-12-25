@@ -64,6 +64,7 @@ export default async function SecurityLogPage({ searchParams }: { searchParams: 
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/seguridad/cambios" className="btn-secondary">Cambios y borrados</Link>
+            <Link href="/seguridad/salud" className="btn-secondary" data-testid="ver-salud">Salud de la app</Link>
             {can(viewer, "equipo.gestionar") && <Link href="/seguridad/respaldos" className="btn-secondary">Copias de seguridad</Link>}
           </div>
         }

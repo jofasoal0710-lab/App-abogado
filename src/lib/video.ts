@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, or, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/db";
-import { documents, matterNotes, matters, securityEvents, videoComments, videoConsentLog, videoRecordingParts, videoRecordings, videoRooms, videoSignals, type VideoRoom } from "@/db/schema";
+import { documents, matterNotes, matters, securityEvents, signatureRequests, videoComments, videoConsentLog, videoRecordingParts, videoRecordings, videoRooms, videoSignals, type VideoRoom } from "@/db/schema";
 import { getAccessibleMatter } from "./access";
 import { getCurrentUser, type CurrentUser } from "./auth";
 import { can } from "./permissions";
@@ -28,6 +28,7 @@ import { clearPresenting, presentingOf } from "./video-present";
 import { PRESENT_HOST_FRESH_MS, presentedLines, type Presenting } from "./video-present-core";
 import { commentLines } from "./video-comments-core";
 import { SHARE_HOST_FRESH_MS } from "./video-screen-core";
+import { signStatus } from "./signature-core";
 import { clearLive } from "./video-live";
 import { hashRoomToken } from "./video-token";
 
@@ -188,7 +189,7 @@ export async function endRoom(room: VideoRoom, user: CurrentUser, status: "final
   const endedAt = new Date();
   const claimed = await db
     .update(videoRooms)
-    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, sharingSince: null, liveView: null, liveSince: null, guestPeerId: null, guestSeenAt: null })
+    .set({ status, endedAt, tokenEnc: null, consentState: "ninguno", activeRecordingId: null, presentingDocumentId: null, presentingPage: 1, presentingSince: null, sharingSince: null, liveView: null, liveSince: null, signTokenEnc: null, guestPeerId: null, guestSeenAt: null })
     .where(and(eq(videoRooms.id, room.id), eq(videoRooms.status, "abierta")))
     .returning();
   if (!claimed[0]) return;
@@ -271,6 +272,13 @@ export async function roomView(actor: Actor) {
     if (!hostIsFresh(room, now, PRESENT_HOST_FRESH_MS)) await clearLive(room.id);
     else live = { sections: room.liveView.sections, since: room.liveSince.toISOString() };
   }
+  // Firma pedida durante la cita: pendiente o ya firmada (si se revocó o caducó, es como si no hubiera).
+  let sign: { title: string; status: "pendiente" | "firmada"; signer: string | null } | null = null;
+  if (room.signRequestId) {
+    const [sr] = await db.select().from(signatureRequests).where(eq(signatureRequests.id, room.signRequestId)).limit(1);
+    const st = sr ? signStatus(sr, now) : null;
+    if (sr && (st === "pendiente" || st === "firmada")) sign = { title: sr.title, status: st, signer: st === "firmada" ? sr.signerName : null };
+  }
   // Los comentarios del cliente los ve solo la abogada.
   const comments =
     actor.side === "host"
@@ -279,6 +287,7 @@ export async function roomView(actor: Actor) {
   return {
     status: room.status,
     comments,
+    sign,
     presenting,
     sharing,
     live,

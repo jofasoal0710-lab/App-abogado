@@ -10,6 +10,7 @@ import { copyText } from "@/lib/clipboard";
 import { blockedWhere, canShareHere, isAllowedTarget, type ShareScope } from "@/lib/video-screen-core";
 import { consentText, formatDuration } from "@/lib/video-core";
 import { presentationSrc, type Presenting } from "@/lib/video-present-core";
+import { AskSignatureButton, SignGuestPrompt, SignHostBar } from "./room-sign";
 import { formatBytes } from "@/lib/file-types";
 import { CallController, type View } from "./call-controller";
 import { EndCard, MicMeter, NotesPanel, playBeep, WeakBanner } from "./room-extras";
@@ -174,6 +175,7 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
                 <button type="button" className="btn-secondary btn-sm tap" onClick={() => go(presenting.page + 1)} aria-label="Página siguiente">›</button>
               </div>
             )}
+            <AskSignatureButton roomId={roomId} documentId={presenting.documentId} />
             <button type="button" className="btn-danger btn-sm tap" onClick={() => void ctl.stopPresenting()} data-testid="dejar-de-presentar">
               Dejar de presentar
             </button>
@@ -1320,6 +1322,8 @@ export function VideoRoom({ roomId, side, title, firm, lawyerName, matterLabel, 
       {view?.live && <LivePanel ctl={ctl} side={side} live={view.live} lawyerName={lawyerName} onChange={() => setLiveOpen(true)} />}
       {side === "host" && picking && !view?.presenting && <PresentPicker ctl={ctl} onClose={() => setPicking(false)} />}
       {view?.presenting && <PresentPanel ctl={ctl} roomId={roomId} side={side} presenting={view.presenting} lawyerName={lawyerName} />}
+      {view?.sign && side === "host" && <SignHostBar roomId={roomId} sign={view.sign} />}
+      {view?.sign && side === "guest" && <SignGuestPrompt roomId={roomId} peer={ctl.peerId} sign={view.sign} />}
 
       {side === "host" && consent === "rechazado" && !notice && (
         <p className="mt-3 rounded-md bg-ink-50 p-3 text-sm text-ink-700" role="status" data-testid="aviso-rechazo">

@@ -89,6 +89,11 @@ export default async function InvoicesPage({
                 Cobros recurrentes
               </Link>
             )}
+            {can(user, "facturacion.cobros") && (
+              <Link href="/facturas/conciliar" className="btn-secondary" data-testid="ver-conciliar">
+                Conciliar cobros
+              </Link>
+            )}
             <Link href="/facturas/nueva" className="btn-primary">
               Nueva factura
             </Link>

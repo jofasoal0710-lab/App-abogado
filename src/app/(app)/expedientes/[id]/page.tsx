@@ -45,6 +45,8 @@ import { StartTimer } from "@/components/timer/timer-bar";
 import { DocumentRequestsSection } from "./document-requests";
 import { TimelineTab } from "./timeline-tab";
 import { mentionableUsers } from "@/lib/mentions";
+import { loadMatterFeedback } from "@/lib/feedback";
+import { FeedbackCard } from "./opinion/feedback-card";
 
 export const metadata: Metadata = { title: "Expediente" };
 
@@ -248,6 +250,9 @@ export default async function MatterPage({
         <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           Expediente {matterStatusLabels[matter.status].toLowerCase()}. La carta y el resumen del cierre quedaron en las notas.
         </p>
+      )}
+      {(matter.status === "cerrado" || matter.status === "archivado") && (
+        <FeedbackCard matterId={matter.id} view={await loadMatterFeedback(matter.id)} canRequest={can(user, "clientes.gestionar")} />
       )}
       {sp.generado && tab === "documentos" && (
         <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">

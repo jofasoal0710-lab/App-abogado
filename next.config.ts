@@ -64,6 +64,25 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // La página de firma se puede incrustar solo dentro de la propia app: es lo que permite firmar durante una cita en video.
+        source: "/firmar/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/firmar",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
         // El documento que se firma se muestra dentro de la propia página de firma.
         source: "/api/firmar/ver",
         headers: [

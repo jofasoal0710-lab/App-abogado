@@ -1477,6 +1477,9 @@ export const videoRooms = pgTable(
     muteGuestAt: timestamp("mute_guest_at", { withTimezone: true }),
     /** Cuándo se le mandó al cliente el resumen de la cita por correo (null = no se ha mandado). */
     summarySentAt: timestamp("summary_sent_at", { withTimezone: true }),
+    /** Firma pedida durante la cita: la solicitud y su token cifrado (se borra al terminar la cita). */
+    signRequestId: integer("sign_request_id"),
+    signTokenEnc: text("sign_token_enc"),
     /** Horas registradas desde esta cita (para no registrarlas dos veces). */
     timeEntryId: integer("time_entry_id").references(() => timeEntries.id, { onDelete: "set null" }),
     startedAt: timestamp("started_at", { withTimezone: true }),
@@ -1679,6 +1682,27 @@ export const signatureRequests = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("signature_requests_matter_idx").on(t.matterId)],
+).enableRLS();
+
+/** Opinión del cliente al cerrar un expediente: un enlace de un solo uso (de 1 a 5 estrellas y un comentario opcional). */
+export const matterFeedback = pgTable(
+  "matter_feedback",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** El token cifrado, para que el despacho pueda volver a ver el enlace mientras no se conteste. */
+    tokenEnc: text("token_enc").notNull(),
+    createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    rating: integer(),
+    comment: text(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (t) => [index("matter_feedback_matter_idx").on(t.matterId)],
 ).enableRLS();
 
 /** «Ya pagué» del cliente desde su portal: un aviso que el despacho confirma (y entonces se registra el pago) o rechaza. */

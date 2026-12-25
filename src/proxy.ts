@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/csp";
 
 /** Páginas que se pueden incrustar en la propia app: lo que se presenta en una cita en video. */
-const FRAMEABLE = /^\/(?:expedientes|documentos|escritos)(?:\/|$)/;
+const FRAMEABLE = /^\/(?:expedientes|documentos|escritos|firmar)(?:\/|$)/;
 
 /**
  * Añade la política de seguridad de contenido con un nonce nuevo en cada página (ver lib/csp.ts).

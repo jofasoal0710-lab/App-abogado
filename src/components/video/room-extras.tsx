@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/icons";
 import { emailSummaryAction, endSummaryAction, logRoomHoursAction, saveRoomNotesAction, type EndSummary } from "@/app/(app)/expedientes/[id]/video/actions";
 import { copyText } from "@/lib/clipboard";
+import { FollowupTasks, NextCall } from "./room-followup";
 
 /** Barra que se mueve con la voz: sirve para comprobar que el micrófono capta sonido antes de entrar. No usa estado de React (se anima sola). */
 export function MicMeter({ stream, active }: { stream: MediaStream | null; active: boolean }) {
@@ -259,6 +260,8 @@ export function EndCard({ roomId, backHref }: { roomId: number; backHref?: strin
           {data.clientEmail && !data.mailReady && <p className="mt-2 text-xs text-ink-600" data-testid="sin-smtp">El servidor aún no tiene el correo configurado: descargue el PDF o use WhatsApp.</p>}
         </div>
       </section>
+      <FollowupTasks roomId={roomId} data={data} />
+      <NextCall roomId={roomId} data={data} />
       {backHref && (
         <a className="btn-primary inline-flex" href={backHref}>
           Volver a las citas

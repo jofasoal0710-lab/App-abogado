@@ -30,6 +30,8 @@ export type View = {
   sharing: boolean;
   /** Comentarios que dejó el cliente (solo los ve la abogada). */
   comments?: { id: number; at: string; doc: string | null; page: number | null; text: string }[];
+  /** Firma pedida en esta cita: la ven la abogada y el cliente. */
+  sign?: { title: string; status: "pendiente" | "firmada"; signer: string | null } | null;
   /** Vista del expediente en vivo (teléfono): qué partes y desde cuándo; null = ninguna. */
   live?: { sections: string[]; since: string } | null;
   consent: ConsentState;

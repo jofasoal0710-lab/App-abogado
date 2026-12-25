@@ -1,7 +1,7 @@
 name: CI
 
 # Revisa cada cambio antes de publicarlo: tipos, estilo de código, pruebas unitarias y que la app compile.
-# Las pruebas de navegador (Playwright) necesitan una base de datos con datos de demostración y se corren aparte.
+# Las pruebas de navegador (trabajo `navegador`) arrancan la app con datos de demostración y recorren las pantallas principales.
 on:
   push:
     branches: ["**"]
@@ -38,3 +38,54 @@ jobs:
           # Solo para que la compilación no se queje: ninguna consulta se ejecuta al compilar.
           DATABASE_URL: postgres://ci:ci@localhost:5432/ci
           AUTH_SECRET: ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci
+
+  navegador:
+    # Prueba de humo en navegador: arranca la app con datos de demostración y recorre las pantallas principales.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: verificar
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+      AUTH_SECRET: ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci
+      SEED_ADMIN_PASSWORD: Ci-admin-2026-prueba
+      SEED_DEMO_PASSWORD: ci-demo-2026-prueba
+      E2E_ADMIN_PASSWORD: Ci-admin-2026-prueba
+      E2E_DEMO_PASSWORD: ci-demo-2026-prueba
+      UPLOAD_DIR: /tmp/uploads-ci
+      APP_URL: http://localhost:3000
+      BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Preparar la base de datos (con datos de demostración)
+        run: |
+          npm run db:migrate
+          npm run db:seed -- --demo
+      - name: Compilar y arrancar la app
+        run: |
+          npm run build
+          nohup npm start > /tmp/app.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
+      - name: Instalar el navegador
+        run: npx playwright install --with-deps chromium
+      - name: Pruebas de navegador
+        run: npm run e2e
+      - name: Registro de la app (si falló)
+        if: failure()
+        run: tail -n 80 /tmp/app.log || true
