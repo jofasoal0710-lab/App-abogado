@@ -1,0 +1,40 @@
+#!/bin/bash
+# Corre la batería de pruebas de navegador. Uso: correr-suites.sh [suite ...]   (sin argumentos, todas)
+# Cada suite que falla se repite una vez: si la segunda pasa, se anota como «intermitente» (no cuenta como error de la app).
+# Resultado en /tmp/agente/out/resumen.txt (una línea por suite) y el detalle en /tmp/agente/out/<suite>.log
+W=/tmp/agente
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+set -a; . "$W/env.sh"; set +a
+export NODE_PATH="$(npm root -g 2>/dev/null):$ROOT/node_modules"
+export CHROMIUM_PATH=${CHROMIUM_PATH:-$([ -x /opt/pw-browsers/chromium ] && echo /opt/pw-browsers/chromium)}
+export START_CMD="bash $ROOT/agente/servidor.sh 3100 smtp"
+export DATABASE_URL
+OUT="$W/out"; mkdir -p "$OUT"; : > "$OUT/resumen.txt"
+
+# nombre:modo (smtp = servidor 3100; nosmtp = servidor 3101). Las de «lote7» reinician el servidor, por eso va al final.
+TODAS="lote5 lote6 lote8 lote9 lote10 lote10b lote11:smtp lote11:nosmtp lote12:smtp lote12:nosmtp lote13 lote13-dark mejoras4 smoke portal-resumen video2 video3 video4 video5 video6 video7 video8 video9 video10 video11 video12 video13 video14 lote7"
+LISTA=${*:-$TODAS}
+
+correr() { # $1 suite  $2 modo  $3 intento
+  local base=http://localhost:3100; [ "$2" = "nosmtp" ] && base=http://localhost:3101
+  ( cd "$ROOT/agente/suites" && BASE_URL=$base timeout 1200 xvfb-run -a node "$1.cjs" ${2:+$2} ) > "$OUT/$1${2:+-$2}.log" 2>&1
+}
+for item in $LISTA; do
+  s=${item%%:*}; m=""; [ "$item" != "$s" ] && m=${item#*:}
+  [ -f "$ROOT/agente/suites/$s.cjs" ] || { echo "$item: NO EXISTE" >> "$OUT/resumen.txt"; continue; }
+  correr "$s" "$m"; rc=$?
+  tot=$(grep -E "comprobaciones correctas" "$OUT/$s${m:+-$m}.log" | tail -1 | sed -E 's/^([0-9]+\/[0-9]+).*/\1/')
+  if [ $rc -ne 0 ]; then
+    cp "$OUT/$s${m:+-$m}.log" "$OUT/$s${m:+-$m}.intento1.log"
+    correr "$s" "$m"; rc2=$?
+    tot2=$(grep -E "comprobaciones correctas" "$OUT/$s${m:+-$m}.log" | tail -1 | sed -E 's/^([0-9]+\/[0-9]+).*/\1/')
+    if [ $rc2 -eq 0 ]; then echo "$item: INTERMITENTE (1.º intento ${tot:-sin resultado}; 2.º $tot2)" >> "$OUT/resumen.txt"
+    else echo "$item: FALLA ${tot2:-sin resultado} → $(grep -E '^FAIL' "$OUT/$s${m:+-$m}.log" | head -3 | cut -c1-160 | tr '\n' '|')" >> "$OUT/resumen.txt"; fi
+  else
+    echo "$item: OK $tot" >> "$OUT/resumen.txt"
+  fi
+  # Si una suite dejó el servidor caído (p. ej. lote7), se vuelve a levantar.
+  curl -s -o /dev/null http://localhost:3100/login || bash "$ROOT/agente/servidor.sh" 3100 smtp >/dev/null
+  curl -s -o /dev/null http://localhost:3101/login || bash "$ROOT/agente/servidor.sh" 3101 nosmtp >/dev/null
+done
+echo; cat "$OUT/resumen.txt"

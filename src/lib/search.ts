@@ -1,6 +1,6 @@
 /** Patrón para ILIKE con los comodines escapados: buscar "100%" no devuelve todo. */
 export function likePattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return `%${q.replace(/\u0000/g, "").replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
 export function pageParam(value: string | undefined): number {

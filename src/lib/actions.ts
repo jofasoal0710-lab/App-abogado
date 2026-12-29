@@ -9,7 +9,8 @@ export function firstZodError(error: { issues: { message: string }[] }): string 
 
 export function str(formData: FormData, key: string): string {
   const v = formData.get(key);
-  return typeof v === "string" ? v.trim() : "";
+  // Sin caracteres nulos: PostgreSQL no los admite en un texto y la acción acabaría en error 500.
+  return typeof v === "string" ? v.replace(/\u0000/g, "").trim() : "";
 }
 
 export function optStr(formData: FormData, key: string): string | null {

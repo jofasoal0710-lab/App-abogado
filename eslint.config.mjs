@@ -25,7 +25,7 @@ const config = [
     },
   },
   {
-    ignores: [".next/**", "node_modules/**", "graphify-out/**", "qa-bug-hunt/**", "drizzle/**", "public/**", "next-env.d.ts"],
+    ignores: [".next/**", "node_modules/**", "graphify-out/**", "qa-bug-hunt/**", "agente/suites/**", "drizzle/**", "public/**", "next-env.d.ts"],
   },
 ];
 

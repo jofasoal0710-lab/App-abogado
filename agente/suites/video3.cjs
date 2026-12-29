@@ -1,0 +1,33 @@
+// Regresión: llegar a la sala navegando por dentro de la app (sin recargar) debe dejar usar la cámara.
+const H = require("./h.cjs");
+const { check, q, one, waitFor } = H;
+(async () => {
+  await q("delete from video_rooms");
+  const b = await H.launch();
+  const ctx = await H.ctxFor(b);
+  const p = await H.login(ctx, "lucia@bufete.local", "demo-bufete-2026");
+  await p.goto("/clientes");
+  const allows = () => p.evaluate(() => document.featurePolicy.allowsFeature("camera") && document.featurePolicy.allowsFeature("microphone"));
+  check("en Clientes la cámara está apagada por política (como en el resto de la app)", (await allows()) === false);
+  await p.click("a[href='/expedientes']");
+  await p.waitForURL(/\/expedientes$/);
+  await p.click("a:has-text('EXP-2026-0003')").catch(async () => p.goto("/expedientes/3"));
+  await p.waitForURL(/\/expedientes\/3/);
+  await p.click("[data-testid=cita-video]");
+  await p.waitForURL(/\/video$/);
+  await p.fill("[data-testid=nueva-cita] input[name=title]", "Prueba de navegación");
+  await p.click("[data-testid=nueva-cita] button");
+  await p.locator("[data-testid=enlace-cita-url]").waitFor();
+  await p.click("text=Entrar a la sala");
+  await p.waitForURL(/\/video\/\d+$/);
+  check("desde «Entrar a la sala» (tras navegar dentro de la app) la cámara y el micrófono quedan permitidos", await waitFor(allows, 8000));
+  check("   y la vista previa funciona", await waitFor(() => p.evaluate(() => { const v = document.querySelector("[data-testid=vista-previa]"); return !!v && v.videoWidth > 0; }), 15000));
+  await p.goto("/clientes"); await p.click("a[href='/expedientes']"); await p.waitForURL(/\/expedientes$/);
+  await p.goto("/expedientes/3/video", { waitUntil: "load" });
+  await p.goto("/clientes"); await p.click("a[href='/expedientes']"); await p.click("a:has-text('EXP-2026-0003')").catch(async () => p.goto("/expedientes/3"));
+  await p.click("[data-testid=cita-video]"); await p.waitForURL(/\/video$/);
+  await p.locator("[data-testid=lista-citas] a:has-text('Entrar'):visible").first().click();
+  await p.waitForURL(/\/video\/\d+$/);
+  check("desde «Entrar» de la lista de citas también", await waitFor(allows, 8000));
+  await b.close(); await H.finish();
+})().catch(async (e) => { console.error(e); H.check("terminó sin excepciones", false, e.message); await H.finish(1); });

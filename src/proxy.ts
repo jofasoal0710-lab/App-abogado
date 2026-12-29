@@ -12,6 +12,8 @@ const FRAMEABLE = /^\/(?:expedientes|documentos|escritos|firmar)(?:\/|$)/;
  * sesión y los permisos (ver lib/auth.ts); aquí solo se añaden cabeceras.
  */
 export function proxy(request: NextRequest) {
+  // Un carácter nulo (%00) en la dirección hace fallar la consulta a la base de datos (error 500). Nunca es legítimo: se rechaza aquí.
+  if (/%00/i.test(request.nextUrl.search)) return new NextResponse("Solicitud no válida.", { status: 400 });
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env, FRAMEABLE.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);

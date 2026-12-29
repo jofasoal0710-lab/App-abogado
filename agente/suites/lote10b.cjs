@@ -1,0 +1,37 @@
+// Comentarios del cliente desde el teléfono (presentación a pantalla completa).
+const H = require("./h.cjs");
+const { check, q, one, waitFor, fs, STORE, BASE } = H;
+const crypto = require("crypto");
+const S = "/tmp/agente";
+const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const attr = (p, sel, a) => p.locator(sel).first().getAttribute(a).catch(() => null);
+(async () => {
+  await q("delete from video_rooms"); await q("delete from documents where name like 'CMT-%'");
+  const key = crypto.randomUUID() + ".pdf"; fs.writeFileSync(`${STORE}/${key}`, fs.readFileSync(`${S}/ocr/escaneado2.pdf`));
+  await one("insert into documents (matter_id, name, category, mime_type, size_bytes, storage_key, uploaded_by_id) values (1,'CMT-movil.pdf','Oficio','application/pdf',$1,$2,3) returning id", [fs.statSync(`${STORE}/${key}`).size, key]);
+  const b = await H.launch();
+  const hc = await H.ctxFor(b);
+  const gc = await b.newContext({ baseURL: BASE, permissions: ["camera", "microphone"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const host = await H.login(hc, "lucia@bufete.local", "demo-bufete-2026");
+  await host.goto("/expedientes/1/video"); await host.fill("[data-testid=nueva-cita] input[name=title]", "Comentario móvil"); await host.click("[data-testid=nueva-cita] button");
+  const link = await host.locator("[data-testid=enlace-cita-url]").inputValue(); const rid = (await one("select id from video_rooms order by id desc limit 1")).id;
+  await host.goto(`/video/${rid}`); await host.click("[data-testid=entrar-sala]"); await host.locator("[data-testid=cita-sala]").waitFor({ timeout: 15000 });
+  const guest = await gc.newPage(); await guest.goto(link); await guest.fill("[data-testid=nombre-cliente]", "Ana Mora Prueba"); await guest.click("[data-testid=entrar-sala]"); await guest.locator("[data-testid=cita-sala]").waitFor({ timeout: 15000 });
+  check("conectan", await waitFor(async () => (await attr(host, "[data-testid=cita-sala]", "data-conn")) === "connected" && (await attr(guest, "[data-testid=cita-sala]", "data-conn")) === "connected", 40000));
+  await host.click("[data-testid=presentar-documento]"); await host.locator("[data-testid=lista-presentables] li", { hasText: "CMT-movil.pdf" }).locator("button").click();
+  check("en el teléfono el documento se ve a pantalla completa", await guest.locator("[data-testid=documento-presentado]").waitFor({ timeout: 10000 }).then(() => true).catch(() => false));
+  check("el cuadro de comentarios está oculto hasta pulsar «Comentar»", (await guest.locator("[data-testid=comentario-form]").count()) === 0 && await guest.locator("[data-testid=abrir-comentario]").isVisible());
+  await guest.click("[data-testid=abrir-comentario]");
+  check("«Comentar» abre el cuadro", await guest.locator("[data-testid=comentario-form]").isVisible());
+  const box = await guest.locator("[data-testid=comentario-form]").boundingBox(); const vp = guest.viewportSize();
+  check("el cuadro cabe en la pantalla del teléfono", box && box.x >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1, JSON.stringify(box));
+  check("sin desplazamiento horizontal", await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await guest.fill("[data-testid=comentario-texto]", "No entiendo la cláusula penal");
+  await guest.click("[data-testid=comentario-enviar]");
+  check("se envía desde el teléfono", await guest.locator("[data-testid=comentario-enviado]").waitFor({ timeout: 8000 }).then(() => true).catch(() => false));
+  check("y llega a la abogada", await waitFor(async () => /cláusula penal/.test(await host.locator("[data-testid=comentarios-cliente]").innerText().catch(() => "")), 10000));
+  await guest.waitForTimeout(1200); await guest.addScriptTag({ content: axeSrc });
+  const ax = await guest.evaluate(async () => { const x = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } }); return x.violations.map((v) => `${v.id}:${v.nodes.length}:${(v.nodes[0]?.html ?? "").slice(0, 90)}`); });
+  check("accesibilidad en el teléfono con el cuadro abierto", ax.length === 0, ax.join(" | "));
+  await b.close(); await H.finish();
+})().catch(async (e) => { console.error(e); H.check("terminó sin excepciones", false, e.message); await H.finish(1); });
