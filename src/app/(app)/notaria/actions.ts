@@ -48,16 +48,19 @@ export async function saveNotaryProfileAction(_prev: ActionState, formData: Form
   return { ok: "Perfil de notario guardado." };
 }
 
+// Los topes evitan que un número enorme no quepa en la columna (error 500).
+const folio = z.number().int().min(1, "El folio debe ser 1 o más").max(1_000_000, "El folio no puede pasar de 1 000 000").nullable();
+
 const deedSchema = z.object({
-  number: z.number({ error: "Número de escritura no válido" }).int().min(1, "Número de escritura no válido"),
+  number: z.number({ error: "Número de escritura no válido" }).int().min(1, "Número de escritura no válido").max(1_000_000, "Número de escritura no válido"),
   volume: z.string().max(20).nullable(),
-  folioStart: z.number().int().min(1).nullable(),
-  folioEnd: z.number().int().min(1).nullable(),
+  folioStart: folio,
+  folioEnd: folio,
   grantedOn: isoDate,
   grantedAt: z.string().max(60).nullable(),
   act: z.string().min(3, "Indica el acto o contrato").max(300),
   notes: z.string().max(2000).nullable(),
-});
+}).refine((d) => !d.folioStart || !d.folioEnd || d.folioEnd >= d.folioStart, { message: "El folio final no puede ser menor que el inicial.", path: ["folioEnd"] });
 
 const intOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 
@@ -81,7 +84,6 @@ export async function createDeedAction(_prev: ActionState, formData: FormData): 
   const parsed = parseDeed(formData);
   if (!parsed.success) return { error: firstZodError(parsed.error) };
   const d = parsed.data;
-  if (d.folioStart && d.folioEnd && d.folioEnd < d.folioStart) return { error: "El folio final no puede ser menor que el inicial." };
   const [dup] = await db.select({ id: deeds.id }).from(deeds).where(and(eq(deeds.notaryId, u.id), eq(deeds.number, d.number)));
   if (dup) return { error: `Ya existe la escritura número ${d.number} en tu protocolo. El siguiente libre es el ${await nextDeedNumber(u.id)}.` };
   const [row] = await db.insert(deeds).values({ ...d, notaryId: u.id }).returning({ id: deeds.id });
