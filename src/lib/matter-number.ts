@@ -16,7 +16,7 @@ export async function nextMatterNumber(tx: Tx): Promise<string> {
     .select({ number: matters.number })
     .from(matters)
     .where(like(matters.number, `${prefix}-${year}-%`))
-    .orderBy(desc(matters.number))
+    .orderBy(desc(sql`length(${matters.number})`), desc(matters.number))
     .limit(1);
   return formatNumber(prefix, year, nextSequence(last?.number, prefix, year));
 }

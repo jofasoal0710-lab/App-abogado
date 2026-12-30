@@ -22,10 +22,7 @@
 | 10 | Accesibilidad, teléfono, modo oscuro, rendimiento y carga | — |
 
 ## Hallazgos abiertos
-- Cobro manual acepta fecha futura (sospecha).
-- Facturas recurrentes no miran si el expediente está cerrado (sospecha).
-- Numeración de facturas repetiría a partir de 10 000 en un año (sospecha).
-- `einvoices.total_cents` es de 32 bits (confirmar y migrar a bigint).
+(ninguno; las cuatro sospechas de Cobro de la primera vuelta quedaron corregidas)
 
 ## Corregidos por el agente
 | Fecha | Qué | Commit |
@@ -34,6 +31,7 @@
 | 2026-12-30 | Un depósito del estado de cuenta se podía registrar dos veces | ver historial |
 | 2026-12-30 | Tarifas, importes y cantidades enormes daban error 500 | ver historial |
 | 2026-12-30 | `npm audit` con 3 avisos (node-forge, sanitize-html, domutils) | ver historial |
+| 2026-12-30 | Cobro manual con fecha futura; facturas recurrentes de un expediente cerrado; numeración repetida al pasar de 9 999 (facturas y expedientes); total de factura electrónica de 32 bits (migración 0055) | ver historial |
 | (preparación) | Un `%00` (carácter nulo) en la dirección o en un formulario daba error 500 en clientes y documentos | ver historial |
 
 ## Línea base de la batería (preparación, base limpia `abogado_agente`)

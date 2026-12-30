@@ -340,7 +340,8 @@ export async function emitInvoiceAction(id: number) {
         .select({ number: invoices.number })
         .from(invoices)
         .where(like(invoices.number, `${prefix}-${year}-%`))
-        .orderBy(desc(invoices.number))
+        // Por longitud primero: como texto, «…-9999» le gana a «…-10000» y el número se repetiría al pasar de 9 999 en un año.
+        .orderBy(desc(sql`length(${invoices.number})`), desc(invoices.number))
         .limit(1);
       const number = formatNumber(prefix, year, nextSequence(last?.number, prefix, year));
       const dueDate = isRectification ? null : inv.dueDate && inv.dueDate >= today ? inv.dueDate : addDaysISO(today, 30);
@@ -386,6 +387,8 @@ export async function registerPaymentAction(
     reference: optStr(formData, "reference"),
   });
   if (!parsed.success) return { error: firstZodError(parsed.error) };
+  // Un cobro no puede llevar una fecha futura: movería el saldo y los reportes a un día que aún no llega.
+  if (parsed.data.paidAt > todayISO()) return { error: "La fecha del cobro no puede ser futura." };
 
   try {
     await db.transaction(async (tx) => {

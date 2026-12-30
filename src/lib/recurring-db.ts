@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { clients, invoiceItems, invoices, recurringInvoices } from "@/db/schema";
+import { clients, invoiceItems, invoices, matters, recurringInvoices } from "@/db/schema";
 import { asActor } from "./data-audit";
 import { config } from "./config";
 import { todayISO } from "./dates";
@@ -21,6 +21,11 @@ export async function runRecurring(opts: { today?: string } = {}): Promise<Recur
   const result: RecurringResult = { checked: rules.length, created: 0, ids: [] };
   for (const rule of rules) {
     if (!isDue(rule, today)) continue;
+    // Si el expediente ya se cerró o se archivó, no se prepara nada (y el mes no se «reclama»: si se reabre, se prepara).
+    if (rule.matterId !== null) {
+      const [m] = await db.select({ status: matters.status }).from(matters).where(eq(matters.id, rule.matterId)).limit(1);
+      if (!m || m.status === "cerrado" || m.status === "archivado") continue;
+    }
     const id = await asActor(rule.createdById ?? 0, async (tx) => {
       const claimed = await tx
         .update(recurringInvoices)

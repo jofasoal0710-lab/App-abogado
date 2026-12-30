@@ -1,0 +1,1 @@
+ALTER TABLE "einvoices" ALTER COLUMN "total_cents" SET DATA TYPE bigint;

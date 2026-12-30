@@ -386,6 +386,13 @@
       "when": 1798179301527,
       "tag": "0054_firma_en_cita",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798598535782,
+      "tag": "0055_factura_electronica_total_bigint",
+      "breakpoints": true
     }
   ]
 }

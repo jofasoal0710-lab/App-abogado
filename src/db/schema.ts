@@ -938,7 +938,7 @@ export const einvoices = pgTable(
     consecutive: text().notNull(),
     clave: text().notNull().unique(),
     issuedAt: text("issued_at").notNull(),
-    totalCents: integer("total_cents").notNull(),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
     status: einvoiceStatusEnum().notNull().default("enviando"),
     signedXml: text("signed_xml").notNull(),
     responseXml: text("response_xml"),
