@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConflictHint } from "@/components/conflict-hint";
+import { CreateClientLink } from "@/components/create-client-link";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Field } from "@/components/ui";
 import type { Matter } from "@/db/schema";
@@ -17,6 +18,7 @@ export function MatterForm({
   clients,
   lawyers,
   defaultClientId,
+  prefill,
   defaultResponsibleId,
   canChangeResponsible = true,
   cancelHref,
@@ -28,6 +30,8 @@ export function MatterForm({
   clients: Option[];
   lawyers: Option[];
   defaultClientId?: number;
+  /** Lo que ya se había escrito antes de ir a crear el cliente que faltaba. */
+  prefill?: { title?: string; area?: string; court?: string; opposingParty?: string };
   defaultResponsibleId?: number;
   /** Falso si no puedes cambiar el responsable (no eres administrador ni el responsable actual). */
   canChangeResponsible?: boolean;
@@ -41,7 +45,7 @@ export function MatterForm({
       <ConflictHint fields={{ contraparte: "opposingParty" }} exclude={{ expediente: matter?.id }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Título del expediente" className="sm:col-span-2">
-          <input className="input" name="title" defaultValue={matter?.title} required />
+          <input className="input" name="title" defaultValue={matter?.title ?? prefill?.title} required />
         </Field>
         <div>
           <Field label="Cliente">
@@ -59,10 +63,7 @@ export function MatterForm({
           {!matter && (
             <p className="hint">
               ¿No está en la lista?{" "}
-              <Link href="/clientes/nuevo" className="link" data-testid="crear-cliente">
-                Crea primero el cliente
-              </Link>{" "}
-              y desde su ficha pulsa «Nuevo expediente».
+              <CreateClientLink>Crea el cliente ahora</CreateClientLink>: al guardarlo vuelves aquí con lo que ya escribiste y el cliente elegido.
             </p>
           )}
         </div>
@@ -86,7 +87,7 @@ export function MatterForm({
           </Field>
         )}
         <Field label="Área">
-          <select className="input" name="area" defaultValue={matter?.area ?? "otros"}>
+          <select className="input" name="area" defaultValue={matter?.area ?? prefill?.area ?? "otros"}>
             {entries(areaLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -98,13 +99,13 @@ export function MatterForm({
           <input className="input" type="date" name="openedAt" min="1980-01-01" max="2100-12-31" defaultValue={matter?.openedAt ?? todayISO()} required />
         </Field>
         <Field label="Juzgado o tribunal">
-          <input className="input" name="court" defaultValue={matter?.court ?? ""} maxLength={250} />
+          <input className="input" name="court" defaultValue={matter?.court ?? prefill?.court ?? ""} maxLength={250} />
         </Field>
         <Field label="Nº de procedimiento">
           <input className="input" name="courtCaseNumber" defaultValue={matter?.courtCaseNumber ?? ""} maxLength={100} />
         </Field>
         <Field label="Parte contraria" className="sm:col-span-2">
-          <input className="input" name="opposingParty" defaultValue={matter?.opposingParty ?? ""} maxLength={250} />
+          <input className="input" name="opposingParty" defaultValue={matter?.opposingParty ?? prefill?.opposingParty ?? ""} maxLength={250} />
         </Field>
         <Field label="Descripción" className="sm:col-span-2">
           <textarea className="input min-h-28" name="description" defaultValue={matter?.description ?? ""} maxLength={10000} />

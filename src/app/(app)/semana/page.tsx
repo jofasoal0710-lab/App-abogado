@@ -45,7 +45,7 @@ export default async function WeekPage() {
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-600">
           <span className={KIND[e.kind]?.cls ?? "badge-gray"}>{KIND[e.kind]?.label ?? e.kind}</span>
           <span>{hhmm(e.startsAt)}</span>
-          {e.matterId && e.number && <Link href={`/expedientes/${e.matterId}`} className="link">{e.number}</Link>}
+          {e.matterId && e.number && <Link href={`/expedientes/${e.matterId}`} className="link whitespace-nowrap">{e.number}</Link>}
           {e.location && <span>{e.location}</span>}
         </p>
       </div>
@@ -57,7 +57,7 @@ export default async function WeekPage() {
     <div>
       <PageHeader title="Mi semana" subtitle="Lo tuyo de hoy y de los próximos 7 días, en un solo lugar." actions={<Link href="/agenda" className="btn-secondary btn-sm">Control de plazos</Link>} />
       {nothing && (
-        <div className="card p-6 text-sm text-ink-600" data-testid="semana-vacia">
+        <div className="card mb-4 p-6 text-sm text-ink-600" data-testid="semana-vacia">
           <p className="font-medium text-ink-900">No tienes nada pendiente esta semana.</p>
           <p className="mt-1">Los plazos, audiencias, citas y tareas asignados a ti aparecen aquí.</p>
         </div>
@@ -74,7 +74,7 @@ export default async function WeekPage() {
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-600">
                     <span className={KIND[e.kind]?.cls ?? "badge-gray"}>{KIND[e.kind]?.label ?? e.kind}</span>
                     <span className="text-red-800">venció {formatDate(e.startsAt)}</span>
-                    {e.matterId && e.number && <Link href={`/expedientes/${e.matterId}`} className="link">{e.number}</Link>}
+                    {e.matterId && e.number && <Link href={`/expedientes/${e.matterId}`} className="link whitespace-nowrap">{e.number}</Link>}
                   </p>
                 </div>
                 {(e.kind === "tarea" || e.kind === "reunion") && <PostponeButton id={e.id} title={e.title} />}
@@ -83,7 +83,7 @@ export default async function WeekPage() {
           </ul>
         </section>
       )}
-      {days.map((d, i) => {
+      {(nothing ? [] : days).map((d, i) => {
         const list = byDay.get(d) ?? [];
         if (list.length === 0 && i > 0) return null;
         return (

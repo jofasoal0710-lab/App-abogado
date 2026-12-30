@@ -25,6 +25,8 @@ export type ProcessInfo = {
   /** Cuando el plazo no corre desde la demanda: qué resolución se notifica y qué se presenta. */
   from?: string;
   toDo?: string;
+  /** Cuando el escrito no es una «contestación» sino una oposición: cómo se nombra la actuación y a qué resolución se opone. */
+  opposition?: string;
 };
 
 /** Plazos y reglas de la contestación, citados de los textos de SINALEVI cargados en la app. */
@@ -49,6 +51,7 @@ export const PROCESSES: Record<ProcessKind, ProcessInfo> = {
     ref: "CPC art. 110.2",
     rule: "En el monitorio no se «contesta»: en cinco días se paga o se presenta oposición fundada (CPC art. 110.2).",
     area: "civil",
+    opposition: "la resolución intimatoria (CPC art. 110.2)",
   },
   laboral: {
     label: "Proceso ordinario laboral",
@@ -72,15 +75,28 @@ export const PROCESSES: Record<ProcessKind, ProcessInfo> = {
     area: "familia",
     from: "la sentencia anticipada",
     toDo: "oponerse a la sentencia anticipada",
+    opposition: "la sentencia anticipada (CPF art. 271)",
   },
   contencioso: {
     label: "Proceso contencioso-administrativo",
     days: 30,
     ref: "CPCA art. 63",
-    rule: "Treinta días hábiles para contestar (quince si el actor aportó copia certificada del expediente administrativo), CPCA art. 63.",
+    rule: "Treinta días hábiles para contestar (quince si el actor aportó copia certificada del expediente administrativo), CPCA art. 63. Al contestar se rechazan los hechos por inexactos o se admiten con variantes o rectificaciones, y es entonces cuando se oponen las defensas previas y de fondo y se ofrece la prueba (art. 64). Si la contestación tiene defectos y no se corrigen en cinco días hábiles, los hechos se tienen por admitidos (art. 64.3).",
     area: "administrativo",
   },
 };
+
+/** Norma que exige contestar hecho por hecho, según el proceso (cada uno tiene la suya). */
+export function factsRef(kind: ProcessKind): string {
+  switch (kind) {
+    case "laboral": return "Código de Trabajo arts. 497 y 498";
+    case "familia": return "CPF arts. 221 y 223";
+    case "alimentos": return PROCESSES.alimentos.ref;
+    case "contencioso": return "CPCA art. 64";
+    case "monitorio": return PROCESSES.monitorio.ref;
+    default: return "CPC art. 37.1";
+  }
+}
 
 export type Item = { n: number; text: string };
 export type Amount = { text: string; value: number; currency: "CRC" | "USD" };
@@ -110,6 +126,10 @@ export type DemandAnalysis = {
   filedOn?: string | null;
   /** Normas procesales que invoca la propia demanda (p. ej. «Ley 7130»), para avisar del régimen aplicable. */
   procedureLaw?: string | null;
+  /** Números seguidos de «del Código…» o «de la Ley…» sin la palabra «artículo»: posibles citas, que hay que revisar. */
+  possibleCitations?: Citation[];
+  /** Los títulos del escrito venían en el mismo párrafo («HECHOS. 1) … PETITORIA …») y se separaron para leerlo. */
+  inlineHeadings?: boolean;
 };
 
 /* ---------------- Utilidades ---------------- */
@@ -291,6 +311,8 @@ export function detectParties(text: string): { plaintiffs: string[]; defendants:
   for (const m of head.matchAll(new RegExp(String.raw`(?:parte\s+)?(?:actor|actora|demandante|accionante)\s*[:]\s*([A-ZÁÉÍÓÚÑ].{3,120}?)${STOP}`, "gi"))) add(plaintiffs, m[1]);
   // «… en contra de NOMBRE, …» / «contra NOMBRE»
   add(defendants, /\b(?:en\s+)?contra\s+(?:de\s+)?(?:la\s+(?:empresa|sociedad)\s+|el\s+señor\s+|la\s+señora\s+)?([A-ZÁÉÍÓÚÑ][^,;]{2,120})/.exec(head)?.[1]);
+  // «… demando a NOMBRE» / «interpongo demanda … contra NOMBRE»
+  add(defendants, /\bdemand(?:o|amos)\s+(?:a\s+|al\s+|a\s+la\s+)(?:(?:la\s+)?(?:empresa|sociedad)\s+|(?:el\s+)?(?:señor|señora|sr\.?|sra\.?)\s+)?([A-ZÁÉÍÓÚÑ][^,;.]{2,120}(?:\.[A-Z]\.?)*)/.exec(head)?.[1]);
   for (const m of head.matchAll(new RegExp(String.raw`(?:parte\s+)?(?:demandad[oa]|accionad[oa])\s*[:]\s*([A-ZÁÉÍÓÚÑ].{3,120}?)${STOP}`, "gi"))) add(defendants, m[1]);
   return { plaintiffs: plaintiffs.slice(0, 6), defendants: defendants.slice(0, 6) };
 }
@@ -456,7 +478,19 @@ export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
 
 export function analyzeDemand(rawText: string): DemandAnalysis {
   const text = cleanText(rawText);
-  const sections = splitSections(text);
+  let sections = splitSections(text);
+  // Una demanda en un solo párrafo («HECHOS. 1) … PETITORIA …»): se separan los títulos en mayúsculas y se vuelve a leer.
+  let inlineHeadings = false;
+  if (!sections.has("hechos") && !sections.has("pretensiones")) {
+    const spaced = splitInlineHeadings(text);
+    if (spaced !== text) {
+      const again = splitSections(spaced);
+      if (again.has("hechos") || again.has("pretensiones")) {
+        sections = again;
+        inlineHeadings = true;
+      }
+    }
+  }
   const proc = detectProcess(text);
   const { plaintiffs, defendants } = detectParties(text);
   const facts = splitItems(sections.get("hechos") ?? "").slice(0, 150).map((t, i) => ({ n: i + 1, text: t.slice(0, 6000) }));
@@ -484,15 +518,41 @@ export function analyzeDemand(rawText: string): DemandAnalysis {
     words: text.split(/\s+/).filter(Boolean).length,
     filedOn: detectFiledOn(text),
     procedureLaw: detectProcedureLaw(text),
+    possibleCitations: findPossibleCitations(text),
+    ...(inlineHeadings ? { inlineHeadings: true } : {}),
   };
+}
+
+/** «… sin lugar. HECHOS. 1) …» → cada título en mayúsculas pasa a una línea propia. Solo mayúsculas, para no cortar la prosa. */
+export function splitInlineHeadings(text: string): string {
+  return text.replace(/(^|[.;:)\s])((?:DE\s+LOS\s+)?HECHOS|PRETENSIONES|PETITORIA|PETICIONES|FUNDAMENTOS?(?:\s+DE\s+DERECHO)?|OFRECIMIENTO\s+DE\s+PRUEBA|PRUEBA|ESTIMACI[ÓO]N)\s*[:.]\s+(?=\S)/g, (_m, pre: string, h: string) => `${pre === "" ? "" : pre.trim() ? pre : ""}\n${h}:\n`)
+    // Los puntos «1) … 2) …» que venían seguidos también pasan a una línea cada uno.
+    .replace(/\s+(?=\d{1,2}\)\s+\S)/g, "\n");
+}
+
+/** «801 del Código de Comercio» (sin la palabra «artículo»): no se da por buena; se avisa para que se revise. */
+export function findPossibleCitations(text: string): Citation[] {
+  const have = new Set(findCitations(text).flatMap((c) => c.articles.map((x) => `${c.normKey}:${x}`)));
+  const f = fold(text).replace(/\s+/g, " ");
+  const out: Citation[] = [];
+  for (const m of f.matchAll(/(?<![\d.,/])\b(\d{1,4})\s+(?:del?|de\s+la)\s+((?:codigo|constitucion|ley)\b[^,.;:()]{0,60})/g)) {
+    const lawText = m[2];
+    const found = LAWS.find(([r]) => r.test(lawText));
+    if (!found) continue;
+    if (have.has(`${found[1]}:${m[1]}`)) continue;
+    if (out.some((c) => c.articles[0] === m[1] && c.normKey === found[1])) continue;
+    out.push({ raw: `${m[1]} del ${found[2]}`, normKey: found[1], law: found[2], articles: [m[1]] });
+  }
+  return out.slice(0, 10);
 }
 
 /** «Cañas, 09 de setiembre de 2024.» al final del escrito. */
 export function detectFiledOn(text: string): string | null {
-  const tail = text.slice(-2500);
-  const lines = tail.split("\n").filter((l) => /\b\d{1,2}\s+de\s+[a-záéíóú]+\s+(?:de|del)\s+\d{4}/i.test(l) && l.length < 160);
-  const last = lines.at(-1);
-  return last ? (findDates(last).at(-1) ?? null) : null;
+  // Solo cuenta una línea que sea únicamente «lugar, fecha», entre las últimas del escrito: la fecha de un hecho no es la de la demanda.
+  const last = text.split("\n").map((l) => l.trim()).filter(Boolean).slice(-6);
+  const only = last.filter((l) => l.length < 90 && /^[^\d]{0,50}?\d{1,2}\s+de\s+[a-záéíóú]+\s+(?:de|del)\s+\d{4}\s*\.?$/i.test(l));
+  const line = only.at(-1);
+  return line ? (findDates(line).at(-1) ?? null) : null;
 }
 
 /** La demanda se funda en el Código Procesal Civil anterior (Ley 7130) o en un «proceso abreviado». */
@@ -573,15 +633,15 @@ export function observations(a: DemandAnalysis, ctx: { clientName?: string | nul
   if (a.procedureLaw && a.process === "familia") {
     out.push({ level: "aviso", text: `La demanda se plantea conforme al ${a.procedureLaw}${a.filedOn ? ` y está fechada el ${a.filedOn.split("-").reverse().join("/")}` : ""}. Comprueba en la resolución que da traslado qué normas aplica el juzgado y el plazo que concede: puede no ser el de ocho días del Código Procesal de Familia.` });
   }
-  if (!a.facts.length) out.push({ level: "alerta", text: "No encontré la sección de HECHOS numerados. Revisa que el documento tenga texto (si es un escaneo, pega el texto) o añade los hechos a mano." });
+  if (!a.facts.length) out.push({ level: "alerta", text: "No se reconoció la sección de HECHOS numerados: no encontré su título en una línea propia. Pega cada parte del escrito (hechos, pretensiones, prueba) bajo su título, revisa que el documento tenga texto (si es un escaneo, pega el texto) o añade los hechos a mano." });
   else {
     const compound = a.facts.filter((f) => isCompound(f.text)).map((f) => f.n);
     if (compound.length) {
       const one = compound.length === 1;
-      out.push({ level: "aviso", text: `${one ? "El hecho" : "Los hechos"} ${compound.join(", ")} ${one ? "mezcla" : "mezclan"} varias afirmaciones: valora ${one ? "admitirlo" : "admitirlos"} «con variantes o rectificaciones» y precisar qué parte es cierta.`, ref: "CPC art. 37.1" });
+      out.push({ level: "aviso", text: `${one ? "El hecho" : "Los hechos"} ${compound.join(", ")} ${one ? "mezcla" : "mezclan"} varias afirmaciones: valora ${one ? "admitirlo" : "admitirlos"} «con variantes o rectificaciones» y precisar qué parte es cierta.`, ref: factsRef(a.process) });
     }
   }
-  if (!a.claims.length) out.push({ level: "aviso", text: "No encontré las PRETENSIONES (petitoria). Hay que manifestar con claridad la posición sobre ellas.", ref: "CPC art. 37.1" });
+  if (!a.claims.length) out.push({ level: "aviso", text: "No encontré las PRETENSIONES (petitoria). Hay que manifestar con claridad la posición sobre ellas.", ref: factsRef(a.process) });
 
   if (ctx.clientName && a.plaintiffs.some((n) => sameParty(n, ctx.clientName!))) {
     out.push({ level: "alerta", text: `Tu cliente (${ctx.clientName}) aparece como parte ACTORA, no como demandada. ¿Seguro que es una demanda contra tu cliente?` });
@@ -599,9 +659,9 @@ export function observations(a: DemandAnalysis, ctx: { clientName?: string | nul
   if (a.estimate && crcClaims.length) {
     const sum = crcClaims.reduce((s, x) => s + x.value, 0);
     if (a.estimate.currency === "CRC" && Math.abs(sum - a.estimate.value) > Math.max(1, a.estimate.value * 0.01) && crcClaims.length > 1) {
-      out.push({ level: "aviso", text: `La estimación (${a.estimate.text}) no coincide con la suma de los montos pedidos en las pretensiones (₡${sum.toLocaleString("es-CR")}). La contestación debe fijar posición sobre la estimación.`, ref: "CPC art. 37.1" });
+      out.push({ level: "aviso", text: `La estimación (${a.estimate.text}) no coincide con la suma de los montos pedidos en las pretensiones (₡${sum.toLocaleString("es-CR")}). La contestación debe fijar posición sobre la estimación.`, ref: factsRef(a.process) });
     }
-  } else if (!a.estimate && a.process !== "laboral" && p.area !== "familia") {
+  } else if (!a.estimate && p.area === "civil") {
     out.push({ level: "info", text: "No encontré la estimación de la demanda: revisa si la indicó (CPC art. 35.1)." });
   }
 
@@ -610,7 +670,11 @@ export function observations(a: DemandAnalysis, ctx: { clientName?: string | nul
   }
 
   const ftext = fold(a.facts.map((f) => f.text).join(" "));
-  for (const [rx, hint] of TOPIC_HINTS) if (rx.test(ftext)) out.push({ level: "info", text: hint });
+  // Los avisos por tema que citan el Código Procesal Civil solo valen en los procesos civiles.
+  for (const [rx, hint] of TOPIC_HINTS) if (rx.test(ftext) && (p.area === "civil" || !/CPC art\./.test(hint))) out.push({ level: "info", text: hint });
+  for (const c of a.possibleCitations ?? []) out.push({ level: "info", text: `Posible cita sin la palabra «artículo»: «${c.raw}». Revísala: no se comprobó que exista.` });
+  if (a.inlineHeadings) out.push({ level: "aviso", text: "Los títulos de la demanda venían en el mismo párrafo («HECHOS. 1) … PETITORIA …»): los separé para leerla. Comprueba que los hechos y las pretensiones quedaron completos." });
+  if (a.process === "contencioso") out.push({ level: "info", text: "En el contencioso (CPCA art. 64.1) los hechos se rechazan por inexactos o se admiten con variantes o rectificaciones. Evita «lo desconozco» sin razonarlo: si la contestación tiene defectos y no se corrigen en cinco días hábiles, los hechos se tienen por admitidos (art. 64.3).", ref: "CPCA art. 64" });
   const witnesses = a.evidence.filter((e) => e.kind === "testimonial").length;
   if (a.evidence.some((e) => e.kind === "declaracion_parte")) out.push({ level: "info", text: "La parte actora pide la declaración de parte de tu cliente: prepárala con tiempo, hecho por hecho." });
   if (witnesses) out.push({ level: "info", text: `Ofrece ${witnesses} prueba${witnesses === 1 ? "" : "s"} testimonial${witnesses === 1 ? "" : "es"}: puedes pronunciarte sobre su pertinencia y ofrecer tus propios testigos.` });
@@ -680,6 +744,24 @@ export function defensesFor(kind: ProcessKind): Defense[] {
       cpf("transaccion", "Transacción", "Hubo un acuerdo que resolvió el conflicto."),
       cpf("indebida_acumulacion", "Indebida acumulación de pretensiones", "Se mezclan pretensiones que no pueden ir juntas."),
       ...material.filter((d) => !["prescripcion", "transaccion", "cosa_juzgada", "caducidad"].includes(d.key)),
+    ];
+  }
+  if (kind === "contencioso") {
+    // CPCA art. 66.1: todas las excepciones de fondo y estas defensas previas. La de la letra a) se resuelve de inmediato (art. 5); las demás, en la audiencia preliminar (art. 66.2).
+    const prev = (key: string, label: string, hint: string): Defense => ({ key, label, kind: "procesal", ref: "CPCA art. 66.1", hint });
+    return [
+      prev("falta_competencia", "Que su conocimiento no corresponde a la jurisdicción contencioso-administrativa", "Inciso a). El juez tramitador la resuelve conforme al art. 5 del CPCA, sin esperar a la audiencia preliminar."),
+      prev("incapacidad_representacion", "Incapacidad o defectuosa representación de quien demanda", "Inciso b)."),
+      prev("falta_agotamiento_via", "Falta de agotamiento de la vía administrativa", "Inciso c), cuando proceda."),
+      prev("demanda_defectuosa", "Defectos de la demanda no subsanados", "Inciso d): defectos que impiden pronunciarse sobre el fondo y no se corrigieron a tiempo."),
+      prev("indebida_acumulacion", "Indebida acumulación de pretensiones", "Inciso e)."),
+      prev("litisconsorcio", "Falta de integración del litisconsorcio necesario", "Inciso f)."),
+      prev("acto_no_impugnable", "Acto no susceptible de impugnación", "Inciso g): la pretensión se dirige contra un acto que no puede impugnarse."),
+      prev("litispendencia", "Litispendencia", "Inciso h)."),
+      prev("transaccion", "Transacción", "Inciso i)."),
+      prev("cosa_juzgada", "Cosa juzgada", "Inciso j)."),
+      prev("prescripcion_caducidad_evidente", "Prescripción o caducidad evidentes y manifiestas", "Inciso k): solo como defensa previa cuando son evidentes; si no, se opone como excepción de fondo."),
+      ...material.filter((d) => !["transaccion", "cosa_juzgada"].includes(d.key)).map((d) => ({ ...d, ref: "" })),
     ];
   }
   // La pensión alimentaria no tiene una lista propia verificada: se ofrecen las defensas sin citar normas de otro código.
@@ -789,7 +871,9 @@ export function answerValues(a: DemandAnalysis, ans: Answers): Record<string, st
   if (ans.estimatePosition.trim()) claims.push(`Sobre la estimación: ${sentence(ans.estimatePosition)}`);
   const evidence = a.evidence.filter((e) => ans.evidence[String(e.n)]?.objection?.trim()).map((e) => `Sobre la prueba ${e.n} de la parte actora (${e.text.slice(0, 80)}${e.text.length > 80 ? "…" : ""}): ${sentence(ans.evidence[String(e.n)]!.objection!)}`);
   return {
-    petitoria: petitoria(a, ans, defenses.length > 0).join("\n"),
+    petitoria: petitoria(a, ans, defenses.length > 0, !!PROCESSES[kind].opposition).join("\n"),
+    // En el monitorio y en la sentencia anticipada de alimentos no se «contesta»: se presenta una oposición.
+    actuacion: PROCESSES[kind].opposition ? `oposición a ${PROCESSES[kind].opposition}` : "",
     hechos: facts.join("\n"),
     excepciones: defenses.join("\n"),
     pretensiones: claims.join("\n"),
@@ -806,7 +890,7 @@ const listNums = (ns: number[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0
  * Lo que se pide al juzgado, coherente con las respuestas: si hubo allanamientos no se puede pedir «sin lugar
  * la demanda en todos sus extremos» ni la condena en costas de la parte actora.
  */
-export function petitoria(a: DemandAnalysis, ans: Answers, hasDefenses: boolean): string[] {
+export function petitoria(a: DemandAnalysis, ans: Answers, hasDefenses: boolean, opposition = false): string[] {
   const allanadas: number[] = [];
   const parciales: number[] = [];
   const opuestas: number[] = [];
@@ -814,9 +898,13 @@ export function petitoria(a: DemandAnalysis, ans: Answers, hasDefenses: boolean)
     const r = ans.claims[String(c.n)];
     (r?.allanamiento ? allanadas : r?.parcial ? parciales : opuestas).push(c.n);
   }
-  const out = ["Que se tenga por contestada en tiempo y forma la demanda, en los términos expuestos."];
+  const out = [opposition ? "Que se tenga por presentada en tiempo y forma la oposición, en los términos expuestos." : "Que se tenga por contestada en tiempo y forma la demanda, en los términos expuestos."];
   if (hasDefenses) out.push("Que se acojan las excepciones opuestas.");
   if (!allanadas.length && !parciales.length) {
+    if (opposition) {
+      out.push("Que se acoja la oposición y se rechace la pretensión de la parte actora en todos sus extremos.");
+      return out;
+    }
     out.push("Que se declare sin lugar la demanda en todos sus extremos.");
     out.push("Que se condene a la parte actora al pago de ambas costas del proceso.");
     return out;

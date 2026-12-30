@@ -126,6 +126,7 @@ const contestacion: FormTemplate = {
   description: "Respuesta a cada hecho, excepciones y prueba.",
   fields: [F.juzgado, F.expediente,
     { name: "tipoProceso", label: "Tipo de proceso", type: "text", hint: "Por ejemplo: Ordinario civil, Ordinario laboral, Sumario." },
+    { name: "actuacion", label: "Oposición (solo si no es una contestación)", type: "text", hint: "Déjalo vacío para contestar la demanda. En un monitorio o ante la sentencia anticipada de alimentos se presenta una oposición: «oposición a la resolución intimatoria (CPC art. 110.2)»." },
     F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, { ...F.contraparte, label: "Parte actora" },
     { name: "hechos", label: "Respuesta a los hechos", type: "list", required: true, hint: "Una respuesta por línea, en el mismo orden que la demanda: «Lo admito como cierto», «Lo rechazo por inexacto: …» (CPC art. 37.1)." },
     { name: "pretensiones", label: "Posición sobre las pretensiones y la estimación", type: "list", hint: "Una por línea: «Me opongo a la pretensión 1: …»." },
@@ -137,7 +138,7 @@ const contestacion: FormTemplate = {
     F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
   render: (v) => [
     ...encabezado(v, v.tipoProceso?.trim() || "Ordinario"),
-    { t: "p", text: `Quien suscribe, ${calidades(v)}, en mi condición de parte demandada en el proceso que en mi contra sigue ${val(v, "contraparte")}, contesto la demanda en los siguientes términos:` },
+    { t: "p", text: `Quien suscribe, ${calidades(v)}, en mi condición de parte demandada en el proceso que en mi contra sigue ${val(v, "contraparte")}, ${v.actuacion?.trim() ? `formulo ${v.actuacion.trim()}` : "contesto la demanda"} en los siguientes términos:` },
     { t: "seccion", text: "SOBRE LOS HECHOS" }, (() => { const b = listOr(v, "hechos"); return b.t === "ordinales" ? { ...b, prefix: "AL HECHO" } : b; })(),
     ...(lines(v, "pretensiones").length ? [{ t: "seccion", text: "SOBRE LAS PRETENSIONES" } as Block, listOr(v, "pretensiones")] : []),
     ...(lines(v, "excepciones").length ? [{ t: "seccion", text: "EXCEPCIONES" } as Block, listOr(v, "excepciones")] : []),
@@ -145,7 +146,7 @@ const contestacion: FormTemplate = {
     { t: "seccion", text: "PRUEBA" }, listOr(v, "prueba"),
     ...derechoSeccion(v),
     { t: "seccion", text: "PETITORIA" },
-    lines(v, "petitoria").length ? listOr(v, "petitoria") : { t: "p", text: "Solicito que se acojan las excepciones opuestas y se declare sin lugar la demanda en todos sus extremos, con condena en costas a la parte actora." },
+    lines(v, "petitoria").length ? listOr(v, "petitoria") : { t: "p", text: v.actuacion?.trim() ? "Solicito que se tenga por presentada en tiempo y forma la oposición, que se acoja y que se rechace la pretensión de la parte actora en todos sus extremos." : "Solicito que se acojan las excepciones opuestas y se declare sin lugar la demanda en todos sus extremos, con condena en costas a la parte actora." },
     ...cierre(v),
   ],
 };

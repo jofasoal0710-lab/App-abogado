@@ -37,7 +37,29 @@ const partidas = () => {
   check("escritorio /horas: el total no se parte en dos líneas", !h.some((x) => x.includes("₡")), h.join(" | "));
 
   await e.goto("/expedientes/nuevo");
-  check("nuevo expediente: enlace para crear el cliente", (await e.getAttribute("[data-testid=crear-cliente]", "href")) === "/clientes/nuevo");
+  check("nuevo expediente: enlace para crear el cliente", /\/clientes\/nuevo\?volver=expediente/.test(await e.getAttribute("[data-testid=crear-cliente]", "href")));
+  // V-9: crear el cliente sin perder lo escrito en «Nuevo expediente».
+  const tituloV9 = "Prueba UX crear cliente al vuelo";
+  await e.fill("input[name=title]", tituloV9);
+  await e.selectOption("select[name=area]", "laboral");
+  await e.fill("input[name=court]", "Juzgado de Trabajo de Prueba");
+  await e.click("[data-testid=crear-cliente]");
+  await e.waitForURL(/clientes\/nuevo\?.*volver=expediente/);
+  check("nuevo cliente: avisa que volverá al expediente", await e.locator("[data-testid=volver-expediente]").isVisible());
+  const nombre = "Cliente UX Al Vuelo " + Date.now() % 100000;
+  await e.selectOption("select[name=type]", "empresa");
+  await e.locator("input[name=name]").first().fill(nombre);
+  await e.locator("input[name=taxId]").first().fill("3-101-" + String(Date.now()).slice(-6));
+  await e.fill("input[name=email]", "alvuelo@ejemplo.invalid");
+  await e.fill("input[name=phone]", "2222-3333");
+  await e.fill("input[name=address]", "Dirección de prueba");
+  await e.click("button:has-text('Guardar')");
+  await e.waitForURL(/expedientes\/nuevo\?/, { timeout: 15000 }).catch(() => {});
+  check("al guardar el cliente vuelve a «Nuevo expediente»", /expedientes\/nuevo\?.*cliente=\d+/.test(e.url()), e.url());
+  check("conserva el título, la materia y el juzgado escritos", (await e.inputValue("input[name=title]")) === tituloV9 && (await e.inputValue("select[name=area]")) === "laboral" && (await e.inputValue("input[name=court]")) === "Juzgado de Trabajo de Prueba");
+  check("el cliente nuevo ya viene elegido", /Cliente UX Al Vuelo/.test(await e.locator("select[name=clientId] option:checked").innerText()));
+  await H.q("delete from clients where name=$1", [nombre]).catch(() => {});
+  await e.goto("/expedientes/nuevo");
   const titulo = "Prueba UX primer plazo";
   await e.fill("input[name=title]", titulo);
   await e.selectOption("select[name=clientId]", { index: 1 });

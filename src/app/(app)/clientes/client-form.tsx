@@ -14,9 +14,12 @@ export function ClientForm({
   canSetConfidential = false,
   canSetRate = false,
   cancelHref,
+  carry,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   client?: Client;
+  /** Lo que se estaba escribiendo en «Nuevo expediente»: se devuelve allí al guardar el cliente. */
+  carry?: Record<string, string>;
   /** Solo en el alta, y no para asistentes. */
   canSetConfidential?: boolean;
   /** Quien ve la facturación puede fijar la tarifa por hora pactada con el cliente. */
@@ -25,6 +28,8 @@ export function ClientForm({
 }) {
   return (
     <ActionForm action={action} className="card card-pad space-y-5">
+      {carry && Object.entries(carry).map(([k, v]) => <input key={k} type="hidden" name={`carry_${k}`} value={v} />)}
+      {carry && <p className="rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="volver-expediente">Al guardar el cliente volverás a «Nuevo expediente» con lo que ya escribiste y este cliente elegido.</p>}
       <p className="text-sm text-ink-600">Los campos con <span className="font-semibold">*</span> son obligatorios.</p>
       <ConflictHint fields={{ nombre: "name", cedula: "taxId" }} exclude={{ cliente: client?.id }} />
       <div className="grid gap-4 sm:grid-cols-3">

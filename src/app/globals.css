@@ -323,3 +323,7 @@ main .overflow-x-auto { position: relative; min-width: 0; max-width: 100%; }
   :root[data-density="compacta"] .card-pad { padding: 0.875rem; }
   :root[data-density="compacta"] main .space-y-1 > li { margin-top: 0; }
 }
+
+/* «Nuevo evento o plazo»: los datos de la audiencia solo aparecen cuando el tipo elegido es «Audiencia». */
+[data-hearing-fields] { display: none; }
+form:has(select[name="kind"] option[value="audiencia"]:checked) [data-hearing-fields] { display: grid; }

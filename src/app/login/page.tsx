@@ -46,6 +46,11 @@ export default async function LoginPage({
               Demasiados códigos incorrectos. Espera 15 minutos y vuelve a entrar.
             </p>
           )}
+          {aviso === "caducado" && (
+            <p role="status" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              El segundo paso caducó (dura 5 minutos). Escribe tu correo y tu contraseña otra vez para recibir un código nuevo.
+            </p>
+          )}
           <ActionForm action={loginAction} className="space-y-4">
             <input type="hidden" name="next" value={next ?? ""} />
             <Field label="Correo electrónico">

@@ -142,7 +142,7 @@ export default async function InvoicesPage({
                 return (
                   <tr key={inv.id} className="row-link">
                     <td>
-                      <Link className="link" href={`/facturas/${inv.id}`}>
+                      <Link className="link whitespace-nowrap" href={`/facturas/${inv.id}`}>
                         {inv.number ?? `Borrador #${inv.id}`}
                       </Link>
                       {inv.kind === "rectificativa" && <span className="badge-amber ml-2">Rectificativa</span>}

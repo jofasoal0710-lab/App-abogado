@@ -59,7 +59,7 @@ export function StageBoard({ cards }: { cards: BoardCard[] }) {
                     data-testid="tarjeta"
                     data-id={c.id}
                   >
-                    <Link href={`/expedientes/${c.id}`} className="link font-medium">{c.number}</Link>
+                    <Link href={`/expedientes/${c.id}`} className="link whitespace-nowrap font-medium">{c.number}</Link>
                     <p className="mt-0.5 break-words text-ink-900">{c.title}</p>
                     <p className="text-xs text-ink-600">{c.client} · {c.area}</p>
                     {c.next && <p className="mt-1 text-xs text-ink-700">Próximo plazo: {c.next}</p>}

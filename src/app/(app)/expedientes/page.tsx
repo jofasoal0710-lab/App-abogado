@@ -190,7 +190,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
                   <li key={m.id}>
                     <Link href={`/expedientes/${m.id}`} className={`lift flex h-full flex-col gap-2 rounded-xl border border-ink-200 border-l-4 bg-surface p-3 hover:border-brand-300 ${areaAccent(m.area).border}`}>
                       <span className="flex items-center justify-between gap-2 text-xs text-ink-600">
-                        <span className="font-medium">{m.number}</span>
+                        <span className="whitespace-nowrap font-medium">{m.number}</span>
                         <Badge kind="matter" value={m.status} label={matterStatusLabels[m.status]} />
                       </span>
                       <span className="font-serif text-base font-semibold text-ink-900">{m.title}</span>

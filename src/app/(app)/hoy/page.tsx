@@ -58,7 +58,7 @@ export default async function TodayPage() {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-600">
           <span className={KIND[e.kind]?.cls ?? "badge-gray"}>{KIND[e.kind]?.label ?? e.kind}</span>
           {isLate ? <span className="font-medium text-red-800">venció {formatDate(e.startsAt)}</span> : <span className="font-medium text-ink-900">{hhmm(e.startsAt)}</span>}
-          {e.number && <span>{e.number}</span>}
+          {e.number && <span className="whitespace-nowrap">{e.number}</span>}
         </div>
         <p className="mt-1 break-words text-base font-semibold text-ink-900">{e.title}</p>
         {(e.clientName || e.location) && (

@@ -11,7 +11,7 @@ import { verifySecondFactorAction } from "../actions";
 export const metadata: Metadata = { title: "Verificación en dos pasos" };
 
 export default async function SecondFactorPage() {
-  if (!(await readPendingLogin())) redirect("/login");
+  if (!(await readPendingLogin())) redirect("/login?aviso=caducado");
   return (
     <main className="flex min-h-screen items-center justify-center bg-brand-700 px-4 py-10">
       <div className="w-full max-w-sm">

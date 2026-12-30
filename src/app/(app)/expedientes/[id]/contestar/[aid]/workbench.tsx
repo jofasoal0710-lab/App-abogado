@@ -512,7 +512,7 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
 
       <section className="card card-pad space-y-3" aria-labelledby="excepciones">
         <h2 id="excepciones" className="font-serif text-xl font-semibold">3. Excepciones</h2>
-        <p className="text-sm text-ink-600">Se oponen con la contestación y razonadas. {kind === "ordinario_civil" || kind === "sumario_civil" || kind === "monitorio" ? "Como excepciones procesales solo se admiten las cinco del art. 37.3 CPC." : ""}{kind === "monitorio" ? " La oposición solo se admite por las causales del art. 111.4 (cobro de dinero) o 112.3 (desahucio)." : ""}</p>
+        <p className="text-sm text-ink-600">Se oponen con la contestación y razonadas. {kind === "ordinario_civil" || kind === "sumario_civil" || kind === "monitorio" ? "Como excepciones procesales solo se admiten las cinco del art. 37.3 CPC." : ""}{kind === "monitorio" ? " La oposición solo se admite por las causales del art. 111.4 (cobro de dinero) o 112.3 (desahucio)." : ""}{kind === "contencioso" ? " Aquí las defensas previas son las del art. 66.1 del CPCA (la de incompetencia de jurisdicción la resuelve el juez tramitador al instante; las demás se reservan para la audiencia preliminar)." : ""}{PROCESSES[kind].opposition ? ` El escrito que se genera es una oposición a ${PROCESSES[kind].opposition}, no una contestación.` : ""}</p>
         {(["procesal", "material"] as const).map((group) => (
           <div key={group}>
             <h3 className="text-sm font-semibold text-ink-700">{group === "procesal" ? "Procesales" : "De fondo"}</h3>

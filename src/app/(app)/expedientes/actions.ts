@@ -173,6 +173,9 @@ export async function updateMatterAction(
   if (data.clientId !== current.clientId) {
     const newClient = await getAccessibleClient(user, data.clientId);
     if (!newClient) return { error: CLIENT_ACCESS_DENIED };
+    // Las facturas ya emitidas llevan el cliente anterior: si el expediente cambiara de cliente quedarían a nombre de otro.
+    const [{ n: issued }] = await db.select({ n: count() }).from(invoices).where(and(eq(invoices.matterId, id), sql`${invoices.status} <> 'borrador' and ${invoices.status} <> 'anulada'`));
+    if (issued > 0) return { error: `Este expediente tiene ${issued} factura${issued === 1 ? "" : "s"} emitida${issued === 1 ? "" : "s"} a nombre del cliente actual, así que no se puede pasar a otro cliente. Anula las facturas o abre un expediente nuevo para el otro cliente.` };
     visibility = minimumMatterVisibility(newClient, current.visibility);
   }
   // Todo o nada: los datos, las anotaciones en el historial y la reasignación de eventos.
@@ -225,7 +228,8 @@ export async function changeStatusAction(id: number, formData: FormData) {
   if (closing && (await closingBlockersFor(user, id)).length > 0) redirect(`/expedientes/${id}/cerrar`);
   await asSessionActor((tx) => tx
     .update(matters)
-    .set({ status: status.data, closedAt: closing ? todayISO() : null })
+    // Archivar un expediente ya cerrado no cambia su fecha de cierre: se conserva la original.
+    .set({ status: status.data, closedAt: closing ? sql`coalesce(${matters.closedAt}, ${todayISO()}::date)` : null })
     .where(eq(matters.id, id)));
   revalidatePath("/expedientes");
   revalidatePath(`/expedientes/${id}`);

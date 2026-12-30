@@ -84,8 +84,9 @@ export function EventForm({
         <Field label="Lugar (despacho y sala)" className="sm:col-span-2">
           <input className="input" name="location" defaultValue={event?.location ?? ""} maxLength={250} />
         </Field>
-        <fieldset className="grid gap-4 rounded-md border border-ink-200 p-4 sm:col-span-2 sm:grid-cols-3">
-          <legend className="px-1 text-sm font-medium text-ink-700">Si es una audiencia</legend>
+        {/* Solo se muestra con el tipo «Audiencia» (ver globals.css); oculto sigue enviando sus valores, así que editar no los pierde. */}
+        <fieldset data-hearing-fields className="grid gap-4 rounded-md border border-ink-200 p-4 sm:col-span-2 sm:grid-cols-3">
+          <legend className="px-1 text-sm font-medium text-ink-700">Datos de la audiencia</legend>
           <Field label="Tipo de audiencia">
             <select className="input" name="hearingType" defaultValue={event?.hearingType ?? ""}>
               <option value="">—</option>
@@ -118,8 +119,9 @@ export function EventForm({
           <textarea className="input min-h-24" name="notes" defaultValue={event?.notes ?? ""} maxLength={5000} />
         </Field>
         {!event && (
-          <fieldset className="grid gap-4 rounded-md border border-ink-200 p-4 sm:col-span-2 sm:grid-cols-3" data-testid="repetir">
-            <legend className="px-1 text-sm font-medium text-ink-700">Repetir</legend>
+          <details className="rounded-md border border-ink-200 p-4 sm:col-span-2" data-testid="repetir">
+            <summary className="cursor-pointer text-sm font-medium text-ink-700">Repetir (opcional)</summary>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <Field label="Se repite" hint="Se crea un evento por cada fecha.">
               <select className="input" name="repeat" defaultValue="">
                 <option value="">No se repite</option>
@@ -134,7 +136,8 @@ export function EventForm({
             <Field label="O hasta el" hint="Lo que ocurra primero.">
               <input className="input" type="date" name="repeatUntil" min="2000-01-01" max="2100-12-31" />
             </Field>
-          </fieldset>
+            </div>
+          </details>
         )}
         {event?.seriesId && (
           <label className="flex items-start gap-2 rounded-md border border-ink-200 p-3 text-sm text-ink-700 sm:col-span-2" data-testid="aplicar-serie">

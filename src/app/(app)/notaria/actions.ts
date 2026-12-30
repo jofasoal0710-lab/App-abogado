@@ -139,8 +139,12 @@ export async function addTestimonyAction(deedId: number, _prev: ActionState, for
   if (!(await getOwnDeed(u.id, deedId))) return { error: "Esa escritura no está en tu protocolo." };
   const date = str(formData, "issuedOn") || todayISO();
   if (!isoDate.safeParse(date).success) return { error: "La fecha no es válida." };
-  const existing = await db.select({ id: testimonies.id }).from(testimonies).where(eq(testimonies.deedId, deedId));
-  await db.insert(testimonies).values({ deedId, ordinal: existing.length + 1, issuedOn: date, issuedTo: optStr(formData, "issuedTo")?.slice(0, 200) ?? null, notes: optStr(formData, "notes")?.slice(0, 1000) ?? null });
+  // Dos testimonios a la vez no pueden recibir el mismo número: la escritura se bloquea mientras se cuenta y se inserta.
+  await db.transaction(async (tx) => {
+    await tx.select({ id: deeds.id }).from(deeds).where(eq(deeds.id, deedId)).for("update");
+    const existing = await tx.select({ id: testimonies.id }).from(testimonies).where(eq(testimonies.deedId, deedId));
+    await tx.insert(testimonies).values({ deedId, ordinal: existing.length + 1, issuedOn: date, issuedTo: optStr(formData, "issuedTo")?.slice(0, 200) ?? null, notes: optStr(formData, "notes")?.slice(0, 1000) ?? null });
+  });
   revalidatePath(`/notaria/escrituras/${deedId}`);
   return { ok: "Testimonio registrado." };
 }

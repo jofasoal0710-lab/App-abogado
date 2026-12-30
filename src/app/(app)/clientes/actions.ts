@@ -64,6 +64,15 @@ export async function createClientAction(_prev: ActionState, formData: FormData)
     return created;
   });
   revalidatePath("/clientes");
+  // Se creó desde «Nuevo expediente»: se vuelve allí con el cliente elegido y lo que ya se había escrito.
+  if (str(formData, "carry_volver") === "expediente") {
+    const back = new URLSearchParams({ cliente: String(row.id) });
+    for (const k of ["titulo", "area", "juzgado", "contraparte"]) {
+      const v = str(formData, `carry_${k}`).slice(0, 250);
+      if (v) back.set(k, v);
+    }
+    redirect(`/expedientes/nuevo?${back.toString()}`);
+  }
   redirect(`/clientes/${row.id}`);
 }
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { analyzeDemand, answerValues, defensesFor, detectProcess, emptyAnswers, findAmounts, findCitations, findDates, headingOf, observations, PROCESSES, parseMoney, sameParty, sanitizeAnswers, splitItems } from "../src/lib/demand-analysis";
+import { analyzeDemand, answerValues, defensesFor, detectFiledOn, detectParties, factsRef, findPossibleCitations, petitoria, detectProcess, emptyAnswers, findAmounts, findCitations, findDates, headingOf, observations, PROCESSES, parseMoney, sameParty, sanitizeAnswers, splitItems } from "../src/lib/demand-analysis";
 
 const laboral = readFileSync(new URL("./fixtures/demanda-laboral.txt", import.meta.url), "utf8");
 
@@ -182,5 +182,79 @@ describe("familia: excepciones del Código Procesal de Familia, no del civil", (
     for (const k of ["prescripcion", "caducidad", "transaccion", "cosa_juzgada", "falta_capacidad"]) expect(list.find((d) => d.key === k)).toMatchObject({ kind: "procesal", ref: "CPF art. 224" });
     expect(new Set(list.map((d) => d.key)).size).toBe(list.length);
     expect([...list, ...defensesFor("alimentos")].some((d) => /\bCPC\b/.test(d.ref))).toBe(false);
+  });
+});
+
+describe("contencioso: defensas previas del CPCA art. 66.1", () => {
+  it("ofrece las once defensas previas y ninguna cita el Código Procesal Civil", () => {
+    const list = defensesFor("contencioso");
+    const prev = list.filter((d) => d.kind === "procesal");
+    expect(prev).toHaveLength(11);
+    expect(prev.every((d) => d.ref === "CPCA art. 66.1")).toBe(true);
+    expect(prev.map((d) => d.key)).toEqual(expect.arrayContaining(["falta_agotamiento_via", "acto_no_impugnable", "demanda_defectuosa", "prescripcion_caducidad_evidente"]));
+    expect(list.some((d) => /\bCPC\b/.test(d.ref))).toBe(false);
+    expect(new Set(list.map((d) => d.key)).size).toBe(list.length);
+  });
+  it("avisa de que «lo desconozco» sin razonar puede tenerse por admitido (art. 64.3)", () => {
+    const a = analyzeDemand("TRIBUNAL CONTENCIOSO ADMINISTRATIVO\nDEMANDA\nHECHOS:\n1. El acto se dictó en 2025.\nPRETENSIONES:\n1. Que se anule el acto.");
+    expect(a.process).toBe("contencioso");
+    expect(observations(a, { today: "2026-12-30" }).some((o) => /64\.3/.test(o.text))).toBe(true);
+  });
+});
+
+describe("cada proceso cita su propia norma al exigir contestar hecho por hecho", () => {
+  it("laboral, familia y contencioso no citan el Código Procesal Civil", () => {
+    expect(factsRef("laboral")).toMatch(/Código de Trabajo/);
+    expect(factsRef("familia")).toMatch(/CPF/);
+    expect(factsRef("contencioso")).toBe("CPCA art. 64");
+    expect(factsRef("ordinario_civil")).toBe("CPC art. 37.1");
+    const a = analyzeDemand("JUZGADO DE TRABAJO\nDEMANDA ORDINARIA LABORAL\nHECHOS:\n1. Trabajé desde 2020 y fui despedida y no me pagaron.");
+    expect(observations(a, { today: "2026-12-30" }).filter((o) => o.ref).every((o) => !/CPC/.test(o.ref!))).toBe(true);
+  });
+});
+
+describe("oposición, no contestación, en el monitorio y en los alimentos", () => {
+  const demand = "JUZGADO DE COBRO\nDEMANDA MONITORIA\nHECHOS:\n1. Me debe dinero.\nPRETENSIONES:\n1. Que pague.";
+  it("el escrito se nombra «oposición» y la petitoria lo dice", () => {
+    const a = analyzeDemand(demand);
+    expect(a.process).toBe("monitorio");
+    const v = answerValues(a, emptyAnswers());
+    expect(v.actuacion).toMatch(/^oposición a la resolución intimatoria/);
+    expect(v.petitoria).toMatch(/oposición/);
+    expect(v.petitoria).not.toMatch(/contestada|sin lugar la demanda/);
+    expect(petitoria(a, emptyAnswers(), false, true)[0]).toMatch(/oposición/);
+  });
+  it("en alimentos se opone a la sentencia anticipada; en un ordinario sigue siendo una contestación", () => {
+    const al = answerValues(analyzeDemand("JUZGADO DE PENSIONES ALIMENTARIAS\nDEMANDA DE PENSIÓN ALIMENTARIA\nHECHOS:\n1. Nació mi hijo."), emptyAnswers());
+    expect(al.actuacion).toMatch(/sentencia anticipada \(CPF art\. 271\)/);
+    const ord = answerValues(analyzeDemand("JUZGADO CIVIL\nPROCESO ORDINARIO\nHECHOS:\n1. Firmamos un contrato.\nPRETENSIONES:\n1. Que se declare el incumplimiento."), emptyAnswers());
+    expect(ord.actuacion).toBe("");
+    expect(ord.petitoria).toMatch(/contestada/);
+  });
+});
+
+describe("demandas de redacción menos habitual", () => {
+  it("detecta al demandado en «Yo, …, demando a NOMBRE»", () => {
+    const p = detectParties("Yo, Laura Mora Vega, mayor, vecina de Cartago, demando a Carlos Rojas Pérez, para que me pase pensión alimentaria.");
+    expect(p.plaintiffs).toEqual(["Laura Mora Vega"]);
+    expect(p.defendants).toEqual(["Carlos Rojas Pérez"]);
+  });
+  it("la fecha de la demanda es la del lugar y fecha junto a la firma, no la de un hecho", () => {
+    expect(detectFiledOn("HECHOS:\n1. El 3 de marzo de 2020 nació mi hijo.\nPRETENSIONES:\n1. Pensión.")).toBeNull();
+    expect(detectFiledOn("HECHOS:\n1. El 3 de marzo de 2020 nació mi hijo.\n\nCartago, 09 de setiembre de 2026.\nLaura Mora")).toBe("2026-09-09");
+  });
+  it("lee una demanda cuyos títulos vienen en el mismo párrafo", () => {
+    const a = analyzeDemand("JUZGADO DE TRABAJO. DEMANDA ORDINARIA LABORAL. HECHOS. 1) Ingresé a laborar el 1 de marzo de 2020. 2) Me despidieron sin pagarme. PRETENSIONES. 1) Que se condene al pago de preaviso. 2) Que se condene al pago de cesantía.");
+    expect(a.facts.length).toBe(2);
+    expect(a.claims.length).toBe(2);
+    expect(a.inlineHeadings).toBe(true);
+    expect(observations(a, { today: "2026-12-30" }).some((o) => /mismo párrafo/.test(o.text))).toBe(true);
+  });
+  it("una demanda con títulos propios no se toca", () => {
+    expect(analyzeDemand("HECHOS:\n1. Uno.\nPRETENSIONES:\n1. Una.").inlineHeadings).toBeUndefined();
+  });
+  it("señala como «posible cita» un número seguido de «del Código…» sin la palabra artículo", () => {
+    expect(findPossibleCitations("Según el 801 del Código de Comercio, la mora corre.")).toMatchObject([{ articles: ["801"], law: "Código de Comercio" }]);
+    expect(findPossibleCitations("Según el artículo 801 del Código de Comercio, la mora corre.")).toEqual([]);
   });
 });

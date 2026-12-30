@@ -23,3 +23,6 @@ Bitácora de cambios · Exportar expediente (ZIP).
 ## Notas para la próxima vuelta
 - No hay herramienta `add_repo` en esta sesión: el repositorio se clonó directamente con `git clone`.
 - `nivel1.cjs` borra sesiones, contadores de intentos y segundos factores de la base de prueba: no correrla a la vez que otra suite.
+
+## 30 de diciembre (mediodía): propuestas cerradas por la sesión principal
+Las filas V-3, V-4, V-9 a V-12, P-1, C-1 a C-3 y D-1 a D-5 de la pizarra quedaron en «hecho», con pruebas en `agente/suites/pizarra.cjs`, `ux.cjs` y `tests/demand-analysis.test.ts`. Quedan para una persona: V-6 (feriados y recesos) y D-6 (excepciones en la oposición a alimentos). No las repitas: revisa la pizarra antes de proponer algo nuevo.

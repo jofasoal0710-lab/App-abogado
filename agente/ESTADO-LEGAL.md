@@ -32,3 +32,6 @@ CPC 35.1, 37, 102.1, 103.2, 110-112 · CT 437, 440, 497-500, 504, 506 · CPF 221
 ## Notas
 - `bash agente/correr-suites.sh demanda` (no está en la batería por defecto). Tras recompilar, reiniciar `agente/servidor.sh 3100 smtp`.
 - El texto pegado en la pantalla necesita 40 palabras o más.
+
+## 30 de diciembre (mediodía): propuestas cerradas por la sesión principal
+Las filas V-3, V-4, V-9 a V-12, P-1, C-1 a C-3 y D-1 a D-5 de la pizarra quedaron en «hecho», con pruebas en `agente/suites/pizarra.cjs`, `ux.cjs` y `tests/demand-analysis.test.ts`. Quedan para una persona: V-6 (feriados y recesos) y D-6 (excepciones en la oposición a alimentos). No las repitas: revisa la pizarra antes de proponer algo nuevo.

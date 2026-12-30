@@ -42,3 +42,6 @@ también las escrituras **por lote** (series, «todos», «los siguientes»), no
 ## Deuda técnica conocida (para proponer, no para hacer de golpe)
 - Archivos muy largos en `src/app/(app)/**` y `src/lib/assistant*.ts`.
 - Las suites de navegador viven en `agente/suites/` con rutas absolutas a `/tmp/agente` (portables, pero sin tipos).
+
+## 30 de diciembre (mediodía): propuestas cerradas por la sesión principal
+Las filas V-3, V-4, V-9 a V-12, P-1, C-1 a C-3 y D-1 a D-5 de la pizarra quedaron en «hecho», con pruebas en `agente/suites/pizarra.cjs`, `ux.cjs` y `tests/demand-analysis.test.ts`. Quedan para una persona: V-6 (feriados y recesos) y D-6 (excepciones en la oposición a alimentos). No las repitas: revisa la pizarra antes de proponer algo nuevo.

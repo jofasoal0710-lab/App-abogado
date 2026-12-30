@@ -110,7 +110,8 @@ export async function logoutAction() {
 /** Segundo paso del login: el código de la app de autenticación (o un código de recuperación). */
 export async function verifySecondFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const pending = await readPendingLogin();
-  if (!pending) redirect("/login");
+  // El segundo paso dura cinco minutos: si caducó, se explica en vez de volver en silencio.
+  if (!pending) redirect("/login?aviso=caducado");
   const code = str(formData, "code");
   const { ip, userAgent } = await requestMeta();
   const key = `mfa|${pending.userId}`;

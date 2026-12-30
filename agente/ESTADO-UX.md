@@ -24,3 +24,6 @@ V-9 (crear cliente sin salir), V-10 (formulario de plazo más corto), V-11 (iden
 
 ## Lo que este agente NO puede ver
 Teléfonos reales, Safari, lectores de pantalla reales, personas reales usando la app.
+
+## 30 de diciembre (mediodía): propuestas cerradas por la sesión principal
+Las filas V-3, V-4, V-9 a V-12, P-1, C-1 a C-3 y D-1 a D-5 de la pizarra quedaron en «hecho», con pruebas en `agente/suites/pizarra.cjs`, `ux.cjs` y `tests/demand-analysis.test.ts`. Quedan para una persona: V-6 (feriados y recesos) y D-6 (excepciones en la oposición a alimentos). No las repitas: revisa la pizarra antes de proponer algo nuevo.
