@@ -34,6 +34,10 @@ confirmados y proponer mejoras**, dejando todo en una rama aparte para que una p
    y `git merge --no-edit origin/ccr-5f143f7a-if1jv4` (la base puede haber avanzado); si no existe, créala desde
    `origin/ccr-5f143f7a-if1jv4`. Si el *merge* trae conflictos que no sabes resolver con seguridad, aborta y anótalo.
    Si cambió el código, vuelve a correr `preparar.sh`.
+3b. **Revisar la pizarra del agente de mejoras** (`agente/coordinacion/PIZARRA.md`, protocolo en `coordinacion/README.md`):
+    opina sobre cada propuesta en estado `revisión` desde el **riesgo** (datos, permisos, cálculos, pruebas, accesibilidad):
+    «de acuerdo», «de acuerdo con cambios: …» o «reparos: …», siempre con razones. Anota lo decidido en `DECISIONES.md`.
+    Tus propias mejoras lógicas también las propones ahí, para que el otro agente opine desde el punto de vista de quien usa la app.
 4. **Red de seguridad rápida:** `npx tsc --noEmit`, `npm run lint -- --quiet`, `npx vitest run`, `npm audit --omit=dev`.
    Un fallo aquí es el primer hallazgo del día.
 5. **Batería de navegador:** `bash agente/correr-suites.sh` (todas las suites; dura bastante, déjala correr; si el tiempo
@@ -62,6 +66,11 @@ confirmados y proponer mejoras**, dejando todo en una rama aparte para que una p
       `ESTADO.md`; si aún no existe, créalo y anota el identificador). Es una página corta: resumen de la última vuelta,
       tabla de hallazgos abiertos y decisiones pendientes.
     - Tu mensaje final es breve: qué probaste, qué encontraste, qué corregiste, qué decisiones esperan a la persona.
+
+## Si no puedes subir (el `push` da 403)
+Genera `git format-patch origin/ccr-5f143f7a-if1jv4 --stdout > parche.patch` y publícalo como artifact aparte
+(«Parche del agente auditor», con `publish_files`, el archivo `parche.patch` junto a un `index.html` breve que lo explique) para que
+la sesión principal pueda aplicarlo. No busques otra vía de subir.
 
 ## Cómo se priorizan los hallazgos
 
