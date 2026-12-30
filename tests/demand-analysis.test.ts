@@ -166,3 +166,12 @@ describe("pensión alimentaria: oposición a la sentencia anticipada, no contest
     expect(detectProcess("JUZGADO DE FAMILIA\nDemanda de divorcio. Se pide fijar la pensión alimentaria.").kind).toBe("familia");
   });
 });
+
+describe("monitorio: solo las causales de oposición que admite la ley (CPC arts. 111.4 y 112.3)", () => {
+  it("no ofrece falta de derecho, legitimación, caducidad ni las demás del ordinario", () => {
+    const keys = defensesFor("monitorio").filter((d) => d.kind === "material").map((d) => d.key);
+    expect(keys).toEqual(["falsedad_documento", "falta_exigibilidad", "inexistencia_renta", "falta_vencimiento", "pago", "prescripcion"]);
+    expect(defensesFor("monitorio").filter((d) => d.kind === "procesal")).toHaveLength(5);
+    expect(defensesFor("ordinario_civil").map((d) => d.key)).toContain("falta_derecho");
+  });
+});

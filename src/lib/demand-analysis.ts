@@ -639,6 +639,14 @@ export const FACT_ANSWERS: Record<FactAnswer, string> = {
 
 export type Defense = { key: string; label: string; kind: "procesal" | "material"; ref: string; hint: string };
 
+const CIVIL_PROCEDURAL: Defense[] = [
+  { key: "falta_competencia", label: "Falta de competencia", kind: "procesal", ref: "CPC art. 37.3", hint: "El tribunal no es competente." },
+  { key: "acuerdo_arbitral", label: "Acuerdo arbitral", kind: "procesal", ref: "CPC art. 37.3", hint: "Las partes pactaron resolverlo por arbitraje." },
+  { key: "litisconsorcio", label: "Litisconsorcio necesario incompleto", kind: "procesal", ref: "CPC art. 37.3", hint: "Falta demandar a alguien que necesariamente debe ser parte." },
+  { key: "indebida_acumulacion", label: "Indebida acumulación de pretensiones", kind: "procesal", ref: "CPC art. 37.3", hint: "Se mezclan pretensiones que no pueden ir juntas." },
+  { key: "litispendencia", label: "Litispendencia", kind: "procesal", ref: "CPC art. 37.3", hint: "Ya hay otro proceso en curso sobre lo mismo." },
+];
+
 /** Excepciones según el proceso. Las procesales civiles son solo las del CPC art. 37.3. */
 export function defensesFor(kind: ProcessKind): Defense[] {
   const material: Defense[] = [
@@ -658,13 +666,21 @@ export function defensesFor(kind: ProcessKind): Defense[] {
       ...material,
     ];
   }
-  if (kind === "ordinario_civil" || kind === "sumario_civil" || kind === "monitorio") {
+  if (kind === "monitorio") {
+    // En el monitorio solo caben las excepciones procesales (CPC art. 110.2) y las causales tasadas de oposición (arts. 111.4 y 112.3).
     return [
-      { key: "falta_competencia", label: "Falta de competencia", kind: "procesal", ref: "CPC art. 37.3", hint: "El tribunal no es competente." },
-      { key: "acuerdo_arbitral", label: "Acuerdo arbitral", kind: "procesal", ref: "CPC art. 37.3", hint: "Las partes pactaron resolverlo por arbitraje." },
-      { key: "litisconsorcio", label: "Litisconsorcio necesario incompleto", kind: "procesal", ref: "CPC art. 37.3", hint: "Falta demandar a alguien que necesariamente debe ser parte." },
-      { key: "indebida_acumulacion", label: "Indebida acumulación de pretensiones", kind: "procesal", ref: "CPC art. 37.3", hint: "Se mezclan pretensiones que no pueden ir juntas." },
-      { key: "litispendencia", label: "Litispendencia", kind: "procesal", ref: "CPC art. 37.3", hint: "Ya hay otro proceso en curso sobre lo mismo." },
+      ...CIVIL_PROCEDURAL,
+      { key: "falsedad_documento", label: "Falsedad del documento", kind: "material", ref: "CPC art. 111.4", hint: "Solo en el monitorio dinerario." },
+      { key: "falta_exigibilidad", label: "Falta de exigibilidad de la obligación", kind: "material", ref: "CPC art. 111.4", hint: "Solo en el monitorio dinerario." },
+      { key: "inexistencia_renta", label: "Inexistencia de la obligación de pagar la renta", kind: "material", ref: "CPC art. 112.3", hint: "Solo en el monitorio arrendaticio (desahucio)." },
+      { key: "falta_vencimiento", label: "Falta de vencimiento del plazo", kind: "material", ref: "CPC art. 112.3", hint: "Solo en el monitorio arrendaticio (desahucio)." },
+      { key: "pago", label: "Pago comprobado por escrito", kind: "material", ref: "CPC arts. 111.4 y 112.3", hint: "Aporta el comprobante escrito." },
+      { key: "prescripcion", label: "Prescripción", kind: "material", ref: "CPC arts. 111.4 y 112.3", hint: "El plazo para reclamar ya transcurrió (indica desde cuándo y la norma)." },
+    ];
+  }
+  if (kind === "ordinario_civil" || kind === "sumario_civil") {
+    return [
+      ...CIVIL_PROCEDURAL,
       ...material,
     ];
   }
