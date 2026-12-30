@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/csp";
+import { hasOversizedId } from "@/lib/request-guard";
 
 /** Páginas que se pueden incrustar en la propia app: lo que se presenta en una cita en video. */
 const FRAMEABLE = /^\/(?:expedientes|documentos|escritos|firmar)(?:\/|$)/;
@@ -14,6 +15,10 @@ const FRAMEABLE = /^\/(?:expedientes|documentos|escritos|firmar)(?:\/|$)/;
 export function proxy(request: NextRequest) {
   // Un carácter nulo (%00) en la dirección hace fallar la consulta a la base de datos (error 500). Nunca es legítimo: se rechaza aquí.
   if (/%00/i.test(request.nextUrl.search)) return new NextResponse("Solicitud no válida.", { status: 400 });
+  // Un identificador mayor que un entero de la base de datos no puede existir (y la consulta fallaría con error 500).
+  if (hasOversizedId(request.nextUrl.pathname, request.nextUrl.searchParams)) return new NextResponse("No existe.", { status: 404 });
+  // En la API solo se hacen estas comprobaciones: sin CSP (los archivos se muestran incrustados).
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env, FRAMEABLE.test(request.nextUrl.pathname));
   const requestHeaders = new Headers(request.headers);
@@ -29,6 +34,10 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // API: solo las direcciones que pueden traer un identificador desmesurado (así no se interceptan las subidas).
+    "/api/(.*\\d{10}.*)",
+    "/api/conflictos",
+    "/api/facturas/:id/xml",
     {
       // Páginas (no la API, que devuelve datos y ficheros, ni los recursos estáticos).
       source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
