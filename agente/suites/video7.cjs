@@ -164,6 +164,9 @@ async function addDoc(matterId, name, category, data) {
   const guestSees = (n) => waitFor(async () => (await guest.locator("[data-testid=documento-presentado]").count()) === n, 16000);
   check("(preparación) presentar de nuevo", await present() && await guestSees(1));
   await host.locator("a[href='/clientes']").first().click();
+  const colgar = host.getByRole("button", { name: "Colgar y salir" });
+  check("al salir de la cita se pregunta antes de colgar", await waitFor(async () => colgar.isVisible(), 8000));
+  await colgar.click();
   await host.waitForURL(/\/clientes/);
   check("la abogada entra a Clientes: se deja de presentar", await waitFor(async () => (await one("select presenting_document_id d from video_rooms where id=$1", [rid])).d === null, 14000));
   check("   y el cliente deja de ver el documento", await guestSees(0));
