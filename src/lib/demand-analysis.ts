@@ -125,7 +125,7 @@ type SectionKey = "hechos" | "pretensiones" | "fundamentos" | "prueba" | "estima
 const SECTION_RX: [SectionKey, RegExp][] = [
   ["hechos", /^(?:(?:de|sobre)\s+los\s+|relacion\s+de\s+(?:los\s+)?)?hechos?\b/],
   ["pretensiones", /^(?:pretensi(?:on|ones)(?:\s+materiales?)?|petitori[ao]|peticion(?:es)?|solicitud(?:es)?|por\s+tanto|lo\s+que\s+(?:se\s+)?(?:pide|solicita))\b/],
-  ["fundamentos", /^(?:fundamentos?|fundamentacion)\s+(?:de\s+derecho|juridicos?|legal(?:es)?)\b|^derecho\b|^fundamento\s+juridico\b/],
+  ["fundamentos", /^(?:fundamentos?|fundamentacion)\s+(?:de\s+derecho|juridicos?|legal(?:es)?)\b|^derecho\b|^fundamento\s+juridico\b|^fundamentos?\s*$/],
   ["prueba", /^(?:ofrecimiento\s+de\s+(?:la\s+)?prueba|medios?\s+de\s+prueba|pruebas?|prueba\s+(?:ofrecida|documental))\b/],
   ["estimacion", /^(?:estimacion|cuantia)\b/],
   ["notificaciones", /^(?:notificaciones|medio\s+para\s+(?:recibir\s+)?notificaciones|lugar\s+para\s+notificaciones)\b/],
@@ -272,10 +272,12 @@ export function detectParties(text: string): { plaintiffs: string[]; defendants:
   };
   // «Quien suscribe, NOMBRE, mayor…» / «Yo, NOMBRE, …»
   add(plaintiffs, /(?:quien(?:es)?\s+suscrib\w+|(?:el|la|los|las)\s+suscrit[oa]s?|yo)\s*,?\s*([A-ZÁÉÍÓÚÑ][^,]{3,120})/i.exec(head)?.[1]);
-  for (const m of head.matchAll(/(?:parte\s+)?(?:actor|actora|demandante|accionante)\s*[:]\s*([A-ZÁÉÍÓÚÑ][^,;\n]{3,120})/gi)) add(plaintiffs, m[1]);
+  // «Actora: María Solís Vega. Demandada: INDUSTRIAS BETA S.A.» en una sola línea: el nombre termina donde empieza la otra parte.
+  const STOP = String.raw`(?=\.\s+(?:parte\s+)?(?:demandad|accionad|actor|demandante)\w*\s*:|[,;\n]|$)`;
+  for (const m of head.matchAll(new RegExp(String.raw`(?:parte\s+)?(?:actor|actora|demandante|accionante)\s*[:]\s*([A-ZÁÉÍÓÚÑ].{3,120}?)${STOP}`, "gi"))) add(plaintiffs, m[1]);
   // «… en contra de NOMBRE, …» / «contra NOMBRE»
   add(defendants, /\b(?:en\s+)?contra\s+(?:de\s+)?(?:la\s+(?:empresa|sociedad)\s+|el\s+señor\s+|la\s+señora\s+)?([A-ZÁÉÍÓÚÑ][^,;]{2,120})/.exec(head)?.[1]);
-  for (const m of head.matchAll(/(?:parte\s+)?(?:demandad[oa]|accionad[oa])\s*[:]\s*([A-ZÁÉÍÓÚÑ][^,;\n]{3,120})/gi)) add(defendants, m[1]);
+  for (const m of head.matchAll(new RegExp(String.raw`(?:parte\s+)?(?:demandad[oa]|accionad[oa])\s*[:]\s*([A-ZÁÉÍÓÚÑ].{3,120}?)${STOP}`, "gi"))) add(defendants, m[1]);
   return { plaintiffs: plaintiffs.slice(0, 6), defendants: defendants.slice(0, 6) };
 }
 
@@ -373,10 +375,13 @@ const LAWS: [RegExp, string, string][] = [
 export function findCitations(text: string): Citation[] {
   const f = fold(text).replace(/\s+/g, " ").replace(/\bn\s*[.]?\s*[º°o]?\s*[.]?\s*(?=\d)/g, "n ");
   const out = new Map<string, Citation>();
+  // «Código de Trabajo, artículos 28, 29 y 153» (la ley primero) se lee como «artículos 28, 29 y 153 del Código de Trabajo».
+  const LAW_FIRST = /((?:codigo|constitucion|ley)\b[^,.;:()]{0,70}?)\s*,\s*(art(?:iculos?|s?\.)\s*\d+(?:\.\d+)?(?:\s*(?:bis|ter))?(?:\s*(?:,|y|e|al|a|-)\s*\d+(?:\.\d+)?(?:\s*(?:bis|ter))?)*)/g;
+  const g = f.replace(LAW_FIRST, (m, law: string, arts: string) => (LAWS.some(([r]) => r.test(law)) ? `${arts} del ${law}` : m));
   // Cada número puede llevar «inciso 8) “segundo”» o «párrafo primero», que no son artículos.
   const NUM = String.raw`\d+(?:\s*(?:bis|ter))?(?:\.\d+)?(?:\s+inciso\s+\w+\)?(?:\s*[“"«][^”"»]{1,15}[”"»])?|\s+parrafo\s+\w+)?`;
   const rx = new RegExp(String.raw`\b(?:art(?:iculos?|s?\.)|numeral(?:es)?|ordinal(?:es)?)\s*((?:${NUM}|[ivx]+)(?:\s*(?:,|y|e|al|a|-)\s*(?:${NUM}))*)(?:\s+y\s+siguientes)?\s*(?:,\s*)?(?:del?\s+(?:la\s+|el\s+)?)?((?:codigo|constitucion|ley|cpc|cpf|cpca|cpp|lgap|c\.?\s?t\.?\b)(?:(?!\s(?:y|e)\s|,\s*(?:art|num)|\sart)[^.;:()]){0,80})?`, "g");
-  for (const m of f.matchAll(rx)) {
+  for (const m of g.matchAll(rx)) {
     const spec = m[1].replace(/\s+inciso\s+\w+\)?(?:\s*[“"«][^”"»]{1,15}[”"»])?|\s+parrafo\s+\w+/g, "").replace(/\.\d+/g, "");
     const lawText = m[2] ?? "";
     let normKey: string | null = null;
@@ -443,7 +448,8 @@ export function analyzeDemand(rawText: string): DemandAnalysis {
   const facts = splitItems(sections.get("hechos") ?? "").slice(0, 150).map((t, i) => ({ n: i + 1, text: t.slice(0, 6000) }));
   const claims = splitItems(sections.get("pretensiones") ?? "").slice(0, 80).map((t, i) => ({ n: i + 1, text: t.slice(0, 4000) }));
   const evidence = splitEvidence(sections.get("prueba") ?? "").slice(0, 120).map((e, i) => ({ n: i + 1, text: e.text.slice(0, 3000), kind: e.kind }));
-  const estimateText = sections.get("estimacion") ?? /estim[oa]\w*[^.]{0,160}/i.exec(text)?.[0] ?? "";
+  // El punto de «₡12.000.000» no es fin de frase: solo corta el punto seguido de espacio o del final.
+  const estimateText = sections.get("estimacion") ?? /\bestim[oa]\w*(?:[^.]|\.(?=\d)){0,200}/i.exec(text)?.[0] ?? "";
   const estimate = findAmounts(estimateText)[0] ?? null;
   return {
     process: proc.kind,

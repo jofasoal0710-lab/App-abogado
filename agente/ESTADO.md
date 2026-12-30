@@ -35,10 +35,11 @@
 | (preparación) | Un `%00` (carácter nulo) en la dirección o en un formulario daba error 500 en clientes y documentos | ver historial |
 
 ## Línea base de la batería (preparación, base limpia `abogado_agente`)
-Pasan: lote5 (intermitente), lote8, lote9, lote10, lote10b, lote11 (smtp y nosmtp), lote12 (smtp y nosmtp), lote13-dark, portal-resumen, smoke, video2–video6, video8–video14.
+Pasan: lote5, lote13, demanda (nueva: análisis de demandas, 11 comprobaciones), lote8, lote9, lote10, lote10b, lote11 (smtp y nosmtp), lote12 (smtp y nosmtp), lote13-dark, portal-resumen, smoke, video2–video6, video8–video14.
 **Por triar en la primera vuelta** (fallan con la base limpia; la causa más probable es que la prueba suponga datos o variables que el entorno limpio no trae, pero hay que confirmarlo y no darlo por hecho):
 - `lote7`: «Hoy muestra la audiencia, el plazo y lo atrasado» y «lo atrasado va aparte, arriba» (necesita OCR/`START_CMD` y datos de fechas relativas).
-- `lote13`: «sin plazos vencidos aparece la línea tranquila» (depende de si la base trae plazos vencidos).
+- `lote13`: **resuelto** (30 dic): la prueba suponía que no había avisos de cobro; la base limpia trae una factura vencida. Ahora acepta «línea tranquila» o avisos con enlace.
+- `lote5` «y el expediente NO se cerró»: **resuelto** (30 dic): la prueba suponía el estado «en espera» del expediente 3; ahora comprueba que no esté cerrado ni archivado.
 - `mejoras4`: «el aviso desaparece tras deshacer» (posible intermitencia).
 - `video7`: 61/61 comprobaciones correctas pero termina con `TimeoutError` al cerrar (limpieza de la prueba).
 `lote6` ya pasa (121/121): la falla de tarifas era el fallo crítico del cronómetro, y se corrigió; el servidor de pruebas arranca con OCR encendido.

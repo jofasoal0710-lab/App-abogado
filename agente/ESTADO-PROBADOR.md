@@ -14,7 +14,7 @@
 | 7 Complejo | — | — |
 
 ## Funciones del catálogo sin prueba (—) por cubrir
-Verificación en dos pasos · Contestar demanda · Base de conocimiento · Fondos del cliente · Reportes y rentabilidad · Notaría ·
+Verificación en dos pasos · Contestar demanda (solo hay prueba básica: falta generar el escrito, excepciones y prueba) · Base de conocimiento · Fondos del cliente · Reportes y rentabilidad · Notaría ·
 Bitácora de cambios · Exportar expediente (ZIP).
 
 ## Hallazgos abiertos

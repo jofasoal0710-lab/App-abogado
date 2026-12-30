@@ -43,7 +43,7 @@ Cobertura: **A** = prueba automática (suite de `agente/suites/`), **M** = proba
 | Escritos desde plantilla con datos del expediente, versiones, PDF/Word | /formularios, /escritos/* | abogada | A (lote5/10) |
 | Normativa: buscar, leer, carrito de normas y citar | /normativa/* | todos | A (lote9) |
 | Herramientas: 9 calculadoras, favoritas, guardar el resultado, crear plazo | /herramientas | todos | A (lote8) |
-| Contestar demanda (análisis de la demanda) | /expedientes/[id]/contestar | abogada | — |
+| Contestar demanda (análisis de la demanda) | /expedientes/[id]/contestar | abogada | A (demanda, básica) |
 | Base de conocimiento | /conocimiento/* | todos | — |
 | Asistente (chat) y su aprendizaje | /asistente/aprendizaje | todos | A (lote9) |
 

@@ -69,7 +69,12 @@ const axeOf = async (page, label) => {
     await att.locator("a").first().click(); await p.waitForURL((u) => u.pathname !== "/", { timeout: 15000 }).catch(() => {});
     check("el primer aviso abre la pantalla correspondiente", p.url().includes(first.split("?")[0]), p.url());
     await p.goto("/");
-  } else check("sin plazos vencidos aparece la línea tranquila", (await att.getAttribute("data-state")) === "vacio");
+  } else {
+    // Sin plazos vencidos de Lucía, el panel puede igual traer avisos de cobro (facturas vencidas de la base de prueba limpia):
+    // «vacío» solo si tampoco hay avisos; con avisos, cada uno trae su enlace.
+    const st = await att.getAttribute("data-state"); const links = await att.locator("a").count();
+    check("sin plazos vencidos: línea tranquila, o avisos de cobro con enlace", st === "vacio" ? links === 0 : st === "con-items" && links >= 1, `${st} · ${links} enlaces`);
+  }
   const sparks = await p.locator("svg[role=img][aria-label]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check("las cifras traen mini gráficas con su descripción", sparks.some((s) => /próximos 7 días/.test(s)) && sparks.some((s) => /últimas 2 semanas/.test(s)), sparks.join(" | ").slice(0, 160));
   check("«Expedientes activos» dice cuántos se abrieron en 30 días", /30 días/.test(await p.locator("main").innerText()));

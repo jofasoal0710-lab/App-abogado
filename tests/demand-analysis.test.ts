@@ -122,3 +122,35 @@ describe("piezas", () => {
     expect(answerValues(a, emptyAnswers()).hechos.split("\n").every((l) => /PENDIENTE/.test(l))).toBe(true);
   });
 });
+
+describe("demandas con formato menos habitual (revisión jurídica)", () => {
+  const laboral = `JUZGADO DE TRABAJO DEL SEGUNDO CIRCUITO JUDICIAL DE SAN JOSÉ
+Proceso ordinario laboral. Actora: María Solís Vega. Demandada: INDUSTRIAS BETA S.A.
+HECHOS
+PRIMERO: La actora laboró del 1 de marzo de 2019 al 15 de febrero de 2026.
+PRETENSIONES
+Se condene a la demandada al pago de preaviso, cesantía y vacaciones, y ambas costas.
+FUNDAMENTO
+Código de Trabajo, artículos 28, 29 y 153.
+PRUEBA
+Testimonial: Juan Pérez. Documental: planillas.
+Estimo la demanda en ₡12.000.000.`;
+  it("separa actora y demandada aunque estén en la misma línea", () => {
+    const a = analyzeDemand(laboral);
+    expect(a.plaintiffs).toEqual(["María Solís Vega"]);
+    expect(a.defendants).toEqual(["INDUSTRIAS BETA S.A."]);
+  });
+  it("reconoce «FUNDAMENTO» solo como título y no lo mezcla con las pretensiones", () => {
+    const a = analyzeDemand(laboral);
+    expect(a.sections).toContain("fundamentos");
+    expect(a.claims).toHaveLength(1);
+  });
+  it("lee la ley antes del artículo: «Código de Trabajo, artículos 28, 29 y 153»", () => {
+    const a = analyzeDemand(laboral);
+    expect(a.citations.find((c) => c.normKey === "ley-2")?.articles).toEqual(["28", "29", "153"]);
+  });
+  it("la estimación con puntos de miles no se corta y «Testimonial» no cuenta como «Estimo»", () => {
+    const a = analyzeDemand(laboral);
+    expect(a.estimate?.value).toBe(12000000);
+  });
+});

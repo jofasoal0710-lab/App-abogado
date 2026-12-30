@@ -141,7 +141,7 @@ const LU = ["lucia@bufete.local", "demo-bufete-2026"], MA = ["marcos@bufete.loca
   await lu.locator("button:has-text('Cambiar el estado')").last().click({ timeout: 15000 });
   await waitFor(async () => (await lu.locator("body").innerText()).includes("lista de control"), 12000);
   check("cerrar un expediente con pendientes desde el chat remite a la lista de control", (await lu.locator("body").innerText()).includes("lista de control"));
-  check("y el expediente NO se cerró", (await one("select status from matters where id=3")).status === "en_espera");
+  check("y el expediente NO se cerró", !["cerrado", "archivado"].includes((await one("select status from matters where id=3")).status));
   // el servidor también lo rechaza si alguien lo pide directo (acción de estado)
   await lu.goto("/expedientes/3");
   const stBtn = lu.locator("[aria-label^='Estado:']");
