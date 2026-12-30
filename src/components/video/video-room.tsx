@@ -168,7 +168,12 @@ function PresentPanel({ ctl, roomId, side, presenting, lawyerName }: { ctl: Call
                   inputMode="numeric"
                   value={shown}
                   onChange={(e) => setPageText(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  onBlur={() => go(Number(shown))}
+                  // Solo si se escribió algo sin pulsar Enter: reenviar la página actual competía con «‹» y «›».
+                  onBlur={() => {
+                    if (pageText === null) return;
+                    go(Number(pageText));
+                    setPageText(null);
+                  }}
                   onKeyDown={(e) => e.key === "Enter" && go(Number(shown))}
                   data-testid="pagina-presentada"
                 />
