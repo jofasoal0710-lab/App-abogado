@@ -56,6 +56,9 @@ export function blocksToDocxBody(blocks: Block[]): string {
       case "seccion":
         out.push(para([{ text: b.text, bold: true }], { align: "left", before: 240, keepNext: true }));
         break;
+      case "subtitulo":
+        out.push(para([{ text: b.text, bold: true }], { align: "left", before: 120, keepNext: true }));
+        break;
       case "p":
         for (const t of b.text.split(/\n+/)) out.push(para([{ text: t }]));
         break;

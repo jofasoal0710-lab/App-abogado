@@ -165,6 +165,8 @@ export const clients = pgTable(
     /** Solo personas físicas: fecha de nacimiento (la edad se calcula al mostrarla) y estado civil. */
     birthDate: date("birth_date"),
     maritalStatus: text("marital_status"),
+    /** «f» o «m»: para redactar los escritos en femenino o masculino (opcional). */
+    sex: text("sex"),
     email: text(),
     phone: text(),
     address: text(),

@@ -21,6 +21,7 @@ const clientSchema = z.object({
   taxId: z.string().max(40).nullable(),
   birthDate: z.iso.date("La fecha de nacimiento no es válida").refine((d) => isSaneISODate(d), "La fecha de nacimiento debe estar entre 1900 y hoy").nullable(),
   maritalStatus: z.enum(Object.keys(MARITAL_STATUS) as [MaritalStatus, ...MaritalStatus[]]).nullable(),
+  sex: z.enum(["f", "m"]).nullable(),
   email: z.union([z.literal(null), z.email("El correo electrónico no es válido")]),
   phone: z
     .string()
@@ -43,6 +44,7 @@ export function parseClient(formData: FormData) {
     // Fecha de nacimiento y estado civil solo tienen sentido en personas físicas.
     birthDate: persona ? optStr(formData, "birthDate") : null,
     maritalStatus: persona ? optStr(formData, "maritalStatus") : null,
+    sex: persona ? optStr(formData, "sex") : null,
     email: optStr(formData, "email"),
     phone: optStr(formData, "phone"),
     address: optStr(formData, "address"),

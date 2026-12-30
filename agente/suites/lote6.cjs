@@ -1,7 +1,7 @@
 // Lote 6: eventos recurrentes, etiquetas, tarifa por cliente, presupuesto, cobros recurrentes, comentarios en escritos,
 // calendario del equipo, subida de documentos desde el teléfono, informe de uso, OCR de fotos.
 const H = require("./h.cjs");
-const { check, q, one, waitFor } = H;
+const { check, q, one, waitFor, sleep } = H;
 const fs = require("fs");
 const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const axeOf = async (page, label) => {
@@ -85,9 +85,15 @@ const BASE = H.BASE;
   await lu.goto(`/agenda?mes=${ymd(new Date(thirdEv.starts_at)).slice(0, 7)}`);
   await lu.waitForLoadState("networkidle");
   await lu.evaluate(() => {
-    const d = [...document.querySelectorAll("details")].find((x) => (x.closest("li, tr")?.innerText || "").includes("(nueva)") && x.textContent.includes("Borrar este y los siguientes"));
+    const d = [...document.querySelectorAll("details")].find((x) => (x.closest("li, tr")?.innerText || "").includes("(nueva)") && x.querySelector("summary[aria-label^='Más acciones']"));
+    if (d) { d.scrollIntoView({ block: "center" }); }
+  });
+  await sleep(600);
+  await lu.evaluate(() => {
+    const d = [...document.querySelectorAll("details")].find((x) => (x.closest("li, tr")?.innerText || "").includes("(nueva)") && x.querySelector("summary[aria-label^='Más acciones']"));
     if (d) d.open = true;
   });
+  await sleep(500);
   lu.once("dialog", (d) => d.accept());
   await lu.locator("button:has-text('Borrar este y los siguientes'):visible").first().click();
   await waitFor(async () => (await q("select 1 from events where title like 'LOT6 revisión semanal%'")).length <= 1, 8000);

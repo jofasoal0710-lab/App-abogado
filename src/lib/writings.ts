@@ -60,6 +60,7 @@ export async function autoValues(user: CurrentUser, matterId: number | null): Pr
     "cliente.nombre": c?.name ?? "",
     "cliente.cedula": c ? formatId(c.idType, c.taxId) : "",
     "cliente.estadoCivil": c?.maritalStatus ? MARITAL_STATUS[c.maritalStatus as MaritalStatus]?.toLowerCase() ?? "" : "",
+    "cliente.sexo": c?.sex ?? "",
     "cliente.domicilio": c?.address ?? "",
     "cliente.correo": c?.email ?? "",
   });

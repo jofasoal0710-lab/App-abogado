@@ -1,4 +1,4 @@
-import { BLANK, lines, longDate, val, type Block, type Field, type FormTemplate, type Values } from "./engine";
+import { BLANK, agruparPrueba, estadoCivilPorSexo, lines, longDate, porSexo, val, type Block, type Field, type FormTemplate, type Values } from "./engine";
 
 /**
  * Formularios de Costa Rica. Son modelos base para ahorrar tiempo: el despacho debe revisarlos y
@@ -15,6 +15,14 @@ const F = {
   cliente: { name: "cliente", label: "Nombre completo del cliente", type: "text", auto: "cliente.nombre", required: true } as Field,
   cedula: { name: "cedula", label: "Cédula del cliente", type: "text", auto: "cliente.cedula" } as Field,
   estadoCivil: { name: "estadoCivil", label: "Estado civil", type: "text", auto: "cliente.estadoCivil" } as Field,
+  sexo: {
+    name: "sexo",
+    label: "Sexo (para redactar en femenino o masculino)",
+    type: "select",
+    auto: "cliente.sexo",
+    options: [{ value: "f", label: "Mujer" }, { value: "m", label: "Hombre" }],
+    hint: "Cambia «soltero/a», «vecino(a)», «portador(a)»… a la forma que corresponde. Se toma de la ficha del cliente.",
+  } as Field,
   profesion: { name: "profesion", label: "Profesión u oficio", type: "text" } as Field,
   domicilio: { name: "domicilio", label: "Vecino de (domicilio)", type: "text", auto: "cliente.domicilio" } as Field,
   contraparte: { name: "contraparte", label: "Parte contraria", type: "text", auto: "expediente.contraparte" } as Field,
@@ -37,7 +45,7 @@ const derechoSeccion = (v: Values): Block[] =>
   v.derecho?.trim() ? [{ t: "seccion", text: "FUNDAMENTO DE DERECHO" }, { t: "p", text: v.derecho.trim() }] : [];
 
 const calidades = (v: Values) =>
-  `${val(v, "cliente")}, mayor, ${val(v, "estadoCivil")}, ${val(v, "profesion")}, vecino(a) de ${val(v, "domicilio")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}`;
+  `${val(v, "cliente")}, mayor, ${estadoCivilPorSexo(val(v, "estadoCivil"), v)}, ${val(v, "profesion")}, ${porSexo(v, "vecino", "vecina")} de ${val(v, "domicilio")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}`;
 
 const encabezado = (v: Values, proceso: string): Block[] => [
   { t: "encabezado", text: `SEÑOR(A) JUEZ(A) DEL ${val(v, "juzgado").toUpperCase()}` },
@@ -57,6 +65,36 @@ const listOr = (v: Values, name: string): Block => {
   return items.length ? { t: "ordinales", items } : { t: "p", text: BLANK };
 };
 
+/** Prueba por tipos: «Prueba documental», «Prueba testimonial»… como subtítulos, cada una con sus elementos numerados. */
+const PRF: Field[] = [
+  { name: "pruebaDocumental", label: "Prueba documental", type: "list", hint: "Un documento por línea: certificaciones del Registro Civil, contratos, recibos, fotografías…" },
+  { name: "pruebaTestimonial", label: "Prueba testimonial (testigos)", type: "list", hint: "Un testigo por línea: nombre, cédula y domicilio." },
+  { name: "pruebaOtra", label: "Otra prueba (pericial, confesional…)", type: "list", hint: "Opcional. Puedes escribir el tipo como título, por ejemplo «Pericial:», y debajo sus elementos." },
+];
+
+/** Sección PRUEBA con subtítulos por tipo. `names` son los campos de lista antiguos; `siempre` deja la sección en blanco si no hay nada. */
+const pruebaBloques = (v: Values, names: string[], siempre = false): Block[] => {
+  const grupos = [
+    ...names.flatMap((n) => agruparPrueba(v[n] ?? "")),
+    ...agruparPrueba((v.pruebaDocumental ?? "").trim() ? `Documental:\n${v.pruebaDocumental}` : ""),
+    ...agruparPrueba((v.pruebaTestimonial ?? "").trim() ? `Testimonial:\n${v.pruebaTestimonial}` : ""),
+    ...agruparPrueba(v.pruebaOtra ?? ""),
+  ];
+  // Un mismo tipo escrito en dos campos se junta en un solo subtítulo.
+  const unidos: { titulo: string | null; items: string[] }[] = [];
+  for (const g of grupos) {
+    const ya = unidos.find((u) => u.titulo === g.titulo);
+    if (ya) ya.items.push(...g.items); else unidos.push({ titulo: g.titulo, items: [...g.items] });
+  }
+  if (!unidos.length) return siempre ? [{ t: "seccion", text: "PRUEBA" }, { t: "p", text: BLANK }] : [];
+  const out: Block[] = [{ t: "seccion", text: "PRUEBA" }];
+  for (const g of unidos) {
+    if (g.titulo) out.push({ t: "subtitulo", text: g.titulo });
+    out.push({ t: "ordinales", items: g.items });
+  }
+  return out;
+};
+
 // ---------- Escritos de abogado ----------
 
 const demandaOrdinaria: FormTemplate = {
@@ -65,11 +103,11 @@ const demandaOrdinaria: FormTemplate = {
   category: "Civil",
   title: "Demanda en proceso ordinario civil",
   description: "Demanda con hechos, pretensión, prueba, fundamento de derecho y estimación.",
-  fields: [F.juzgado, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, F.contraparte,
+  fields: [F.juzgado, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, F.contraparte,
     { name: "calidadesContraparte", label: "Calidades de la parte contraria", type: "text", hint: "Cédula, domicilio…" },
     { name: "hechos", label: "Descripción del caso: hechos", type: "list", required: true, hint: "Un hecho por línea. Se numeran solos (PRIMERO, SEGUNDO…)." },
     { name: "pretension", label: "Pretensión", type: "list", required: true, hint: "Lo que se pide al juzgado, una petición por línea." },
-    { name: "prueba", label: "Prueba", type: "list", hint: "Documental, testimonial, pericial… una por línea." },
+    ...PRF,
     F.derecho,
     { name: "estimacion", label: "Estimación de la demanda", type: "text", hint: "Monto en colones" },
     F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
@@ -78,7 +116,7 @@ const demandaOrdinaria: FormTemplate = {
     { t: "p", text: `Quien suscribe, ${calidades(v)}, con el debido respeto interpongo DEMANDA ORDINARIA en contra de ${val(v, "contraparte")}${v.calidadesContraparte?.trim() ? `, ${v.calidadesContraparte.trim()}` : ""}, con fundamento en lo siguiente:` },
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
     { t: "seccion", text: "PRETENSIÓN" }, { t: "p", text: "Con base en lo expuesto, solicito que en sentencia se declare:" }, listOr(v, "pretension"),
-    { t: "seccion", text: "PRUEBA" }, listOr(v, "prueba"),
+    ...pruebaBloques(v, ["prueba"], true),
     { t: "seccion", text: "FUNDAMENTO DE DERECHO" }, { t: "p", text: val(v, "derecho") },
     { t: "seccion", text: "ESTIMACIÓN" }, { t: "p", text: `Estimo la presente demanda en la suma de ${val(v, "estimacion")}.` },
     ...cierre(v),
@@ -93,7 +131,7 @@ const demandaLaboral: FormTemplate = {
   description: "Despido, preaviso, cesantía, vacaciones, aguinaldo y salarios adeudados.",
   fields: [
     { ...F.juzgado, hint: "Por ejemplo: Juzgado de Trabajo del Primer Circuito Judicial de San José" },
-    F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { ...F.contraparte, label: "Parte patronal demandada" },
     { name: "inicio", label: "Fecha de inicio de la relación laboral", type: "date" },
     { name: "fin", label: "Fecha de terminación", type: "date" },
@@ -101,7 +139,7 @@ const demandaLaboral: FormTemplate = {
     { name: "salario", label: "Último salario mensual", type: "text" },
     { name: "hechos", label: "Descripción del caso: hechos", type: "list", required: true, hint: "Un hecho por línea. Se numeran solos." },
     { name: "pretension", label: "Pretensiones", type: "list", required: true, hint: "Preaviso, cesantía, vacaciones, aguinaldo, salarios adeudados, intereses, costas… una por línea." },
-    { name: "prueba", label: "Prueba", type: "list" },
+    ...PRF,
     F.derecho,
     F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
   ],
@@ -112,7 +150,7 @@ const demandaLaboral: FormTemplate = {
     { t: "p", text: `Laboré para la parte demandada desde el ${longDate(v.inicio ?? "")} hasta el ${longDate(v.fin ?? "")}, en el puesto de ${val(v, "puesto")}, con un último salario mensual de ${val(v, "salario")}.` },
     listOr(v, "hechos"),
     { t: "seccion", text: "PRETENSIONES" }, { t: "p", text: "Solicito que en sentencia se condene a la parte demandada al pago de:" }, listOr(v, "pretension"),
-    { t: "seccion", text: "PRUEBA" }, listOr(v, "prueba"),
+    ...pruebaBloques(v, ["prueba"], true),
     ...derechoSeccion(v),
     ...cierre(v),
   ],
@@ -127,7 +165,7 @@ const contestacion: FormTemplate = {
   fields: [F.juzgado, F.expediente,
     { name: "tipoProceso", label: "Tipo de proceso", type: "text", hint: "Por ejemplo: Ordinario civil, Ordinario laboral, Sumario." },
     { name: "actuacion", label: "Oposición (solo si no es una contestación)", type: "text", hint: "Déjalo vacío para contestar la demanda. En un monitorio o ante la sentencia anticipada de alimentos se presenta una oposición: «oposición a la resolución intimatoria (CPC art. 110.2)»." },
-    F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, { ...F.contraparte, label: "Parte actora" },
+    F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, { ...F.contraparte, label: "Parte actora" },
     { name: "hechos", label: "Respuesta a los hechos", type: "list", required: true, hint: "Una respuesta por línea, en el mismo orden que la demanda: «Lo admito como cierto», «Lo rechazo por inexacto: …» (CPC art. 37.1)." },
     { name: "pretensiones", label: "Posición sobre las pretensiones y la estimación", type: "list", hint: "Una por línea: «Me opongo a la pretensión 1: …»." },
     { name: "excepciones", label: "Excepciones", type: "list", hint: "Por ejemplo: falta de derecho, prescripción… una por línea, razonadas." },
@@ -143,7 +181,7 @@ const contestacion: FormTemplate = {
     ...(lines(v, "pretensiones").length ? [{ t: "seccion", text: "SOBRE LAS PRETENSIONES" } as Block, listOr(v, "pretensiones")] : []),
     ...(lines(v, "excepciones").length ? [{ t: "seccion", text: "EXCEPCIONES" } as Block, listOr(v, "excepciones")] : []),
     ...(lines(v, "pruebaActora").length ? [{ t: "seccion", text: "SOBRE LA PRUEBA DE LA PARTE ACTORA" } as Block, listOr(v, "pruebaActora")] : []),
-    { t: "seccion", text: "PRUEBA" }, listOr(v, "prueba"),
+    ...pruebaBloques(v, ["prueba"], true),
     ...derechoSeccion(v),
     { t: "seccion", text: "PETITORIA" },
     lines(v, "petitoria").length ? listOr(v, "petitoria") : { t: "p", text: v.actuacion?.trim() ? "Solicito que se tenga por presentada en tiempo y forma la oposición, que se acoja y que se rechace la pretensión de la parte actora en todos sus extremos." : "Solicito que se acojan las excepciones opuestas y se declare sin lugar la demanda en todos sus extremos, con condena en costas a la parte actora." },
@@ -157,14 +195,14 @@ const recurso: FormTemplate = {
   category: "Recursos",
   title: "Recurso de revocatoria con apelación en subsidio",
   description: "Contra una resolución, con los agravios.",
-  fields: [F.juzgado, F.expediente, F.cliente, F.cedula,
+  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, F.sexo,
     { name: "resolucion", label: "Resolución recurrida", type: "text", required: true, hint: "Por ejemplo: resolución de las 10:00 horas del 5 de noviembre de 2026" },
     { name: "agravios", label: "Agravios (motivos del recurso)", type: "list", required: true, hint: "Un motivo por línea." },
     F.derecho,
     F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
   render: (v) => [
     ...encabezado(v, "Recurso"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en tiempo y forma interpongo RECURSO DE REVOCATORIA CON APELACIÓN EN SUBSIDIO contra la ${val(v, "resolucion")}, por los siguientes agravios:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en tiempo y forma interpongo RECURSO DE REVOCATORIA CON APELACIÓN EN SUBSIDIO contra la ${val(v, "resolucion")}, por los siguientes agravios:` },
     { t: "seccion", text: "AGRAVIOS" }, listOr(v, "agravios"),
     ...derechoSeccion(v),
     { t: "seccion", text: "PETITORIA" }, { t: "p", text: "Solicito que se revoque la resolución recurrida y, en caso de no acogerse la revocatoria, se admita la apelación en subsidio y se eleven los autos al superior." },
@@ -178,10 +216,10 @@ const medioNotificaciones: FormTemplate = {
   category: "Trámite",
   title: "Señalamiento de medio para notificaciones",
   description: "Escrito breve para señalar o cambiar el medio de notificaciones.",
-  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
+  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, F.sexo, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
   render: (v) => [
     ...encabezado(v, "Trámite"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en el expediente de referencia, respetuosamente señalo como medio para recibir notificaciones: ${val(v, "notificaciones")}.` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en el expediente de referencia, respetuosamente señalo como medio para recibir notificaciones: ${val(v, "notificaciones")}.` },
     { t: "p", text: `${val(v, "lugar")}, ${longDate(v.fecha ?? "")}.` },
     { t: "firma", lines: [val(v, "cliente"), "", `Lic./Licda. ${val(v, "abogado")}`, `Carné del Colegio de Abogados ${val(v, "carne")}`] },
   ],
@@ -193,14 +231,14 @@ const medidaCautelar: FormTemplate = {
   category: "Civil",
   title: "Solicitud de medida cautelar",
   description: "Embargo preventivo, anotación de demanda u otra medida, con su justificación.",
-  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, F.contraparte,
+  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, F.sexo, F.contraparte,
     { name: "medida", label: "Medida que se solicita", type: "text", required: true, hint: "Por ejemplo: anotación de la demanda sobre la finca matrícula…" },
     { name: "motivos", label: "Motivos (apariencia de buen derecho y peligro en la demora)", type: "list", required: true },
     F.derecho,
     F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
   render: (v) => [
     ...encabezado(v, "Medida cautelar"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en el proceso contra ${val(v, "contraparte")}, solicito se decrete la siguiente medida cautelar: ${val(v, "medida")}.` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en el proceso contra ${val(v, "contraparte")}, solicito se decrete la siguiente medida cautelar: ${val(v, "medida")}.` },
     { t: "seccion", text: "MOTIVOS" }, listOr(v, "motivos"),
     ...derechoSeccion(v),
     ...cierre(v),
@@ -213,10 +251,10 @@ const desistimiento: FormTemplate = {
   category: "Trámite",
   title: "Desistimiento",
   description: "Desistimiento del proceso o de una pretensión.",
-  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, { name: "alcance", label: "De qué se desiste", type: "textarea", hint: "Del proceso completo o de una pretensión concreta." }, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
+  fields: [F.juzgado, F.expediente, F.cliente, F.cedula, F.sexo, { name: "alcance", label: "De qué se desiste", type: "textarea", hint: "Del proceso completo o de una pretensión concreta." }, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
   render: (v) => [
     ...encabezado(v, "Desistimiento"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, manifiesto que desisto ${val(v, "alcance")}, y solicito que se tenga por desistido y se archive lo correspondiente.` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, manifiesto que desisto ${val(v, "alcance")}, y solicito que se tenga por desistido y se archive lo correspondiente.` },
     ...cierre(v),
   ],
 };
@@ -247,7 +285,7 @@ const poderGeneralisimo: FormTemplate = {
   category: "Poderes",
   title: "Poder generalísimo sin límite de suma",
   description: "Artículo 1253 del Código Civil.",
-  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "apoderado", label: "Apoderado(a): nombre y calidades", type: "textarea", required: true }, N.hora, F.fecha],
   render: (v) => [
     ...encabezadoNotarial(v),
@@ -262,7 +300,7 @@ const poderEspecial: FormTemplate = {
   category: "Poderes",
   title: "Poder especial",
   description: "Artículo 1256 del Código Civil, para un acto concreto.",
-  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "apoderado", label: "Apoderado(a): nombre y calidades", type: "textarea", required: true },
     { name: "acto", label: "Acto o actos para los que se otorga", type: "textarea", required: true }, N.hora, F.fecha],
   render: (v) => [
@@ -278,7 +316,7 @@ const compraventaVehiculo: FormTemplate = {
   category: "Bienes muebles",
   title: "Compraventa de vehículo",
   description: "Traspaso de vehículo inscrito en el Registro Nacional.",
-  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, { ...F.cliente, label: "Vendedor(a): nombre" }, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, { ...F.cliente, label: "Vendedor(a): nombre" }, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "comprador", label: "Comprador(a): nombre y calidades", type: "textarea", required: true },
     { name: "placa", label: "Placa", type: "text", required: true },
     { name: "vehiculo", label: "Descripción del vehículo", type: "textarea", hint: "Marca, estilo, año, color, VIN, número de motor…" },
@@ -301,7 +339,7 @@ const declaracionJurada: FormTemplate = {
   category: "Declaraciones",
   title: "Declaración jurada",
   description: "Declaración bajo fe de juramento, con la advertencia de ley.",
-  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+  fields: [N.numero, N.tomo, N.folio, N.notario, N.oficina, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "declaracion", label: "Lo que se declara", type: "list", required: true, hint: "Una declaración por línea." }, N.hora, F.fecha],
   render: (v) => [
     ...encabezadoNotarial(v),
@@ -331,7 +369,7 @@ const encabezadoPenal = (v: Values, destinatario: string, asunto: string): Block
   ...(v.delito?.trim() ? [{ t: "encabezado", text: `Delito: ${v.delito.trim()}` } as Block] : []),
   { t: "encabezado", text: asunto },
 ];
-const pruebasSeccion = (v: Values): Block[] => (lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" }, listOr(v, "pruebas")] : []);
+const pruebasSeccion = (v: Values): Block[] => pruebaBloques(v, ["pruebas"]);
 
 const denunciaPenal: FormTemplate = {
   key: "denuncia-penal",
@@ -341,7 +379,7 @@ const denunciaPenal: FormTemplate = {
   description: "Ante el Ministerio Público: hechos, prueba y solicitud de investigación.",
   fields: [
     { name: "juzgado", label: "Fiscalía", type: "text", auto: "expediente.juzgado", required: true, hint: "Por ejemplo: Fiscalía Adjunta de Fraudes, Primer Circuito Judicial de San José" },
-    F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, P.imputado, P.delito, P.hechos, P.pruebas, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
+    F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, P.imputado, P.delito, P.hechos, P.pruebas, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
   ],
   render: (v) => [
     ...encabezadoPenal(v, `SEÑOR(A) FISCAL DE LA ${val(v, "juzgado").toUpperCase()}`, "Asunto: DENUNCIA PENAL"),
@@ -362,7 +400,7 @@ const querella: FormTemplate = {
   title: "Querella por delito de acción privada",
   description: "Delitos contra el honor y otros de acción privada, con acción civil resarcitoria (arts. 19 y 72 CPP).",
   fields: [
-    P.despacho, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    P.despacho, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "contraparte", label: "Persona querellada (nombre, calidades y domicilio)", type: "text", auto: "expediente.contraparte", required: true },
     P.delito, P.hechos, P.pruebas,
     { name: "civil", label: "Acción civil resarcitoria (opcional)", type: "textarea", hint: "Daños y perjuicios que se reclaman y su estimación" },
@@ -388,7 +426,7 @@ const apelacionSentenciaPenal: FormTemplate = {
   title: "Recurso de apelación de sentencia penal",
   description: "Ante el tribunal que dictó la sentencia, dentro de 15 días hábiles (art. 460 CPP).",
   fields: [
-    P.despacho, P.expediente, F.cliente, F.cedula, P.imputado, P.delito,
+    P.despacho, P.expediente, F.cliente, F.cedula, F.sexo, P.imputado, P.delito,
     { name: "sentencia", label: "Sentencia recurrida", type: "text", required: true, hint: "Por ejemplo: sentencia N.° 123-2026 de las 14:00 horas del 3 de noviembre de 2026" },
     { name: "agravios", label: "Motivos y agravios", type: "list", required: true, hint: "Un motivo por línea: qué se reclama, por qué es un error y qué perjuicio causa." },
     { name: "pretension", label: "Pretensión", type: "textarea", required: true, hint: "Por ejemplo: que se anule la sentencia y se ordene el juicio de reenvío, o que se absuelva" },
@@ -396,7 +434,7 @@ const apelacionSentenciaPenal: FormTemplate = {
   ],
   render: (v) => [
     ...encabezadoPenal(v, `SEÑOR(A) JUEZ(A) DEL ${val(v, "juzgado").toUpperCase()}`, "Asunto: RECURSO DE APELACIÓN DE SENTENCIA"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en tiempo y forma, con fundamento en el artículo 460 del Código Procesal Penal, interpongo RECURSO DE APELACIÓN DE SENTENCIA contra la ${val(v, "sentencia")}, para ante el Tribunal de Apelación de Sentencia Penal, por los siguientes motivos:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en tiempo y forma, con fundamento en el artículo 460 del Código Procesal Penal, interpongo RECURSO DE APELACIÓN DE SENTENCIA contra la ${val(v, "sentencia")}, para ante el Tribunal de Apelación de Sentencia Penal, por los siguientes motivos:` },
     { t: "seccion", text: "MOTIVOS Y AGRAVIOS" }, listOr(v, "agravios"),
     ...pruebasSeccion(v),
     ...derechoSeccion(v),
@@ -413,7 +451,7 @@ const medidaAlterna: FormTemplate = {
   title: "Solicitud de medida alterna",
   description: "Conciliación, suspensión del proceso a prueba o reparación integral del daño (arts. 25, 30 j y 36 CPP).",
   fields: [
-    P.despacho, P.expediente, F.cliente, F.cedula, P.ofendido, P.delito,
+    P.despacho, P.expediente, F.cliente, F.cedula, F.sexo, P.ofendido, P.delito,
     { name: "medida", label: "Medida que se solicita", type: "text", required: true, hint: "conciliación · suspensión del proceso a prueba · reparación integral del daño" },
     { name: "plan", label: "Plan de reparación o acuerdo propuesto", type: "list", required: true, hint: "Un compromiso por línea (montos, plazos, disculpa, servicio comunitario…)" },
     { name: "condiciones", label: "Condiciones que se ofrece cumplir (suspensión a prueba)", type: "list", hint: "Reglas del art. 26: residir en un lugar, no portar armas, programas de tratamiento…" },
@@ -421,7 +459,7 @@ const medidaAlterna: FormTemplate = {
   ],
   render: (v) => [
     ...encabezadoPenal(v, `SEÑOR(A) JUEZ(A) DEL ${val(v, "juzgado").toUpperCase()}`, `Asunto: SOLICITUD DE ${val(v, "medida").toUpperCase()}`),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en mi condición de persona imputada, antes de acordarse la apertura a juicio solicito la aplicación de la ${val(v, "medida")}${v.ofendido?.trim() ? `, con la conformidad de la persona ofendida ${v.ofendido.trim()}` : ""}. Manifiesto que durante los cinco años anteriores no me he beneficiado de la conciliación, la suspensión del proceso a prueba ni la reparación integral del daño.` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en mi condición de persona imputada, antes de acordarse la apertura a juicio solicito la aplicación de la ${val(v, "medida")}${v.ofendido?.trim() ? `, con la conformidad de la persona ofendida ${v.ofendido.trim()}` : ""}. Manifiesto que durante los cinco años anteriores no me he beneficiado de la conciliación, la suspensión del proceso a prueba ni la reparación integral del daño.` },
     { t: "seccion", text: "PLAN DE REPARACIÓN O ACUERDO" }, listOr(v, "plan"),
     ...(lines(v, "condiciones").length ? [{ t: "seccion", text: "CONDICIONES QUE ME COMPROMETO A CUMPLIR" } as Block, listOr(v, "condiciones")] : []),
     ...derechoSeccion(v),
@@ -438,7 +476,7 @@ const cesePrision: FormTemplate = {
   title: "Solicitud de cese o sustitución de la prisión preventiva",
   description: "Por cambio de circunstancias, por su duración o por exceder el plazo (arts. 239 y 257 CPP).",
   fields: [
-    P.despacho, P.expediente, F.cliente, F.cedula, P.delito,
+    P.despacho, P.expediente, F.cliente, F.cedula, F.sexo, P.delito,
     { name: "desde", label: "Prisión preventiva desde", type: "date", required: true },
     { name: "motivos", label: "Motivos", type: "list", required: true, hint: "Nuevos elementos, arraigo (domicilio, trabajo, familia), duración frente a la posible pena…" },
     { name: "sustitutiva", label: "Medida sustitutiva que se ofrece", type: "text", hint: "Por ejemplo: presentarse a firmar cada quince días, impedimento de salida, fianza" },
@@ -446,7 +484,7 @@ const cesePrision: FormTemplate = {
   ],
   render: (v) => [
     ...encabezadoPenal(v, `SEÑOR(A) JUEZ(A) DEL ${val(v, "juzgado").toUpperCase()}`, "Asunto: SOLICITUD DE CESE DE LA PRISIÓN PREVENTIVA"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en prisión preventiva desde el ${longDate(v.desde ?? "")}, solicito el cese de esa medida${v.sustitutiva?.trim() ? ` y su sustitución por ${v.sustitutiva.trim()}` : ""}, con fundamento en el artículo 257 del Código Procesal Penal y por los siguientes motivos:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en prisión preventiva desde el ${longDate(v.desde ?? "")}, solicito el cese de esa medida${v.sustitutiva?.trim() ? ` y su sustitución por ${v.sustitutiva.trim()}` : ""}, con fundamento en el artículo 257 del Código Procesal Penal y por los siguientes motivos:` },
     { t: "seccion", text: "MOTIVOS" }, listOr(v, "motivos"),
     ...derechoSeccion(v),
     { t: "seccion", text: "PETITORIA" },
@@ -460,13 +498,13 @@ const cesePrision: FormTemplate = {
 const FAM = {
   juzgado: { name: "juzgado", label: "Juzgado", type: "text", auto: "expediente.juzgado", required: true, hint: "Por ejemplo: Juzgado de Familia del Primer Circuito Judicial de San José" } as Field,
   expediente: { name: "expediente", label: "Número de expediente", type: "text", auto: "expediente.numero" } as Field,
-  demandado: { name: "contraparte", label: "Persona demandada (nombre, calidades y domicilio)", type: "text", auto: "expediente.contraparte", required: true } as Field,
+  demandado: { name: "contraparte", label: "Persona demandada (nombre, calidades y domicilio)", type: "text", auto: "expediente.contraparte" } as Field,
   hijos: { name: "hijos", label: "Hijos e hijas menores de edad o con discapacidad", type: "list", hint: "Nombre, fecha de nacimiento y cédula, uno por línea. Vacío si no hay." } as Field,
   hechos: { name: "hechos", label: "Hechos", type: "list", required: true, hint: "Un hecho por línea, en orden." } as Field,
   pruebas: { name: "pruebas", label: "Prueba que se ofrece", type: "list", hint: "Certificaciones del Registro Civil, testigos (nombre y domicilio), documentos…" } as Field,
 };
 const hijosSeccion = (v: Values): Block[] => (lines(v, "hijos").length ? [{ t: "seccion", text: "HIJOS E HIJAS" }, listOr(v, "hijos")] : []);
-const pruebaFam = (v: Values): Block[] => (lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" }, listOr(v, "pruebas")] : []);
+const pruebaFam = (v: Values): Block[] => pruebaBloques(v, ["pruebas"]);
 
 const demandaPension: FormTemplate = {
   key: "demanda-pension-alimentaria",
@@ -475,11 +513,11 @@ const demandaPension: FormTemplate = {
   title: "Demanda de pensión alimentaria",
   description: "Monto pretendido por cada beneficiario, retención salarial y prueba de ingresos (arts. 164 CF y 267 CPF).",
   fields: [
-    FAM.juzgado, FAM.expediente, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, FAM.demandado,
+    FAM.juzgado, FAM.expediente, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, FAM.demandado,
     { name: "beneficiarios", label: "Personas beneficiarias y monto mensual pretendido para cada una", type: "list", required: true, hint: "Por ejemplo: María Pérez Mora, 8 años — ₡150 000 mensuales" },
     { name: "ingresos", label: "Ingresos y patrono de la persona demandada", type: "textarea", hint: "Dónde trabaja, cuánto gana, bienes conocidos" },
     { name: "retencion", label: "¿Se pide retención salarial?", type: "text", hint: "Sí, al patrono …; o dejar vacío" },
-    FAM.hechos, FAM.pruebas, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
+    FAM.hechos, ...PRF, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
   ],
   render: (v) => [
     ...encabezado(v, "Pensión alimentaria"),
@@ -502,7 +540,7 @@ const apremio: FormTemplate = {
   title: "Solicitud de apremio corporal",
   description: "Por cuotas alimentarias no pagadas, hasta seis mensualidades (art. 283 CPF).",
   fields: [
-    FAM.juzgado, FAM.expediente, F.cliente, F.cedula,
+    FAM.juzgado, FAM.expediente, F.cliente, F.cedula, F.sexo,
     { name: "contraparte", label: "Persona deudora", type: "text", auto: "expediente.contraparte", required: true },
     { name: "adeudado", label: "Cuotas y rubros adeudados", type: "list", required: true, hint: "Mes y monto, uno por línea (incluye aguinaldo o salario escolar si se deben)" },
     { name: "total", label: "Total adeudado (₡)", type: "text", required: true },
@@ -510,12 +548,39 @@ const apremio: FormTemplate = {
   ],
   render: (v) => [
     ...encabezado(v, "Pensión alimentaria — apremio corporal"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, parte actora en el proceso alimentario de referencia, manifiesto que ${val(v, "contraparte")} no ha cumplido con el pago de las siguientes cuotas y rubros:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, parte actora en el proceso alimentario de referencia, manifiesto que ${val(v, "contraparte")} no ha cumplido con el pago de las siguientes cuotas y rubros:` },
     listOr(v, "adeudado"),
     { t: "p", text: `Lo adeudado asciende a ${val(v, "total")}. Con fundamento en el artículo 283 del Código Procesal de Familia, solicito que se gire orden de apremio corporal contra la persona deudora por las sumas adeudadas, hasta por seis mensualidades incluida la presente, además del aguinaldo, el salario escolar y los gastos extraordinarios que correspondan.` },
     ...cierre(v),
   ],
 };
+
+/** Causales de divorcio del artículo 48 del Código de Familia (texto vigente cargado en Normativa). Se escriben tras «por la causal de». */
+export const CAUSALES_DIVORCIO: { value: string; label: string }[] = [
+  { value: "adulterio de cualquiera de los cónyuges (inciso 1)", label: "1. Adulterio de cualquiera de los cónyuges" },
+  { value: "atentado de uno de los cónyuges contra la vida del otro o de sus hijos (inciso 2)", label: "2. Atentado contra la vida del otro cónyuge o de sus hijos" },
+  { value: "tentativa de uno de los cónyuges para prostituir o corromper al otro cónyuge, o tentativa de corrupción o corrupción de los hijos de cualquiera de ellos (inciso 3)", label: "3. Tentativa de prostituir o corromper al cónyuge o corrupción de los hijos" },
+  { value: "sevicia en perjuicio del otro cónyuge o de sus hijos (inciso 4)", label: "4. Sevicia en perjuicio del otro cónyuge o de sus hijos" },
+  { value: "separación judicial por un plazo no menor de un año, sin que haya mediado reconciliación (inciso 5)", label: "5. Separación judicial no menor de un año, sin reconciliación" },
+  { value: "ausencia del cónyuge legalmente declarada (inciso 6)", label: "6. Ausencia del cónyuge legalmente declarada" },
+  { value: "separación de hecho por un plazo no menor de tres años (inciso 7)", label: "7. Separación de hecho no menor de tres años" },
+  { value: "incompatibilidad de caracteres de los cónyuges (inciso 8)", label: "8. Incompatibilidad de caracteres de los cónyuges" },
+];
+
+/** Hechos que salen solos de las preguntas guiadas del divorcio (matrimonio, hijos, separación, bienes). */
+export function hechosGuiadosDivorcio(v: Values): string[] {
+  const out: string[] = [`Las partes contrajeron matrimonio ${val(v, "matrimonio")}.`];
+  const hijos = lines(v, "hijos").length;
+  out.push(
+    hijos
+      ? `De esa unión procrearon ${hijos} ${hijos === 1 ? "hijo o hija menor de edad o con discapacidad" : "hijos e hijas menores de edad o con discapacidad"}, cuyos datos constan en la sección «HIJOS E HIJAS».`
+      : "De esa unión no procrearon hijos menores de edad ni con discapacidad.",
+  );
+  if ((v.separacion ?? "").trim()) out.push(`Las partes se separaron de hecho ${v.separacion.trim()}.`);
+  if (v.hayBienes === "si") out.push("Durante el matrimonio las partes adquirieron bienes, cuya liquidación se solicita y que se detallan en la sección «BIENES».");
+  else if (v.hayBienes === "no") out.push("Durante el matrimonio las partes no adquirieron bienes que deban liquidarse.");
+  return out;
+}
 
 const demandaDivorcio: FormTemplate = {
   key: "demanda-divorcio",
@@ -524,18 +589,29 @@ const demandaDivorcio: FormTemplate = {
   title: "Demanda de divorcio (proceso resolutivo familiar)",
   description: "Por causal del art. 48 del Código de Familia, con custodia, alimentos, interrelación y gananciales.",
   fields: [
-    FAM.juzgado, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, FAM.demandado,
-    { name: "matrimonio", label: "Fecha y lugar del matrimonio", type: "text", required: true },
-    { name: "causal", label: "Causal (art. 48 del Código de Familia)", type: "text", required: true, hint: "Por ejemplo: separación de hecho por más de tres años (inciso 7)" },
-    FAM.hechos, FAM.hijos,
+    FAM.juzgado, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, FAM.demandado,
+    { name: "matrimonio", label: "Fecha y lugar del matrimonio", type: "text", required: true, hint: "Por ejemplo: en Cañas, el 17 de enero de 1979" },
+    {
+      name: "causal", label: "Causal (art. 48 del Código de Familia)", type: "select", required: true, options: CAUSALES_DIVORCIO,
+      hint: "El divorcio por mutuo consentimiento no es una causal: se hace con la solicitud de aprobación del convenio.",
+    },
+    { name: "separacion", label: "Separación de las partes", type: "text", hint: "Desde cuándo viven separadas, por ejemplo: desde el 15 de marzo de 2009. Vacío si no aplica." },
+    FAM.hijos,
+    {
+      name: "hayBienes", label: "¿Hay bienes por liquidar?", type: "select",
+      options: [{ value: "si", label: "Sí, hay bienes" }, { value: "no", label: "No hay bienes" }],
+    },
+    { name: "bienesDetalle", label: "Bienes (si los hay)", type: "list", hint: "Un bien por línea: finca, vehículo, cuentas, negocio…" },
+    { name: "hechos", label: "Otros hechos (opcional)", type: "list", hint: "Los hechos del matrimonio, los hijos, la separación y los bienes ya se redactan solos con las preguntas de arriba. Aquí solo lo demás, uno por línea." },
     { name: "pretensiones", label: "Pretensiones", type: "list", required: true, hint: "Divorcio; custodia y responsabilidad parental; alimentos; régimen de interrelación familiar; liquidación de gananciales…" },
-    FAM.pruebas, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
+    ...PRF, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
   ],
   render: (v) => [
     ...encabezado(v, "Proceso resolutivo familiar — divorcio"),
     { t: "p", text: `Quien suscribe, ${calidades(v)}, interpongo DEMANDA DE DIVORCIO contra ${val(v, "contraparte")}, con quien contraje matrimonio el ${val(v, "matrimonio")}, por la causal de ${val(v, "causal")}, prevista en el artículo 48 del Código de Familia, con base en los siguientes hechos:` },
-    { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
+    { t: "seccion", text: "HECHOS" }, { t: "ordinales", items: [...hechosGuiadosDivorcio(v), ...lines(v, "hechos")] },
     ...hijosSeccion(v),
+    ...(lines(v, "bienesDetalle").length ? [{ t: "seccion", text: "BIENES" } as Block, listOr(v, "bienesDetalle")] : []),
     ...pruebaFam(v),
     ...derechoSeccion(v),
     { t: "seccion", text: "PRETENSIONES" }, listOr(v, "pretensiones"),
@@ -550,7 +626,7 @@ const convenioDivorcio: FormTemplate = {
   title: "Solicitud de aprobación del convenio de divorcio por mutuo consentimiento",
   description: "Con hijos menores o bienes: se presenta al juzgado dentro de los tres meses de la escritura (art. 48 CF).",
   fields: [
-    FAM.juzgado, F.cliente, F.cedula,
+    FAM.juzgado, F.cliente, F.cedula, F.sexo,
     { name: "contraparte", label: "Otro cónyuge (nombre y cédula)", type: "text", auto: "expediente.contraparte", required: true },
     { name: "escritura", label: "Escritura del convenio", type: "text", required: true, hint: "Número, notario(a) y fecha: escritura N.° 45 otorgada ante la notaria … el 10 de noviembre de 2026" },
     FAM.hijos,
@@ -559,7 +635,7 @@ const convenioDivorcio: FormTemplate = {
   ],
   render: (v) => [
     ...encabezado(v, "Divorcio por mutuo consentimiento"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, presento para su aprobación el convenio de divorcio por mutuo consentimiento suscrito con ${val(v, "contraparte")}, contenido en la ${val(v, "escritura")}, dentro del plazo de tres meses que señala el artículo 48 del Código de Familia.` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, presento para su aprobación el convenio de divorcio por mutuo consentimiento suscrito con ${val(v, "contraparte")}, contenido en la ${val(v, "escritura")}, dentro del plazo de tres meses que señala el artículo 48 del Código de Familia.` },
     ...hijosSeccion(v),
     ...(lines(v, "bienes").length ? [{ t: "seccion", text: "BIENES" } as Block, listOr(v, "bienes")] : []),
     { t: "seccion", text: "PETITORIA" },
@@ -575,13 +651,13 @@ const unionHecho: FormTemplate = {
   title: "Demanda de reconocimiento de unión de hecho",
   description: "Unión pública, notoria, única y estable por más de dos años; caduca a los dos años de la ruptura (arts. 245 y 246 CF).",
   fields: [
-    FAM.juzgado, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    FAM.juzgado, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "contraparte", label: "Conviviente o su sucesión (nombre y calidades)", type: "text", auto: "expediente.contraparte", required: true },
     { name: "inicio", label: "Inicio de la convivencia", type: "date", required: true },
     { name: "fin", label: "Ruptura de la convivencia o fallecimiento", type: "date", required: true },
     FAM.hechos, FAM.hijos,
     { name: "bienes", label: "Bienes adquiridos durante la unión", type: "list" },
-    FAM.pruebas, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
+    ...PRF, F.derecho, F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha,
   ],
   render: (v) => [
     ...encabezado(v, "Proceso resolutivo familiar — reconocimiento de unión de hecho"),
@@ -606,7 +682,7 @@ const demandaMonitoria: FormTemplate = {
   title: "Demanda monitoria dineraria (cobro)",
   description: "Cobro de una obligación dineraria líquida y exigible con documento, con o sin fuerza ejecutiva (art. 110.1 CPC).",
   fields: [
-    F.juzgado, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    F.juzgado, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "contraparte", label: "Persona deudora (nombre, calidades y domicilio)", type: "text", auto: "expediente.contraparte", required: true },
     { name: "documento", label: "Documento en que consta la deuda", type: "text", required: true, hint: "Pagaré, letra de cambio, contrato, factura aceptada…" },
     { name: "capital", label: "Capital adeudado", type: "text", required: true, hint: "₡1 500 000" },
@@ -641,7 +717,7 @@ const amparo: FormTemplate = {
   title: "Recurso de amparo",
   description: "Ante la Sala Constitucional: hecho u omisión, derecho violado, autoridad y prueba (arts. 29, 35 y 38 LJC).",
   fields: [
-    F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "recurrido", label: "Autoridad, órgano o persona recurrida", type: "text", required: true, hint: "Por ejemplo: Caja Costarricense de Seguro Social, Hospital México" },
     { name: "hechos", label: "Hechos u omisiones", type: "list", required: true, hint: "Qué pasó, cuándo y quién lo hizo, uno por línea" },
     { name: "derechos", label: "Derechos fundamentales violados o amenazados", type: "text", required: true, hint: "Por ejemplo: derecho a la salud y a la vida (arts. 21 y 50 de la Constitución)" },
@@ -653,7 +729,7 @@ const amparo: FormTemplate = {
     ...encabezadoSala("Asunto: RECURSO DE AMPARO"),
     { t: "p", text: `Quien suscribe, ${calidades(v)}, con fundamento en los artículos 48 de la Constitución Política y 29 y siguientes de la Ley de la Jurisdicción Constitucional, interpongo RECURSO DE AMPARO contra ${val(v, "recurrido")}, por la violación de ${val(v, "derechos")}, con base en los siguientes hechos:` },
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "seccion", text: "PRETENSIÓN" }, { t: "p", text: val(v, "pretension") },
     { t: "p", text: "Solicito que se declare con lugar el recurso, con condenatoria al pago de las costas, daños y perjuicios causados, que se liquidarán en ejecución de sentencia." },
     ...cierre(v),
@@ -667,7 +743,7 @@ const habeas: FormTemplate = {
   title: "Recurso de hábeas corpus",
   description: "Para proteger la libertad e integridad personales y la libertad de tránsito (arts. 15 a 19 LJC). Lo puede presentar cualquier persona.",
   fields: [
-    F.cliente, F.cedula,
+    F.cliente, F.cedula, F.sexo,
     { name: "amparado", label: "Persona a favor de quien se interpone", type: "text", required: true, hint: "Nombre y cédula; puede ser la misma persona que lo presenta" },
     { name: "recurrido", label: "Autoridad recurrida", type: "text", required: true, hint: "Si no se conoce, se tiene por interpuesto contra el jerarca (art. 19)" },
     { name: "hechos", label: "Hechos (detención, amenaza o restricción)", type: "list", required: true },
@@ -676,7 +752,7 @@ const habeas: FormTemplate = {
   ],
   render: (v) => [
     ...encabezadoSala("Asunto: RECURSO DE HÁBEAS CORPUS"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, con fundamento en el artículo 48 de la Constitución Política y en los artículos 15 y siguientes de la Ley de la Jurisdicción Constitucional, interpongo RECURSO DE HÁBEAS CORPUS a favor de ${val(v, "amparado")} y contra ${val(v, "recurrido")}, por los siguientes hechos:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, con fundamento en el artículo 48 de la Constitución Política y en los artículos 15 y siguientes de la Ley de la Jurisdicción Constitucional, interpongo RECURSO DE HÁBEAS CORPUS a favor de ${val(v, "amparado")} y contra ${val(v, "recurrido")}, por los siguientes hechos:` },
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
     ...(v.lugar_detencion?.trim() ? [{ t: "p", text: `La persona amparada se encuentra en: ${v.lugar_detencion.trim()}.` } as Block] : []),
     { t: "seccion", text: "PRETENSIÓN" },
@@ -700,7 +776,7 @@ const recursoAdministrativo: FormTemplate = {
   title: "Recurso de revocatoria con apelación en subsidio (vía administrativa)",
   description: "Contra el acto final de una administración pública: tres días hábiles desde la notificación (LGAP arts. 346 y 256).",
   fields: [
-    F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "organo", label: "Órgano que dictó el acto", type: "text", required: true, hint: "Por ejemplo: Departamento de Patentes de la Municipalidad de San José" },
     { name: "acto", label: "Acto que se impugna", type: "text", required: true, hint: "Resolución, número y fecha" },
     { name: "notificado", label: "Fecha de notificación", type: "date", required: true },
@@ -727,7 +803,7 @@ const demandaContencioso: FormTemplate = {
   description: "Ante el Tribunal Contencioso Administrativo. Plazo: un año desde la notificación del acto (CPCA art. 39). Agotar la vía administrativa es facultativo (art. 31).",
   fields: [
     { ...F.juzgado, label: "Tribunal", hint: "Por ejemplo: Tribunal Contencioso Administrativo y Civil de Hacienda", required: true },
-    F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "demandada", label: "Administración demandada", type: "text", required: true, hint: "Por ejemplo: el Estado (Ministerio de Hacienda) o la Municipalidad de…" },
     { name: "conducta", label: "Conducta administrativa impugnada", type: "text", required: true, hint: "Acto, número y fecha, o la actuación u omisión" },
     { name: "hechos", label: "Hechos", type: "list", required: true },
@@ -743,7 +819,7 @@ const demandaContencioso: FormTemplate = {
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
     ...derechoSeccion(v),
     { t: "seccion", text: "PRETENSIONES" }, listOr(v, "pretensiones"),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "seccion", text: "ESTIMACIÓN" }, { t: "p", text: `Estimo la demanda en ${val(v, "estimacion")}.` },
     ...cierre(v),
   ],
@@ -756,7 +832,7 @@ const boletaTransito: FormTemplate = {
   title: "Impugnación de boleta de tránsito",
   description: "Ante la Unidad de Impugnaciones del Cosevi: diez días hábiles desde el día siguiente a la confección de la boleta (Ley 9078 art. 163).",
   fields: [
-    F.cliente, F.cedula, F.domicilio,
+    F.cliente, F.cedula, F.sexo, F.domicilio,
     { name: "boleta", label: "Número de boleta", type: "text", required: true },
     { name: "fecha_boleta", label: "Fecha de la boleta", type: "date", required: true },
     { name: "placa", label: "Placa del vehículo", type: "text" },
@@ -766,9 +842,9 @@ const boletaTransito: FormTemplate = {
   ],
   render: (v) => [
     ...encabezadoAdm("Consejo de Seguridad Vial (Cosevi) · Unidad de Impugnaciones de Boletas de Citación", `Asunto: IMPUGNACIÓN DE LA BOLETA N.° ${val(v, "boleta")}`),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, vecino(a) de ${val(v, "domicilio")}, dentro del plazo del artículo 163 de la Ley de Tránsito por Vías Públicas Terrestres y Seguridad Vial (Ley 9078), impugno la boleta de citación número ${val(v, "boleta")}, confeccionada el ${longDate(v.fecha_boleta ?? "")}${v.placa?.trim() ? ` al vehículo placa ${v.placa.trim()}` : ""}, por los siguientes motivos:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, vecino(a) de ${val(v, "domicilio")}, dentro del plazo del artículo 163 de la Ley de Tránsito por Vías Públicas Terrestres y Seguridad Vial (Ley 9078), impugno la boleta de citación número ${val(v, "boleta")}, confeccionada el ${longDate(v.fecha_boleta ?? "")}${v.placa?.trim() ? ` al vehículo placa ${v.placa.trim()}` : ""}, por los siguientes motivos:` },
     { t: "seccion", text: "MOTIVOS" }, listOr(v, "motivos"),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "seccion", text: "PETITORIA" },
     { t: "p", text: "Solicito que se declare con lugar la impugnación, se deje sin efecto la boleta y las sanciones conexas, y se elimine su anotación provisional en el registro de la licencia (arts. 162 y 164)." },
     { t: "seccion", text: "NOTIFICACIONES" },
@@ -785,7 +861,7 @@ const desahucio: FormTemplate = {
   title: "Demanda de desahucio",
   description: "Proceso de desahucio del Código Procesal Civil por las causas del art. 121 de la Ley 7527 (falta de pago, vencimiento del plazo, incumplimiento).",
   fields: [
-    F.juzgado, F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+    F.juzgado, F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { ...F.contraparte, label: "Inquilino(a) demandado(a)", required: true },
     { name: "inmueble", label: "Inmueble arrendado", type: "text", required: true, hint: "Dirección y, si la tiene, matrícula de la finca" },
     { name: "contrato", label: "Contrato", type: "text", required: true, hint: "Fecha, plazo, destino (vivienda o local) y renta mensual" },
@@ -800,7 +876,7 @@ const desahucio: FormTemplate = {
     { t: "p", text: `Contrato de arrendamiento: ${val(v, "contrato")}.` },
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
     ...derechoSeccion(v),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "seccion", text: "PRETENSIÓN" },
     { t: "p", text: "Solicito que se declare con lugar el desahucio, se ordene al demandado desocupar y entregar el inmueble en el plazo que se fije, bajo apercibimiento de lanzamiento, y se le condene al pago de los alquileres adeudados, ambas costas, daños y perjuicios." },
     ...cierre(v),
@@ -814,7 +890,7 @@ const avisoNoRenovacion: FormTemplate = {
   title: "Aviso de no renovación del arrendamiento",
   description: "Para evitar la prórroga tácita de tres años, se notifica al menos tres meses antes del vencimiento (Ley 7527 art. 71).",
   fields: [
-    F.cliente, F.cedula,
+    F.cliente, F.cedula, F.sexo,
     { ...F.contraparte, label: "Inquilino(a)", required: true },
     { name: "inmueble", label: "Inmueble arrendado", type: "text", required: true },
     { name: "entrega", label: "Fecha en que el inquilino recibió el inmueble", type: "date", required: true },
@@ -824,7 +900,7 @@ const avisoNoRenovacion: FormTemplate = {
   render: (v) => [
     { t: "encabezado", text: `Señor(a) ${val(v, "contraparte")}` },
     { t: "encabezado", text: "Asunto: AVISO DE NO RENOVACIÓN DEL CONTRATO DE ARRENDAMIENTO" },
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, en mi condición de arrendador(a) del inmueble situado en ${val(v, "inmueble")}, que usted recibió el ${longDate(v.entrega ?? "")}, le comunico, con fundamento en el artículo 71 de la Ley General de Arrendamientos Urbanos y Suburbanos (Ley 7527), mi voluntad de NO RENOVAR el contrato de arrendamiento a su vencimiento, el ${longDate(v.vence ?? "")}.` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, en mi condición de arrendador(a) del inmueble situado en ${val(v, "inmueble")}, que usted recibió el ${longDate(v.entrega ?? "")}, le comunico, con fundamento en el artículo 71 de la Ley General de Arrendamientos Urbanos y Suburbanos (Ley 7527), mi voluntad de NO RENOVAR el contrato de arrendamiento a su vencimiento, el ${longDate(v.vence ?? "")}.` },
     { t: "p", text: "Le ruego entregar el inmueble en esa fecha, en el estado en que lo recibió, salvo el deterioro normal por el uso (art. 55), y al día en el pago de la renta y los servicios." },
     { t: "p", text: `${val(v, "lugar")}, ${longDate(v.fecha ?? "")}.` },
     { t: "firma", lines: [val(v, "cliente"), `Cédula ${val(v, "cedula")}`, "", "Recibido por: ____________________   Fecha: ____________"] },
@@ -838,7 +914,7 @@ const denunciaConsumidor: FormTemplate = {
   title: "Denuncia ante la Comisión Nacional del Consumidor",
   description: "Sin formalidades ni autenticación (Ley 7472 art. 56). Si se va a la vía judicial, ya no se puede usar esta vía (art. 46).",
   fields: [
-    F.cliente, F.cedula, F.domicilio,
+    F.cliente, F.cedula, F.sexo, F.domicilio,
     { ...F.contraparte, label: "Comercio o proveedor denunciado", required: true, hint: "Nombre comercial y, si la conoces, la cédula jurídica" },
     { name: "hechos", label: "Hechos", type: "list", required: true, hint: "Qué compró o contrató, cuándo, por cuánto y qué incumplió" },
     { name: "derechos", label: "Derechos o normas infringidos", type: "text", hint: "Por ejemplo: garantía (art. 43), información (art. 34 b)" },
@@ -848,10 +924,10 @@ const denunciaConsumidor: FormTemplate = {
   ],
   render: (v) => [
     ...encabezadoAdm("Comisión Nacional del Consumidor · Ministerio de Economía, Industria y Comercio", "Asunto: DENUNCIA POR VIOLACIÓN DE LOS DERECHOS DEL CONSUMIDOR"),
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, vecino(a) de ${val(v, "domicilio")}, con fundamento en los artículos 46, 53 y 56 de la Ley de Promoción de la Competencia y Defensa Efectiva del Consumidor (Ley 7472), presento DENUNCIA contra ${val(v, "contraparte")}, por los siguientes hechos:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, vecino(a) de ${val(v, "domicilio")}, con fundamento en los artículos 46, 53 y 56 de la Ley de Promoción de la Competencia y Defensa Efectiva del Consumidor (Ley 7472), presento DENUNCIA contra ${val(v, "contraparte")}, por los siguientes hechos:` },
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
     ...(v.derechos?.trim() ? [{ t: "seccion", text: "DERECHOS INFRINGIDOS" } as Block, { t: "p", text: v.derechos.trim() } as Block] : []),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "seccion", text: "PETITORIA" }, { t: "p", text: val(v, "pretension") },
     { t: "seccion", text: "NOTIFICACIONES" },
     { t: "p", text: `Señalo para notificaciones: ${val(v, "notificaciones")}.` },
@@ -867,7 +943,7 @@ const revocatoriaTributaria: FormTemplate = {
   title: "Recurso de revocatoria contra la liquidación de oficio",
   description: "Ante la administración tributaria que la dictó: treinta días hábiles desde la notificación (CNPT art. 145). Luego cabe apelación ante el Tribunal Fiscal Administrativo (art. 156).",
   fields: [
-    F.cliente, F.cedula,
+    F.cliente, F.cedula, F.sexo,
     { name: "administracion", label: "Administración tributaria", type: "text", required: true, hint: "Por ejemplo: Administración Tributaria de San José Oeste o Dirección de Grandes Contribuyentes" },
     { name: "acto", label: "Acto de liquidación de oficio", type: "text", required: true, hint: "Número, fecha, impuesto y períodos" },
     { name: "notificado", label: "Fecha de notificación", type: "date", required: true },
@@ -879,7 +955,7 @@ const revocatoriaTributaria: FormTemplate = {
     ...encabezadoAdm(val(v, "administracion"), "Asunto: RECURSO DE REVOCATORIA"),
     { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, cédula ${val(v, "cedula")}, dentro del plazo del artículo 145 del Código de Normas y Procedimientos Tributarios, interpongo RECURSO DE REVOCATORIA contra ${val(v, "acto")}, notificado el ${longDate(v.notificado ?? "")}, por los siguientes motivos:` },
     { t: "seccion", text: "MOTIVOS DE DISCONFORMIDAD" }, listOr(v, "motivos"),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "seccion", text: "PETITORIA" },
     { t: "p", text: "Solicito que se revoque el acto de liquidación de oficio en los extremos impugnados. Me reservo el derecho de apelar ante el Tribunal Fiscal Administrativo (art. 146 y 156 del CNPT)." },
     ...cierre(v),
@@ -893,7 +969,7 @@ const medidasProteccion: FormTemplate = {
   title: "Solicitud de medidas de protección (violencia doméstica)",
   description: "Ante el juzgado de violencia doméstica. Duran un año (Ley 7586 art. 4); también se pueden pedir de forma verbal (art. 8).",
   fields: [
-    F.juzgado, F.cliente, F.cedula, F.domicilio,
+    F.juzgado, F.cliente, F.cedula, F.sexo, F.domicilio,
     { ...F.contraparte, label: "Presunta persona agresora", required: true, hint: "Nombre, apellidos y, si se conocen, sus calidades" },
     { name: "relacion", label: "Relación con la persona agresora", type: "text", hint: "Cónyuge, excompañero(a), padre, hijo(a)…" },
     { name: "hechos", label: "Hechos de violencia", type: "list", required: true, hint: "Qué ocurrió, cuándo y dónde, uno por línea" },
@@ -904,10 +980,10 @@ const medidasProteccion: FormTemplate = {
   render: (v) => [
     { t: "encabezado", text: `SEÑOR(A) JUEZ(A) DEL ${val(v, "juzgado").toUpperCase()}` },
     { t: "encabezado", text: "Asunto: SOLICITUD DE MEDIDAS DE PROTECCIÓN (Ley contra la Violencia Doméstica)" },
-    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, portador(a) de la cédula de identidad número ${val(v, "cedula")}, vecino(a) de ${val(v, "domicilio")}, con fundamento en los artículos 3, 7, 8 y 9 de la Ley contra la Violencia Doméstica (Ley 7586), solicito medidas de protección contra ${val(v, "contraparte")}${v.relacion?.trim() ? `, ${v.relacion.trim()}` : ""}, por los siguientes hechos:` },
+    { t: "p", text: `Quien suscribe, ${val(v, "cliente")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}, vecino(a) de ${val(v, "domicilio")}, con fundamento en los artículos 3, 7, 8 y 9 de la Ley contra la Violencia Doméstica (Ley 7586), solicito medidas de protección contra ${val(v, "contraparte")}${v.relacion?.trim() ? `, ${v.relacion.trim()}` : ""}, por los siguientes hechos:` },
     { t: "seccion", text: "HECHOS" }, listOr(v, "hechos"),
     { t: "seccion", text: "MEDIDAS QUE SE SOLICITAN" }, listOr(v, "medidas"),
-    ...(lines(v, "pruebas").length ? [{ t: "seccion", text: "PRUEBA" } as Block, listOr(v, "pruebas")] : []),
+    ...pruebaBloques(v, ["pruebas"]),
     { t: "p", text: "Solicito que, por existir peligro para mi integridad, las medidas se ordenen de inmediato (art. 8)." },
     { t: "seccion", text: "NOTIFICACIONES" },
     { t: "p", text: `Señalo para notificaciones: ${val(v, "notificaciones")}.` },
@@ -924,7 +1000,7 @@ const contratoServicios: FormTemplate = {
   category: "Contratos",
   title: "Contrato de servicios profesionales (honorarios)",
   description: "Entre el despacho y el cliente: qué se encarga, cuánto cuesta y cómo se paga.",
-  fields: [F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, F.abogado, F.carne,
+  fields: [F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, F.abogado, F.carne,
     { name: "objeto", label: "Servicio que se encarga", type: "textarea", auto: "expediente.titulo", required: true, hint: "Por ejemplo: representar al cliente en el proceso de cobro contra …" },
     { name: "honorarios", label: "Honorarios pactados", type: "textarea", required: true, hint: "Monto fijo, por hora, porcentaje o según el arancel vigente." },
     { name: "pago", label: "Forma y fechas de pago", type: "textarea", hint: "Adelanto, cuotas, contra resultado…" },
@@ -954,7 +1030,7 @@ const poderJudicial: FormTemplate = {
   category: "Poderes",
   title: "Poder especial judicial (autenticado por abogado)",
   description: "Mandato para un proceso concreto, firmado por el cliente y autenticado por el(la) abogado(a).",
-  fields: [F.cliente, F.cedula, F.estadoCivil, F.profesion, F.domicilio, F.abogado, F.carne,
+  fields: [F.cliente, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio, F.abogado, F.carne,
     { name: "proceso", label: "Proceso o asunto", type: "textarea", auto: "expediente.titulo", required: true },
     F.juzgado, F.expediente, F.contraparte,
     { name: "facultades", label: "Facultades especiales", type: "textarea", hint: "Por ejemplo: conciliar, desistir, recibir dinero, interponer recursos, sustituir el poder. Solo lo que el cliente autorice." },
@@ -977,7 +1053,7 @@ const contratoArrendamiento: FormTemplate = {
   category: "Contratos",
   title: "Contrato de arrendamiento de vivienda",
   description: "Ley General de Arrendamientos Urbanos y Suburbanos (Ley 7527).",
-  fields: [{ ...F.cliente, label: "Arrendador(a): nombre" }, F.cedula, F.estadoCivil, F.profesion, F.domicilio,
+  fields: [{ ...F.cliente, label: "Arrendador(a): nombre" }, F.cedula, F.sexo, F.estadoCivil, F.profesion, F.domicilio,
     { name: "arrendatario", label: "Arrendatario(a): nombre y calidades", type: "textarea", required: true },
     { name: "inmueble", label: "Inmueble: ubicación y número de finca", type: "textarea", required: true },
     { name: "plazo", label: "Plazo del contrato", type: "text", required: true, hint: "Por ejemplo: tres años a partir del 1 de enero" },

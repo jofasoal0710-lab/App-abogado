@@ -2,13 +2,14 @@
  * Motor de formularios: cada formulario define sus campos y cómo se redacta el documento con ellos.
  * Puro (sin base de datos): se usa al generar, al corregir y al descargar.
  */
-export type FieldType = "text" | "textarea" | "list" | "date";
+export type FieldType = "text" | "textarea" | "list" | "date" | "select";
 
 /** Datos que se pueden rellenar solos a partir del expediente, el cliente y quien redacta. */
 export type AutoKey =
   | "cliente.nombre"
   | "cliente.cedula"
   | "cliente.estadoCivil"
+  | "cliente.sexo"
   | "cliente.domicilio"
   | "cliente.correo"
   | "expediente.juzgado"
@@ -33,6 +34,8 @@ export type Field = {
   auto?: AutoKey;
   hint?: string;
   required?: boolean;
+  /** Solo para type «select»: las opciones a elegir (value es lo que se guarda y se escribe en el documento). */
+  options?: { value: string; label: string }[];
 };
 
 /** Bloques del documento: títulos centrados, párrafos, listas numeradas (PRIMERO, SEGUNDO…) y firma. */
@@ -41,6 +44,8 @@ export type Block =
   | { t: "encabezado"; text: string }
   | { t: "p"; text: string }
   | { t: "seccion"; text: string }
+  /** Título menor dentro de una sección (por ejemplo «Prueba documental» dentro de PRUEBA). */
+  | { t: "subtitulo"; text: string }
   /** Puntos numerados «PRIMERO:», «SEGUNDO:»… Con `prefix`, «AL HECHO PRIMERO:». */
   | { t: "ordinales"; items: string[]; prefix?: string }
   | { t: "firma"; lines: string[] };
@@ -122,4 +127,62 @@ export function cleanValues(tpl: FormTemplate, raw: Record<string, unknown>): Va
 
 export function missingRequired(tpl: FormTemplate, v: Values): string[] {
   return tpl.fields.filter((f) => f.required && !(v[f.name] ?? "").trim()).map((f) => f.label);
+}
+
+// ---------- Sexo de las partes: «soltera/soltero», «vecina/vecino» ----------
+
+export type Sexo = "f" | "m" | "";
+export function sexoDe(v: Values): Sexo {
+  const s = (v.sexo ?? "").trim().toLowerCase();
+  return s === "f" || s === "m" ? s : "";
+}
+
+/** «vecino(a)» → «vecina» o «vecino» según el sexo; sin sexo se deja «vecino(a)». */
+export function porSexo(v: Values, masc: string, fem: string): string {
+  const x = sexoDe(v);
+  return x === "f" ? fem : x === "m" ? masc : `${masc}(${fem.startsWith(masc) ? fem.slice(masc.length) : fem.slice(-1)})`;
+}
+
+/** Estado civil «soltero/a», «casado/a»… escrito en femenino o masculino. «Unión de hecho» no cambia. */
+export function estadoCivilPorSexo(texto: string, v: Values): string {
+  const x = sexoDe(v);
+  if (!x) return texto;
+  return texto.replace(/\b(\p{L}+)o\/a\b/giu, (_m, raiz: string) => `${raiz}${x === "f" ? "a" : "o"}`);
+}
+
+// ---------- Prueba con subtítulos (documental, testimonial…) ----------
+
+const TIPOS_PRUEBA = "documental|testimonial|pericial|confesional|de reconocimiento judicial|por informe|material|indiciaria";
+export type GrupoPrueba = { titulo: string | null; items: string[] };
+
+function tituloPrueba(t: string): string {
+  const base = t.trim().replace(/^prueba\s+/i, "");
+  return `Prueba ${base.charAt(0).toLowerCase()}${base.slice(1).toLowerCase()}`;
+}
+
+/**
+ * Agrupa las líneas de prueba por tipo. Acepta un título en su propia línea («Testimonial:») y debajo sus elementos, o
+ * el tipo como prefijo de cada línea («Testimonial: Hilda Ramírez»). Las líneas sin tipo van sin título.
+ */
+export function agruparPrueba(texto: string): GrupoPrueba[] {
+  const grupos: GrupoPrueba[] = [];
+  let actual: GrupoPrueba | null = null;
+  const abrir = (titulo: string | null) => {
+    const ya = grupos.find((g) => g.titulo === titulo);
+    actual = ya ?? { titulo, items: [] };
+    if (!ya) grupos.push(actual);
+  };
+  const heading = new RegExp(`^(?:prueba\\s+)?(${TIPOS_PRUEBA})\\s*:?\\s*$`, "i");
+  const prefijo = new RegExp(`^(?:prueba\\s+)?(${TIPOS_PRUEBA})\\s*:\\s*(.+)$`, "i");
+  for (const raw of texto.split(/\r?\n/)) {
+    const linea = raw.replace(/^\s*(\d+[.)-]|[-•*])\s*/, "").trim();
+    if (!linea) continue;
+    const h = heading.exec(linea);
+    if (h) { abrir(tituloPrueba(h[1])); continue; }
+    const p = prefijo.exec(linea);
+    if (p) { abrir(tituloPrueba(p[1])); actual!.items.push(p[2].trim()); continue; }
+    if (!actual) abrir(null);
+    actual!.items.push(linea);
+  }
+  return grupos.filter((g) => g.items.length > 0);
 }

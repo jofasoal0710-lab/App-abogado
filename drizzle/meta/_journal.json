@@ -393,6 +393,13 @@
       "when": 1798598535782,
       "tag": "0055_factura_electronica_total_bigint",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798680000000,
+      "tag": "0056_sexo_cliente",
+      "breakpoints": true
     }
   ]
 }

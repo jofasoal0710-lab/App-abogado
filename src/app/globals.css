@@ -196,6 +196,8 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
 /* Pantallas táctiles: objetivos de al menos 44 px (botones y campos). */
 @media (pointer: coarse), (max-width: 640px) {
   .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost, .input, .btn-sm { min-height: 44px; }
+  /* Safari de iPhone da a los campos de fecha un ancho propio y se salen de la tarjeta. */
+  input[type="date"].input, input[type="datetime-local"].input, input[type="time"].input { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
   .btn-ghost, .btn-sm { min-width: 44px; }
   /* Botones de icono que no usan .btn (p. ej. «?» de ayuda): el área táctil crece aunque el círculo se vea igual. */
   .touch-44 { position: relative; }

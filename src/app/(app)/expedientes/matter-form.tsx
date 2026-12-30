@@ -9,6 +9,7 @@ import { todayISO } from "@/lib/dates";
 import { areaLabels, entries } from "@/lib/labels";
 import type { GuideService } from "@/lib/tariff";
 import { BillingFields } from "./billing-fields";
+import { CourtField } from "./court-field";
 
 type Option = { id: number; name: string };
 
@@ -99,7 +100,7 @@ export function MatterForm({
           <input className="input" type="date" name="openedAt" min="1980-01-01" max="2100-12-31" defaultValue={matter?.openedAt ?? todayISO()} required />
         </Field>
         <Field label="Juzgado o tribunal">
-          <input className="input" name="court" defaultValue={matter?.court ?? prefill?.court ?? ""} maxLength={250} />
+          <CourtField defaultValue={matter?.court ?? prefill?.court ?? ""} />
         </Field>
         <Field label="Nº de procedimiento">
           <input className="input" name="courtCaseNumber" defaultValue={matter?.courtCaseNumber ?? ""} maxLength={100} />

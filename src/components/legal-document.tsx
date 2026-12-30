@@ -24,6 +24,12 @@ export function LegalDocument({ blocks }: { blocks: Block[] }) {
                 {b.text}
               </h2>
             );
+          case "subtitulo":
+            return (
+              <h3 key={i} className="mt-4 font-semibold italic">
+                {b.text}
+              </h3>
+            );
           case "p":
             return (
               <p key={i} className="mt-4 text-justify">

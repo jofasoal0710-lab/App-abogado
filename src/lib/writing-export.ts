@@ -15,6 +15,8 @@ export function blocksToHtml(blocks: Block[]): string {
           return `<p><b>${esc(b.text)}</b></p>`;
         case "seccion":
           return `<p style="margin-top:14pt"><b>${esc(b.text)}</b></p>`;
+        case "subtitulo":
+          return `<p style="margin-top:8pt"><b><i>${esc(b.text)}</i></b></p>`;
         case "p":
           return `<p class="j">${esc(b.text)}</p>`;
         case "ordinales":
@@ -120,6 +122,10 @@ export async function writingPdf(title: string, blocks: Block[]): Promise<Uint8A
       case "seccion":
         newPageIfNeeded(LEADING * 3);
         paragraph(words(b.text, bold), "left", 10);
+        break;
+      case "subtitulo":
+        newPageIfNeeded(LEADING * 2);
+        paragraph(words(b.text, bold), "left", 4);
         break;
       case "p":
         for (const para of b.text.split(/\n+/)) paragraph(words(para, regular), "justify");

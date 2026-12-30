@@ -13,6 +13,7 @@ type Initial = {
   taxId: string;
   birthDate: string;
   maritalStatus: string | null;
+  sex?: string | null;
 };
 
 /**
@@ -155,6 +156,15 @@ export function IdentityFields({ initial, today }: { initial: Initial; today: st
                 </option>
               ))}
             </select>
+          </label>
+          <label className="block">
+            <span className="label">Sexo</span>
+            <select className="input" name="sex" defaultValue={initial.sex ?? ""}>
+              <option value="">Sin indicar</option>
+              <option value="f">Mujer</option>
+              <option value="m">Hombre</option>
+            </select>
+            <span className="hint block">Para que los escritos salgan en femenino o masculino («soltera», «vecina»…).</span>
           </label>
         </>
       )}

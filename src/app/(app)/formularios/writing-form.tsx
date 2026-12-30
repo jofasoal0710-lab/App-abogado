@@ -90,6 +90,17 @@ export function WritingForm({
                     spellCheck
                     lang="es"
                   />
+                ) : f.type === "select" ? (
+                  <select className="input" name={`f_${f.name}`} defaultValue={values[f.name] ?? ""}>
+                    <option value="">{f.required ? "Elige…" : "Sin indicar"}</option>
+                    {(f.options ?? []).map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                    {/* Un valor guardado antes (texto libre) se conserva aunque ya no esté en la lista. */}
+                    {values[f.name] && !(f.options ?? []).some((o) => o.value === values[f.name]) && <option value={values[f.name]}>{values[f.name]}</option>}
+                  </select>
                 ) : (
                   <input className="input" type={f.type === "date" ? "date" : "text"} name={`f_${f.name}`} defaultValue={values[f.name] ?? ""} spellCheck lang="es" />
                 )}
@@ -130,7 +141,7 @@ export function WritingForm({
           className="btn-secondary"
           disabled={checking}
           onClick={() => {
-            const payload = fields.filter((f) => f.type !== "date").map((f) => ({ field: f.name, label: f.label, text: element(f.name)?.value ?? "" }));
+            const payload = fields.filter((f) => f.type !== "date" && f.type !== "select").map((f) => ({ field: f.name, label: f.label, text: element(f.name)?.value ?? "" }));
             startCheck(async () => setSpelling(await checkSpellingAction(payload)));
           }}
         >

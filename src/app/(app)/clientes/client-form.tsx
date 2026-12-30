@@ -42,6 +42,7 @@ export function ClientForm({
             taxId: client ? formatId(client.idType, client.taxId) : "",
             birthDate: client?.birthDate ?? "",
             maritalStatus: client?.maritalStatus ?? null,
+            sex: client?.sex ?? null,
           }}
         />
         <Field label="Correo electrónico *">
