@@ -2,16 +2,16 @@
 
 > El agente arranca cada día sin memoria. Esta página y `informes/` son lo único que recuerda. Se actualiza al final de cada vuelta.
 
-**Última vuelta:** 2026-12-30 (área: Cobro). Informe en `informes/2026-12-30.md`.
+**Última vuelta:** 2026-12-30, segunda (área: Plazos y agenda). Informe en `informes/2026-12-30-b.md`. La siguiente toca el área 3.
 **Rama de trabajo:** `agente/auditoria` (nunca `ccr-5f143f7a-if1jv4`, que Render publica sola)
-**Informe vivo (artifact):** pendiente de crear en la primera vuelta; anotar aquí su identificador.
+**Informe vivo (artifact):** `9ac2204a-ec55-4ca9-8b02-e324b9d42948` («Agente de auditoría»).
 
 ## Rotación de áreas (una profundización por día; seguir el orden y marcar la fecha)
 
 | Orden | Área | Última vez |
 |---|---|---|
 | 1 | Cobro: facturas, pagos, tarifas, presupuesto, conciliación, redondeos y colones/dólares | 2026-12-30 |
-| 2 | Plazos y agenda: cálculo hábil con feriados de Costa Rica, recurrencias, zona horaria, recordatorios | — |
+| 2 | Plazos y agenda: cálculo hábil con feriados de Costa Rica, recurrencias, zona horaria, recordatorios | 2026-12-30 |
 | 3 | Citas en video: sala, presentar, grabación, enlaces, relevo, resumen y firma en la cita | — |
 | 4 | Seguridad y permisos: roles, acceso a expedientes ajenos, portal del cliente, enlaces con token, MFA | — |
 | 5 | Documentos y escritos: subida, OCR, búsqueda en el texto, versiones, plantillas, firma del cliente | — |
@@ -22,7 +22,7 @@
 | 10 | Accesibilidad, teléfono, modo oscuro, rendimiento y carga | — |
 
 ## Hallazgos abiertos
-(ninguno; las cuatro sospechas de Cobro de la primera vuelta quedaron corregidas)
+Sin confirmar (Plazos): choque de audiencias de varios días; «aplicar a la serie» no revisa choques al cambiar de responsable.
 
 ## Corregidos por el agente
 | Fecha | Qué | Commit |
@@ -32,6 +32,10 @@
 | 2026-12-30 | Tarifas, importes y cantidades enormes daban error 500 | ver historial |
 | 2026-12-30 | `npm audit` con 3 avisos (node-forge, sanitize-html, domutils) | ver historial |
 | 2026-12-30 | Cobro manual con fecha futura; facturas recurrentes de un expediente cerrado; numeración repetida al pasar de 9 999 (facturas y expedientes); total de factura electrónica de 32 bits (migración 0055) | ver historial |
+| 2026-12-30 | Series: editar o borrar «la serie» alcanzaba eventos de expedientes sin acceso | parche |
+| 2026-12-30 | Error 500 por `?semana`/`?mes` imposibles e identificadores enormes en la dirección | parche |
+| 2026-12-30 | Error 500 por carácter nulo en mensajes del despacho; `.ics` sin escapar `;` | parche |
+| 2026-12-30 | Cita en video: página equivocada al usar «‹ ›» tras escribir un número; `video7` cortada (92/92) | parche |
 | (preparación) | Un `%00` (carácter nulo) en la dirección o en un formulario daba error 500 en clientes y documentos | ver historial |
 
 ## Línea base de la batería (preparación, base limpia `abogado_agente`)
@@ -41,11 +45,12 @@ Pasan: lote5, lote13, demanda (nueva: análisis de demandas, 11 comprobaciones),
 - `lote13`: **resuelto** (30 dic): la prueba suponía que no había avisos de cobro; la base limpia trae una factura vencida. Ahora acepta «línea tranquila» o avisos con enlace.
 - `lote5` «y el expediente NO se cerró»: **resuelto** (30 dic): la prueba suponía el estado «en espera» del expediente 3; ahora comprueba que no esté cerrado ni archivado.
 - `mejoras4`: «el aviso desaparece tras deshacer» (posible intermitencia).
-- `video7`: 61/61 comprobaciones correctas pero termina con `TimeoutError` al cerrar (limpieza de la prueba).
+- `video7`: **resuelto** (30 dic): no era la limpieza; la prueba no respondía al aviso «¿Colgar la llamada?». Ahora 92/92.
 `lote6` ya pasa (121/121): la falla de tarifas era el fallo crítico del cronómetro, y se corrigió; el servidor de pruebas arranca con OCR encendido.
 Ya corregidas en la preparación: suites con rutas que no existen (smoke), identificadores de usuario fijos (video11), certificado del servicio de empuje de prueba y Chromium del sistema.
 
 ## Suites intermitentes conocidas
+- `mejoras4` (97/98 el 30 dic, pasa al repetir).
 - `video7` y `video11` fallaron alguna vez y pasan al repetir (el ejecutor las repite solo).
 - `lote5` (arrastrar una tarjeta del tablero) y `video6` (contraste durante una animación) fallan de forma ocasional.
 
@@ -56,7 +61,7 @@ Ya corregidas en la preparación: suites con rutas que no existen (smoke), ident
 Teléfonos reales, Safari, correo real (SMTP), S3 real, relevo TURN real, la API real de Hacienda, ni las pantallas de pago reales.
 
 ## Decisiones pendientes para la persona
-(ninguna)
+- Autorizar el repositorio con escritura en la rutina (el `push` volvió a dar 403 el 30 dic).
 
 ## Nota de proceso
 En la primera vuelta el agente no tuvo permiso de escritura en el repositorio (el `push` dio 403) y entregó un parche. Para que las vueltas suban solas hay que agregar el repositorio con escritura en la página de la tarea.
