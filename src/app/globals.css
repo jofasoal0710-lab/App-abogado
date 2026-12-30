@@ -209,6 +209,9 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
 
 /* El texto largo sin espacios (un código, un enlace pegado) se parte en vez de ensanchar la página. */
 main :where(h1, h2, h3, h4, p, li, dd, dt, td, th, a, label, summary) { overflow-wrap: anywhere; }
+/* En las tablas que se desplazan solas no se parten palabras ni montos («Pers-ona», «₡360,0-0»): la tabla se corre de lado.
+   Con «anywhere» las columnas se encogían hasta una letra; «break-word» solo parte lo que de verdad no cabe. */
+main .overflow-x-auto > .table :where(td, th, a, p, li) { overflow-wrap: break-word; }
 
 /*
  * Movimiento: entradas suaves al cambiar de pantalla, tarjetas que aparecen escalonadas y se elevan al pasar
