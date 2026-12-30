@@ -98,6 +98,8 @@ export async function portalSendMessageAction(matterId: number, _prev: PortalFor
   return { ok: "Mensaje enviado. El despacho lo verá en cuanto entre a la aplicación." };
 }
 
+const ALREADY_NOTIFIED = "Ya enviaste un aviso de pago de esta factura; el despacho lo está revisando.";
+
 /** «Ya pagué»: el cliente avisa de un pago con su comprobante; el despacho lo confirma antes de registrarlo. */
 export async function portalPaymentNoticeAction(invoiceId: number, _prev: PortalFormState, formData: FormData): Promise<PortalFormState> {
   const s = await getPortalSession();
@@ -112,10 +114,18 @@ export async function portalPaymentNoticeAction(invoiceId: number, _prev: Portal
   const paid = (await db.select({ a: payments.amountCents }).from(payments).where(eq(payments.invoiceId, inv.id))).reduce((n, x) => n + x.a, 0);
   if (amount > Math.max(0, total - paid)) return { error: "El monto es mayor que lo que debes de esta factura." };
   const [open] = await db.select({ id: paymentNotices.id }).from(paymentNotices).where(and(eq(paymentNotices.invoiceId, inv.id), eq(paymentNotices.status, "pendiente"))).limit(1);
-  if (open) return { error: "Ya enviaste un aviso de pago de esta factura; el despacho lo está revisando." };
+  if (open) return { error: ALREADY_NOTIFIED };
   if (await consumeQuota(`portal-notice|${s.linkId}`, NOTICES_PER_DAY, 24 * 60)) return { error: "Hoy ya enviaste varios avisos. Inténtalo mañana o llama al despacho." };
   const note = String(formData.get("note") ?? "").replace(/[<>\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
-  await db.insert(paymentNotices).values({ invoiceId: inv.id, clientId: s.clientId, amountCents: amount, reference, note });
+  const saved = await db.transaction(async (tx) => {
+    // Se bloquea la factura y se vuelve a mirar: dos envíos a la vez (dos dispositivos) no crean dos avisos.
+    await tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.id, inv.id)).for("update");
+    const [again] = await tx.select({ id: paymentNotices.id }).from(paymentNotices).where(and(eq(paymentNotices.invoiceId, inv.id), eq(paymentNotices.status, "pendiente"))).limit(1);
+    if (again) return false;
+    await tx.insert(paymentNotices).values({ invoiceId: inv.id, clientId: s.clientId, amountCents: amount, reference, note });
+    return true;
+  });
+  if (!saved) return { error: ALREADY_NOTIFIED };
   revalidatePath("/portal");
   revalidatePath("/pendientes");
   return { ok: "Aviso enviado. Cuando el despacho confirme el pago, la factura se marcará como pagada." };
