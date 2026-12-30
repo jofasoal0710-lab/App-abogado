@@ -1,12 +1,12 @@
 # Estado del agente de mejoras (memoria entre vueltas)
 
-**Última vuelta:** ninguna todavía
+**Última vuelta:** 2026-12-29 (área 1: primer día). Informe en `informes/2026-12-29-ux.md`. La siguiente: área 2 (cobro).
 **Rama de trabajo:** `agente/auditoria` (compartida con el auditor; nunca `ccr-5f143f7a-if1jv4`)
 
 ## Rotación de áreas (una por vuelta; marcar la fecha)
 | Orden | Área / flujo real | Última vez |
 |---|---|---|
-| 1 | Primer día: entrar, ver Mi día, abrir un caso nuevo con su cliente y primer plazo | — |
+| 1 | Primer día: entrar, ver Mi día, abrir un caso nuevo con su cliente y primer plazo | 2026-12-29 |
 | 2 | Cobro de punta a punta: horas → factura → cobro → recordatorio | — |
 | 3 | Agenda y plazos: crear, mover, recibir aviso, marcar hecho | — |
 | 4 | Cita en video: agendar, invitar, entrar, presentar, cerrar y facturar | — |
@@ -16,11 +16,11 @@
 | 8 | Accesibilidad, modo oscuro y rendimiento percibido | — |
 | 9 | Textos: mensajes de error, vacíos, confirmaciones y ayuda | — |
 
-## Ideas en cola
-(ninguna todavía)
+## Ideas en cola (detalle en la pizarra)
+V-9 (crear cliente sin salir), V-10 (formulario de plazo más corto), V-11 (identificadores sin partir), V-12 («Mi semana» vacía). Pendiente la opinión del auditor sobre V-6b, V-7 y V-8.
 
 ## Hecho
-(nada todavía)
+- 2026-12-29: tablas sin palabras ni montos partidos; «Añadir el primer plazo» al crear un expediente; enlace para crear el cliente (suite `ux`).
 
 ## Lo que este agente NO puede ver
 Teléfonos reales, Safari, lectores de pantalla reales, personas reales usando la app.
