@@ -7,8 +7,8 @@ Cobertura: **A** = prueba automática (suite de `agente/suites/`), **M** = proba
 ## Nivel 1 · Básico (si esto falla, la app no se puede usar)
 | Función | Ruta | Roles | Cobertura |
 |---|---|---|---|
-| Entrar y salir; contraseña equivocada; sesión caducada | /login, /cambiar-contrasena | todos | A (smoke) |
-| Verificación en dos pasos | /login/verificacion, /cuenta | todos | — |
+| Entrar y salir; contraseña equivocada; sesión caducada | /login, /cambiar-contrasena | todos | A (smoke, nivel1) |
+| Verificación en dos pasos | /login/verificacion, /cuenta | todos | A (nivel1) |
 | Menú, buscador (Ctrl K) y atajos | todas | todos | A (lote12/13) |
 | Panel de inicio y «Mi día» (Hoy, semana, pendientes, tareas, horas) | /, /hoy, /semana, /pendientes, /tareas, /horas | todos | A (lote13) |
 | Ayuda de cada pantalla | /ayuda | todos | A (lote9) |
