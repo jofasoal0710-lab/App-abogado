@@ -80,6 +80,31 @@ San José, 5 de mayo de 2026.`;
   rt = await rep.innerText();
   check("al responder los hechos, desaparece «Sin responder»", !/Sin responder/.test(rt), rt.slice(0, 200));
 
+  // Explorador: números separados por espacios y sin repetir lo ya citado.
+  await q("delete from matter_citations where matter_id=3"); await q("delete from citation_tray_items");
+  const citar = async (query, esperar) => {
+    await ad.goto("/expedientes/3?tab=normativa"); await ad.waitForLoadState("networkidle").catch(() => {});
+    await ad.getByRole("button", { name: /Buscar y agregar normas/ }).first().click(); await sleep(900);
+    await ad.fill("input[placeholder*='pensión']", query); await ad.keyboard.press("Enter"); await sleep(1500);
+    const t = await ad.locator("body").innerText();
+    const adds = ad.locator("button:has-text('+ Agregar')");
+    while (await adds.count()) { await adds.first().click(); await sleep(400); }
+    await ad.getByRole("button", { name: /Ver bandeja y terminar/ }).click(); await sleep(800);
+    await ad.getByRole("button", { name: /Citar en el expediente/ }).click(); await sleep(1500);
+    return t;
+  };
+  const t1 = await citar("28 29 código de trabajo");
+  check("«28 29 código de trabajo» encuentra los artículos 28 y 29 del Código de Trabajo", /Artículo 28/.test(t1) && /Artículo 29/.test(t1) && /Código de Trabajo/.test(t1), t1.slice(0, 80));
+  const c1 = await q("select articles from matter_citations where matter_id=3 order by id");
+  check("la primera cita guarda «28 y 29»", c1.length === 1 && /28/.test(c1[0].articles) && /29/.test(c1[0].articles), JSON.stringify(c1));
+  await citar("28 y 29 código de trabajo");
+  const c2 = await q("select articles from matter_citations where matter_id=3 order by id");
+  check("citar de nuevo lo mismo no repite nada", c2.length === 1, JSON.stringify(c2));
+  await citar("30 código de trabajo");
+  const c3 = await q("select articles from matter_citations where matter_id=3 order by id");
+  check("un artículo nuevo sí se agrega", c3.length === 2 && /30/.test(c3[1].articles), JSON.stringify(c3));
+  await q("delete from matter_citations where matter_id=3");
+
   check("sin errores de JavaScript en la página", errs.length === 0, errs.join(" | "));
   await b.close();
   await H.finish();

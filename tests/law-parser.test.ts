@@ -103,3 +103,18 @@ describe("artículo de reformas", () => {
     expect(arts[0].body).toContain("Sala Segunda");
   });
 });
+
+import { spaceSeparatedArticles } from "../src/lib/law-parser";
+describe("varios artículos separados solo por espacios", () => {
+  it("los vuelve una lista cuando sigue el nombre de la ley", () => {
+    expect(spaceSeparatedArticles("28 29 código de trabajo")).toBe("28, 29 código de trabajo");
+    expect(spaceSeparatedArticles("art 28 29 153 trabajo")).toBe("art 28, 29, 153 trabajo");
+    expect(spaceSeparatedArticles("164 bis 169 familia")).toBe("164 bis, 169 familia");
+  });
+  it("no toca lo demás", () => {
+    expect(spaceSeparatedArticles("28 código de trabajo")).toBe("28 código de trabajo");
+    expect(spaceSeparatedArticles("7654 9747")).toBe("7654 9747");
+    expect(spaceSeparatedArticles("pensión provisional")).toBe("pensión provisional");
+    expect(spaceSeparatedArticles("28 y 29 trabajo")).toBe("28 y 29 trabajo");
+  });
+});

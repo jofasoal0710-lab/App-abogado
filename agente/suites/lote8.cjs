@@ -38,7 +38,7 @@ const AD = ["admin@bufete.local", "Admin-bufete-2026"];
   await lp.mouse.move(box.x + box.width - 8, box.y + 8); await lp.mouse.move(box.x + box.width - 4, box.y + 6);
   await lp.waitForTimeout(300);
   const tf = await card.evaluate((e) => e.style.transform);
-  check("la tarjeta de acceso se inclina con el puntero", /rotateX\(.*\) rotateY\(.*\)/.test(tf), tf);
+  check("la tarjeta de acceso NO se inclina (se recortaba en diagonal al pasar el puntero): sin transform y sin preserve-3d", tf === "" && (await card.evaluate((e) => getComputedStyle(e).transformStyle)) !== "preserve-3d" && (await card.getAttribute("data-tilt")) === null, tf);
   await lp.mouse.move(10, 10); await lp.waitForTimeout(500);
   check("al salir la tarjeta vuelve a su sitio (sin transform)", (await card.evaluate((e) => e.style.transform)) === "");
   check("la tarjeta sigue siendo pulsable e iniciar sesión funciona con el fondo activo", await (async () => { await lp.fill("input[name=email]", AD[0]); await lp.fill("input[name=password]", AD[1]); await Promise.all([lp.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 }), lp.click("button[type=submit]")]); return true; })());

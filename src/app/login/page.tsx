@@ -40,7 +40,7 @@ export default async function LoginPage({
           <p className="font-serif text-3xl font-semibold text-white">{config.firmName}</p>
           <p className="mt-1 text-sm text-white/80">Acceso al sistema de gestión</p>
         </div>
-        <div className="card card-pad shadow-xl shadow-brand-900/30" data-tilt>
+        <div className="card card-pad shadow-xl shadow-brand-900/30">
           {aviso === "codigos" && (
             <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
               Demasiados códigos incorrectos. Espera 15 minutos y vuelve a entrar.

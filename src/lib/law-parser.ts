@@ -149,3 +149,11 @@ export function joinArticleNumbers(numbers: string[]): string {
   const flat = parts.join(", ").split(", ");
   return flat.length > 1 ? `${flat.slice(0, -1).join(", ")} y ${flat[flat.length - 1]}` : flat[0] ?? "";
 }
+
+/**
+ * «28 29 código de trabajo» → «28, 29 código de trabajo»: varios números seguidos solo con espacios, antes del nombre de la ley,
+ * se leen como una lista de artículos. Si no hay nombre después, se deja como está (podría ser el número de una ley).
+ */
+export function spaceSeparatedArticles(q: string): string {
+  return q.replace(/^((?:art(?:[ií]culos?|s?\.)?\s*)?\d+(?:\s*bis)?(?:\s+\d+(?:\s*bis)?)+)(?=\s+[^\d\s])/i, (m) => m.trim().replace(/(?<=\d|bis)\s+(?=\d)/gi, ", "));
+}

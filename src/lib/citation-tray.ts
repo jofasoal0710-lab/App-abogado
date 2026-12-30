@@ -2,7 +2,7 @@
  * Bandeja de citas («carrito»): reglas puras para agrupar lo elegido y convertirlo en citas.
  * Se usa en el servidor (citar en un expediente) y en el navegador (insertar en un escrito, copiar).
  */
-import { joinArticleNumbers } from "./law-parser";
+import { articleNumbersFrom, joinArticleNumbers } from "./law-parser";
 import { citationText, normLabel } from "./normativa";
 
 export type TrayItem = {
@@ -95,4 +95,46 @@ export function traySummary(items: TrayItem[]): string {
   const laws = groupTray(items).length;
   const what = `${n} ${n === 1 ? "artículo" : "artículos"}`;
   return laws > 1 ? `${what} de ${laws} normas` : what;
+}
+
+type Existing = { normKey: string | null; normName: string; normNumber?: string | null; articles: string | null; note?: string | null };
+
+/**
+ * Quita de lo que se va a citar lo que el expediente ya cita: los mismos artículos de la misma norma no se repiten
+ * (se citan solo los que faltan) ni la misma cita manual. Las citas con nota siempre se conservan: la nota es nueva.
+ */
+export function onlyNewCitations(existing: Existing[], incoming: TrayCitation[]): TrayCitation[] {
+  const had = new Map<string, Set<string>>();
+  const hadText = new Set<string>();
+  for (const e of existing) {
+    const k = e.normKey ?? "";
+    if (k) {
+      const set = had.get(k) ?? new Set<string>();
+      if (!e.articles?.trim()) set.add("*");
+      for (const n of articleNumbersFrom(e.articles)) set.add(n);
+      had.set(k, set);
+    }
+    hadText.add(`${e.normName}|${(e.articles ?? "").trim()}`.toLowerCase());
+  }
+  const out: TrayCitation[] = [];
+  for (const c of incoming) {
+    if (c.note?.trim()) { out.push(c); continue; }
+    const k = c.normKey ?? "";
+    const set = k ? had.get(k) : undefined;
+    if (set) {
+      if (set.has("*") && !c.articles?.trim()) continue;
+      const nums = articleNumbersFrom(c.articles);
+      if (nums.length) {
+        const fresh = nums.filter((n) => !set.has(n));
+        if (!fresh.length) continue;
+        out.push(fresh.length === nums.length ? c : { ...c, articles: joinArticleNumbers(fresh) });
+        for (const n of fresh) set.add(n);
+        continue;
+      }
+    }
+    const t = `${c.normName}|${(c.articles ?? "").trim()}`.toLowerCase();
+    if (!k && hadText.has(t)) continue;
+    out.push(c);
+  }
+  return out;
 }

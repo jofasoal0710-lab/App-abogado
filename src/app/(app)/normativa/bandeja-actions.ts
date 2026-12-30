@@ -7,8 +7,8 @@ import { citationTrayItems, clients, matterCitations, matters } from "@/db/schem
 import { getAccessibleMatter, matterAccessSql } from "@/lib/access";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
-import { TRAY_MAX, trayBasisText, trayCitations, trayTextWithArticles, type TrayItem } from "@/lib/citation-tray";
-import { articleNumbersFrom } from "@/lib/law-parser";
+import { TRAY_MAX, trayBasisText, onlyNewCitations, trayCitations, trayTextWithArticles, type TrayItem } from "@/lib/citation-tray";
+import { articleNumbersFrom, spaceSeparatedArticles } from "@/lib/law-parser";
 import { articlesByNumber, articlesInRange, getLaw, lawOutline, loadedLaws, searchArticles } from "@/lib/laws";
 import { getNorm, NORM_AREAS, NORMS, searchNorms, type NormArea } from "@/lib/normativa";
 
@@ -140,7 +140,14 @@ export async function citeTrayInMatterAction(matterId: number): Promise<TrayResu
   const tray = await trayOf(user.id);
   if (!Number.isInteger(id) || !(await getAccessibleMatter(user, id))) return { tray, error: ACCESS_DENIED };
   if (tray.length === 0) return { tray, error: "La bandeja está vacía." };
-  const citations = trayCitations(tray);
+  const already = await db.select({ normKey: matterCitations.normKey, normName: matterCitations.normName, articles: matterCitations.articles }).from(matterCitations).where(eq(matterCitations.matterId, id));
+  const citations = onlyNewCitations(already, trayCitations(tray));
+  if (citations.length === 0) {
+    // Todo lo de la bandeja ya estaba citado: se vacía la bandeja y se avisa, sin repetir nada.
+    await db.delete(citationTrayItems).where(and(eq(citationTrayItems.userId, user.id), inArray(citationTrayItems.id, tray.map((t) => t.id))));
+    revalidatePath(`/expedientes/${id}`);
+    return { tray: [], ok: "Esas normas ya estaban citadas en el expediente: no se repitieron." };
+  }
   await db.transaction(async (tx) => {
     await tx.insert(matterCitations).values(citations.map((c) => ({ matterId: id, normKey: c.normKey, normName: c.normName, normNumber: c.normNumber, articles: c.articles, note: c.note, createdById: user.id })));
     await tx.delete(citationTrayItems).where(and(eq(citationTrayItems.userId, user.id), inArray(citationTrayItems.id, tray.map((t) => t.id))));
@@ -203,7 +210,7 @@ export async function explorerSearchAction(raw: string, normKey?: string): Promi
   const user = await requireUser();
   const empty = { laws: [], articles: [] };
   if (limited(user.id)) return empty;
-  const q = String(raw ?? "").trim().slice(0, 160);
+  const q = spaceSeparatedArticles(String(raw ?? "").trim().slice(0, 160));
   if (q.length < 1) return empty;
   const loaded = await loadedLaws();
   const lawInfo = (key: string): ExplorerLaw => {

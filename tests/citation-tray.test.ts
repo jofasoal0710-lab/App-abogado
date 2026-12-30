@@ -54,3 +54,26 @@ describe("bandeja de citas", () => {
     expect(traySummary([familia("35"), familia("36"), pensiones("21")])).toBe("3 artículos de 2 normas");
   });
 });
+
+import { onlyNewCitations } from "../src/lib/citation-tray";
+describe("no repetir lo ya citado en el expediente", () => {
+  const ct = { normKey: "ley-2", normName: "Código de Trabajo", normNumber: "2", note: null };
+  it("quita los artículos que ya estaban y deja los nuevos", () => {
+    const r = onlyNewCitations([{ normKey: "ley-2", normName: "Código de Trabajo", articles: "28" }], [{ ...ct, articles: "28 y 29" }]);
+    expect(r).toHaveLength(1);
+    expect(r[0].articles).toBe("29");
+  });
+  it("no repite si todo estaba citado", () => {
+    expect(onlyNewCitations([{ normKey: "ley-2", normName: "Código de Trabajo", articles: "28 y 29" }], [{ ...ct, articles: "28" }])).toEqual([]);
+  });
+  it("conserva otra norma, las citas con nota y las manuales nuevas", () => {
+    const ex = [{ normKey: "ley-2", normName: "Código de Trabajo", articles: "28" }];
+    expect(onlyNewCitations(ex, [{ normKey: "ley-30", normName: "Código Civil", normNumber: "30", articles: "28", note: null }])).toHaveLength(1);
+    expect(onlyNewCitations(ex, [{ ...ct, articles: "28", note: "por el preaviso" }])).toHaveLength(1);
+    expect(onlyNewCitations(ex, [{ normKey: null, normName: "Decreto 123", normNumber: null, articles: null, note: null }])).toHaveLength(1);
+  });
+  it("una cita manual idéntica no se repite", () => {
+    const ex = [{ normKey: null, normName: "Decreto 123", articles: "5" }];
+    expect(onlyNewCitations(ex, [{ normKey: null, normName: "decreto 123", normNumber: null, articles: "5", note: null }])).toEqual([]);
+  });
+});
