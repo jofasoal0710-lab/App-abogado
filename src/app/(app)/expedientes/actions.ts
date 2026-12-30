@@ -16,7 +16,7 @@ import { ACCESS_DENIED, CLIENT_ACCESS_DENIED, canManageMatterAccess, describeVis
 import { requirePermission, requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import { isSaneISODate } from "@/lib/date-limits";
-import { parseMoneyToCents } from "@/lib/money";
+import { parseMoneyToCents, parseRateToCents } from "@/lib/money";
 import { nextMatterNumber } from "@/lib/matter-number";
 import { deleteFile } from "@/lib/storage";
 import { can } from "@/lib/permissions";
@@ -56,15 +56,15 @@ function parseMatter(formData: FormData) {
   const fee = feeRaw ? parseMoneyToCents(feeRaw) : null;
   if (feeRaw && fee === null) return { error: "Los honorarios pactados no son un importe válido" } as const;
   const billingType = str(formData, "billingType");
-  const money = (name: string, label: string) => {
+  const money = (name: string, label: string, parse: (s: string) => number | null = parseMoneyToCents) => {
     const raw = str(formData, name);
     if (!raw) return { cents: null };
-    const cents = parseMoneyToCents(raw);
+    const cents = parse(raw);
     return cents === null || cents < 0 ? { error: `${label} no es un importe válido` } : { cents };
   };
   const base = money("feeBase", "La cuantía");
   if ("error" in base) return { error: base.error } as const;
-  const rate = money("hourlyRate", "La tarifa por hora");
+  const rate = money("hourlyRate", "La tarifa por hora", parseRateToCents);
   if ("error" in rate) return { error: rate.error } as const;
   const suggested = money("suggestedFee", "El monto sugerido");
 

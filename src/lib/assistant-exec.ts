@@ -4,6 +4,8 @@ import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzl
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
+import { pickHourlyRate } from "@/lib/rates";
+import { clientRateOf } from "@/lib/rates-db";
 import { clients, events, matterNotes, matters, runningTimers, timeEntries, users } from "@/db/schema";
 import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter, getAccessibleMatter, matterAccessSql } from "./access";
 import type { CurrentUser } from "./auth";
@@ -433,7 +435,7 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       if (c.date > todayISO()) return { text: "No se pueden registrar horas en una fecha futura." };
       const matter = await getAccessibleMatter(user, c.matterId);
       if (!matter) return DENIED;
-      const rateCents = matter.billingType === "por_horas" && matter.hourlyRateCents ? matter.hourlyRateCents : user.hourlyRateCents;
+      const rateCents = pickHourlyRate({ matterBillingType: matter.billingType, matterRateCents: matter.hourlyRateCents, clientRateCents: await clientRateOf(matter.clientId), userRateCents: user.hourlyRateCents }).cents;
       await db.insert(timeEntries).values({ matterId: matter.id, userId: user.id, workedOn: c.date, minutes, description: c.description, rateCents, billable: c.billable === "on" });
       revalidatePath("/horas");
       revalidatePath(`/expedientes/${matter.id}`);

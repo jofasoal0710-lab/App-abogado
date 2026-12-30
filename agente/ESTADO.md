@@ -2,7 +2,7 @@
 
 > El agente arranca cada día sin memoria. Esta página y `informes/` son lo único que recuerda. Se actualiza al final de cada vuelta.
 
-**Última vuelta:** ninguna todavía (preparación inicial del agente)
+**Última vuelta:** 2026-12-30 (área: Cobro). Informe en `informes/2026-12-30.md`.
 **Rama de trabajo:** `agente/auditoria` (nunca `ccr-5f143f7a-if1jv4`, que Render publica sola)
 **Informe vivo (artifact):** pendiente de crear en la primera vuelta; anotar aquí su identificador.
 
@@ -10,7 +10,7 @@
 
 | Orden | Área | Última vez |
 |---|---|---|
-| 1 | Cobro: facturas, pagos, tarifas, presupuesto, conciliación, redondeos y colones/dólares | — |
+| 1 | Cobro: facturas, pagos, tarifas, presupuesto, conciliación, redondeos y colones/dólares | 2026-12-30 |
 | 2 | Plazos y agenda: cálculo hábil con feriados de Costa Rica, recurrencias, zona horaria, recordatorios | — |
 | 3 | Citas en video: sala, presentar, grabación, enlaces, relevo, resumen y firma en la cita | — |
 | 4 | Seguridad y permisos: roles, acceso a expedientes ajenos, portal del cliente, enlaces con token, MFA | — |
@@ -22,21 +22,28 @@
 | 10 | Accesibilidad, teléfono, modo oscuro, rendimiento y carga | — |
 
 ## Hallazgos abiertos
-(ninguno)
+- Cobro manual acepta fecha futura (sospecha).
+- Facturas recurrentes no miran si el expediente está cerrado (sospecha).
+- Numeración de facturas repetiría a partir de 10 000 en un año (sospecha).
+- `einvoices.total_cents` es de 32 bits (confirmar y migrar a bigint).
 
 ## Corregidos por el agente
 | Fecha | Qué | Commit |
 |---|---|---|
+| 2026-12-30 | Cronómetro y asistente ignoraban la tarifa pactada con el cliente | ver historial |
+| 2026-12-30 | Un depósito del estado de cuenta se podía registrar dos veces | ver historial |
+| 2026-12-30 | Tarifas, importes y cantidades enormes daban error 500 | ver historial |
+| 2026-12-30 | `npm audit` con 3 avisos (node-forge, sanitize-html, domutils) | ver historial |
 | (preparación) | Un `%00` (carácter nulo) en la dirección o en un formulario daba error 500 en clientes y documentos | ver historial |
 
 ## Línea base de la batería (preparación, base limpia `abogado_agente`)
 Pasan: lote5 (intermitente), lote8, lote9, lote10, lote10b, lote11 (smtp y nosmtp), lote12 (smtp y nosmtp), lote13-dark, portal-resumen, smoke, video2–video6, video8–video14.
 **Por triar en la primera vuelta** (fallan con la base limpia; la causa más probable es que la prueba suponga datos o variables que el entorno limpio no trae, pero hay que confirmarlo y no darlo por hecho):
-- `lote6`: «la tarifa del expediente gana a la del cliente» (devuelve 15000/150,00) y «con OCR activado una foto se lee» (`no_legible`; esta suite necesita el servidor con OCR activado y `OCR_PNG`).
 - `lote7`: «Hoy muestra la audiencia, el plazo y lo atrasado» y «lo atrasado va aparte, arriba» (necesita OCR/`START_CMD` y datos de fechas relativas).
 - `lote13`: «sin plazos vencidos aparece la línea tranquila» (depende de si la base trae plazos vencidos).
 - `mejoras4`: «el aviso desaparece tras deshacer» (posible intermitencia).
 - `video7`: 61/61 comprobaciones correctas pero termina con `TimeoutError` al cerrar (limpieza de la prueba).
+`lote6` ya pasa (121/121): la falla de tarifas era el fallo crítico del cronómetro, y se corrigió; el servidor de pruebas arranca con OCR encendido.
 Ya corregidas en la preparación: suites con rutas que no existen (smoke), identificadores de usuario fijos (video11), certificado del servicio de empuje de prueba y Chromium del sistema.
 
 ## Suites intermitentes conocidas
@@ -51,3 +58,6 @@ Teléfonos reales, Safari, correo real (SMTP), S3 real, relevo TURN real, la API
 
 ## Decisiones pendientes para la persona
 (ninguna)
+
+## Nota de proceso
+En la primera vuelta el agente no tuvo permiso de escritura en el repositorio (el `push` dio 403) y entregó un parche. Para que las vueltas suban solas hay que agregar el repositorio con escritura en la página de la tarea.

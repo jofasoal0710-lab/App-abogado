@@ -10,7 +10,7 @@ import { firstZodError, optStr, str, type ActionState } from "@/lib/actions";
 import { ARANCEL_AREAS, arancelItem } from "@/lib/arancel";
 import { requirePermission } from "@/lib/auth";
 import { parsePercentToBp, parseStages } from "@/lib/fees";
-import { parseMoneyToCents } from "@/lib/money";
+import { parseMoneyToCents, parseRateToCents } from "@/lib/money";
 import { asSessionActor, asActor } from "@/lib/data-audit";
 
 /** Quien emite facturas define los precios del despacho. */
@@ -38,14 +38,14 @@ const serviceSchema = z
   .refine((v) => !v.arancelKey || !!arancelItem(v.arancelKey), { message: "La referencia del arancel no es válida", path: ["arancelKey"] });
 
 function parseService(formData: FormData) {
-  const money = (name: string, label: string): { cents: number | null } | { error: string } => {
+  const money = (name: string, label: string, parse: (s: string) => number | null = parseMoneyToCents): { cents: number | null } | { error: string } => {
     const raw = str(formData, name);
     if (!raw) return { cents: null };
-    const cents = parseMoneyToCents(raw);
+    const cents = parse(raw);
     return cents === null || cents < 0 ? { error: `${label} no es un importe válido.` } : { cents };
   };
   const amount = money("amount", "El precio");
-  const rate = money("hourlyRate", "La tarifa por hora");
+  const rate = money("hourlyRate", "La tarifa por hora", parseRateToCents);
   const minimum = money("minimum", "El mínimo");
   for (const m of [amount, rate, minimum]) if ("error" in m) return { error: m.error };
   const pctRaw = str(formData, "percent");

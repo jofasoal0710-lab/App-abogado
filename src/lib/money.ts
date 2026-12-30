@@ -70,8 +70,19 @@ export function parseMoneyToCents(input: string): number | null {
   if (!/^\d+$/.test(intPart) || (decPart !== "" && !/^\d+$/.test(decPart))) return null;
   if (decPart.length > 2) return null;
   const cents = Number(intPart) * 100 + Number(decPart.padEnd(2, "0") || "0");
-  if (!Number.isSafeInteger(cents)) return null;
+  if (!Number.isSafeInteger(cents) || cents > MAX_MONEY_CENTS) return null;
   return negative ? -cents : cents;
+}
+
+/** Tope de cualquier importe escrito a mano: 10 000 millones. Más allá es un error de digitación y desbordaría los cálculos. */
+export const MAX_MONEY_CENTS = 1_000_000_000_000;
+/** Las tarifas por hora se guardan en columnas de 32 bits: el máximo es 2 147 483 647 céntimos. */
+export const MAX_RATE_CENTS = 2_000_000_000;
+
+/** Como parseMoneyToCents, pero para una tarifa por hora: devuelve null si no cabe en la base de datos (antes daba error 500). */
+export function parseRateToCents(input: string): number | null {
+  const c = parseMoneyToCents(input);
+  return c === null || c > MAX_RATE_CENTS ? null : c;
 }
 
 /**
@@ -145,7 +156,9 @@ export function parseDurationToMinutes(input: string): number | null {
 export function parseQuantityToHundredths(input: string): number | null {
   const s = input.trim().replace(",", ".");
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
-  return Math.round(Number(s) * 100);
+  const q = Math.round(Number(s) * 100);
+  // La cantidad se guarda en 32 bits: tope de 1 000 000 de unidades u horas (antes una cantidad enorme daba error 500).
+  return q > 100_000_000 ? null : q;
 }
 
 export function formatQuantity(item: Pick<LineItem, "unit" | "quantity">): string {

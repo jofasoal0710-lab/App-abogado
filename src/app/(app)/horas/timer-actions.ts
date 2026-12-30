@@ -1,6 +1,8 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { pickHourlyRate } from "@/lib/rates";
+import { clientRateOf } from "@/lib/rates-db";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { matters, runningTimers, timeEntries } from "@/db/schema";
@@ -64,8 +66,9 @@ export async function stopTimerAction(_prev: ActionState, formData: FormData): P
     }
     const minutes = billableMinutes(elapsedSeconds(t, new Date()), config.timerRoundMinutes);
     if (minutes > 24 * 60) return { error: "El cronómetro lleva más de 24 horas: seguramente se quedó encendido. Descártalo y registra las horas a mano." } as const;
-    const [m] = await tx.select({ rate: matters.hourlyRateCents, type: matters.billingType }).from(matters).where(eq(matters.id, t.matterId));
-    const rateCents = m?.type === "por_horas" && m.rate ? m.rate : user.hourlyRateCents;
+    const [m] = await tx.select({ rate: matters.hourlyRateCents, type: matters.billingType, clientId: matters.clientId }).from(matters).where(eq(matters.id, t.matterId));
+    // Misma prioridad que al registrar horas a mano: expediente, luego cliente, luego la persona (antes se saltaba la del cliente).
+    const rateCents = pickHourlyRate({ matterBillingType: m?.type, matterRateCents: m?.rate, clientRateCents: m ? await clientRateOf(m.clientId) : null, userRateCents: user.hourlyRateCents }).cents;
     await tx.insert(timeEntries).values({ matterId: t.matterId, userId: user.id, workedOn: todayISO(), minutes, description: description.slice(0, 1000), rateCents, billable });
     await tx.delete(runningTimers).where(eq(runningTimers.userId, user.id));
     return { ok: `Registradas ${formatDuration(minutes)} en el expediente.`, matterId: t.matterId } as const;

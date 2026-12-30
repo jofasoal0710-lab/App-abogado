@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { invoices, payments } from "@/db/schema";
 import { canAccessInvoice, invoiceAccessSql } from "@/lib/access";
 import { requirePermission } from "@/lib/auth";
-import { MAX_STATEMENT_BYTES, matchPayments, parseBankCsv, type OpenInvoice, type Proposal } from "@/lib/bank-import-core";
+import { bankPaymentReference, isAlreadyRegistered, MAX_STATEMENT_BYTES, matchPayments, parseBankCsv, type OpenInvoice, type Proposal } from "@/lib/bank-import-core";
 import { stampSessionActor } from "@/lib/data-audit";
 import { todayISO } from "@/lib/dates";
 import { loadAdjustments, netTotal, reconcileStatus } from "@/lib/invoice-queries";
@@ -35,7 +35,13 @@ export async function analyzeStatementAction(_prev: AnalyzeState, formData: Form
   const open: OpenInvoice[] = rows
     .map((r) => ({ id: r.id, number: r.number ?? `#${r.id}`, clientName: r.client.name, outstandingCents: summarizeInvoice(r, today, adjustments.get(r.id)).outstandingCents }))
     .filter((o) => o.outstandingCents > 0);
-  return { proposals: matchPayments(parsed.rows, open), debitsSkipped: parsed.debitsSkipped, invalid: parsed.invalid, fileName: file.name };
+  const existing = rows.flatMap((r) => r.payments.map((p) => ({ invoiceId: r.id, amountCents: p.amountCents, paidAt: p.paidAt, reference: p.reference })));
+  // Un depósito que ya se registró (se volvió a subir el mismo archivo) no se propone otra vez.
+  const proposals = matchPayments(parsed.rows, open).map((p) =>
+    p.invoiceId !== null && isAlreadyRegistered(existing, { invoiceId: p.invoiceId, amountCents: p.row.amountCents, date: p.row.date, reference: p.row.reference })
+      ? { ...p, invoiceId: null, invoiceNumber: undefined, clientName: undefined, confidence: "ninguna" as const, reason: "Este depósito ya está registrado como cobro: no se propone otra vez." }
+      : p);
+  return { proposals, debitsSkipped: parsed.debitsSkipped, invalid: parsed.invalid, fileName: file.name };
 }
 
 export type RegisterItem = { invoiceId: number; amountCents: number; date: string; reference: string };
@@ -65,7 +71,9 @@ export async function registerBankPaymentsAction(items: RegisterItem[]): Promise
         const total = (await netTotal(tx, id)) ?? 0;
         const paid = (await tx.select({ a: payments.amountCents }).from(payments).where(eq(payments.invoiceId, id))).reduce((s, p) => s + p.a, 0);
         if (cents > total - paid) throw new Error("El depósito es mayor que el saldo actual de la factura.");
-        await tx.insert(payments).values({ invoiceId: id, amountCents: cents, paidAt: date, method: "transferencia", reference: `Conciliación bancaria: ${String(it.reference ?? "").trim().slice(0, 150) || "sin referencia"}` });
+        const prev = await tx.select({ invoiceId: payments.invoiceId, amountCents: payments.amountCents, paidAt: payments.paidAt, reference: payments.reference }).from(payments).where(eq(payments.invoiceId, id));
+        if (isAlreadyRegistered(prev, { invoiceId: id, amountCents: cents, date, reference: String(it.reference ?? "") })) throw new Error("Este depósito ya está registrado como cobro de esa factura.");
+        await tx.insert(payments).values({ invoiceId: id, amountCents: cents, paidAt: date, method: "transferencia", reference: bankPaymentReference(String(it.reference ?? "")) });
         await reconcileStatus(tx, id);
       });
       result.ok++;

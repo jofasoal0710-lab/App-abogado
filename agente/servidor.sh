@@ -9,6 +9,8 @@ export MAINTENANCE_INTERVAL_MINUTES=0
 if [ "$MODE" = "smtp" ]; then
   export SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_REQUIRE_TLS=false MAIL_FROM=despacho@ejemplo.test
 fi
+# El reconocimiento de texto (OCR) viene apagado en la app; las suites de documentos lo necesitan encendido.
+export OCR_ENABLED=1
 # El «servicio de empuje» de prueba usa un certificado propio: ambos servidores deben confiar en él.
 export NODE_EXTRA_CA_CERTS="$W/push-fake/c.pem"
 fuser -k "$PORT/tcp" >/dev/null 2>&1; sleep 1

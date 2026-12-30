@@ -13,7 +13,7 @@ import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import { isoDaysFromNow, isSaneISODate } from "@/lib/date-limits";
-import { parseDurationToMinutes, parseMoneyToCents } from "@/lib/money";
+import { parseDurationToMinutes, parseRateToCents } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { asSessionActor, asActor } from "@/lib/data-audit";
 import { offerUndo } from "@/lib/trash";
@@ -35,7 +35,7 @@ function parseEntry(formData: FormData, defaultRateCents: number) {
   const minutes = parseDurationToMinutes(str(formData, "duration"));
   if (minutes === null) return { error: "Duración no válida. Usa 1:30, 90m, 1h 15m o 1,5 (horas). Un número solo del 1 al 12 es ambiguo: escribe 2h o 2m." } as const;
   const rateRaw = str(formData, "rate");
-  const rateCents = rateRaw ? parseMoneyToCents(rateRaw) : defaultRateCents;
+  const rateCents = rateRaw ? parseRateToCents(rateRaw) : defaultRateCents;
   if (rateCents === null || rateCents < 0) return { error: "La tarifa por hora no es un importe válido." } as const;
   const parsed = entrySchema.safeParse({
     matterId: intOrNull(formData, "matterId") ?? undefined,
@@ -70,7 +70,7 @@ export async function addTimeEntryAction(_prev: ActionState, formData: FormData)
   const matterForRate = intOrNull(formData, "matterId");
   const [mRate] = !rateRaw && matterForRate ? await db.select({ rate: matters.hourlyRateCents, type: matters.billingType, clientId: matters.clientId }).from(matters).where(eq(matters.id, matterForRate)).limit(1) : [];
   const rateCents = rateRaw
-    ? parseMoneyToCents(rateRaw)
+    ? parseRateToCents(rateRaw)
     : pickHourlyRate({ matterBillingType: mRate?.type, matterRateCents: mRate?.rate, clientRateCents: mRate ? await clientRateOf(mRate.clientId) : null, userRateCents: user.hourlyRateCents }).cents;
   if (rateCents === null || rateCents < 0) return { error: "La tarifa por hora no es un importe válido." };
 

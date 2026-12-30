@@ -144,3 +144,16 @@ export function matchPayments(rows: BankRow[], invoices: OpenInvoice[]): Proposa
   }
   return out.sort((a, b) => a.row.line - b.row.line);
 }
+
+/** Texto con el que se guarda la referencia de un cobro conciliado (el mismo para analizar y para registrar). */
+export function bankPaymentReference(reference: string): string {
+  return `Conciliación bancaria: ${String(reference ?? "").trim().slice(0, 150) || "sin referencia"}`;
+}
+
+export type ExistingPayment = { invoiceId: number; amountCents: number; paidAt: string; reference: string | null };
+
+/** ¿Ya hay un cobro igual (misma factura, monto, fecha y referencia)? Evita registrar dos veces el mismo depósito al volver a subir el archivo. */
+export function isAlreadyRegistered(existing: ExistingPayment[], p: { invoiceId: number; amountCents: number; date: string; reference: string }): boolean {
+  const ref = bankPaymentReference(p.reference);
+  return existing.some((e) => e.invoiceId === p.invoiceId && e.amountCents === p.amountCents && e.paidAt === p.date && e.reference === ref);
+}

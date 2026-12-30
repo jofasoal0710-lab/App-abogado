@@ -113,6 +113,8 @@ const BASE = H.BASE;
   await waitFor(async () => (await q("select 1 from matter_tags where matter_id=2")).length >= 1, 6000);
   check("la etiqueta con otras mayúsculas reutiliza la misma", (await q("select 1 from tags where lower(name)='lot6 urgente'")).length === 1);
   // documentos
+  // La base limpia de la auditoría no trae documentos: esta prueba crea el suyo si no hay ninguno.
+  if (!(await one("select id from documents limit 1"))) await q("insert into documents (matter_id, name, category, mime_type, size_bytes, storage_key) values (1,'LOT6-ejemplo.pdf','Oficio','application/pdf',10,'lote6-ejemplo-sin-archivo')");
   const doc = await one("select id, matter_id from documents order by id limit 1");
   await ad.goto("/documentos");
   await ad.locator("[data-testid=etiquetas] summary").first().click();

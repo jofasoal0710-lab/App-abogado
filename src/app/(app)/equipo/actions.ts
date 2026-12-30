@@ -10,7 +10,7 @@ import { firstZodError, str, type ActionState } from "@/lib/actions";
 import { countSoleHolderConfidential } from "@/lib/access";
 import { notifyPasswordChanged } from "@/lib/account-mail";
 import { requirePermission } from "@/lib/auth";
-import { parseMoneyToCents } from "@/lib/money";
+import { parseRateToCents } from "@/lib/money";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/passwords";
 import { logSecurityEvent, requestMeta } from "@/lib/security-log";
 import { revokeSessions } from "@/lib/session";
@@ -32,7 +32,7 @@ const baseSchema = z.object({
 
 function parseBase(formData: FormData) {
   const rateRaw = str(formData, "hourlyRate");
-  const rate = rateRaw === "" ? 0 : parseMoneyToCents(rateRaw);
+  const rate = rateRaw === "" ? 0 : parseRateToCents(rateRaw);
   return baseSchema.safeParse({
     name: str(formData, "name"),
     email: str(formData, "email").toLowerCase(),
