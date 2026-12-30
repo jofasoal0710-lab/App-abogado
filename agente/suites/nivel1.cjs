@@ -128,7 +128,11 @@ async function typeLogin(p, em, pw) {
     await t.fill("input[name=code]", used); await t.getByRole("button", { name: "Verificar y entrar" }).click();
     check(`${who}: un código ya usado se rechaza`, await has(t, /Código incorrecto o caducado/));
 
-    const field = t.locator("input[name=code]").first();
+    // Código de recuperación en el teléfono: el campo tiene que admitir letras
+    const rec = t.locator("[data-testid=codigo-recuperacion]");
+    await t.locator("summary", { hasText: "recuperación" }).click({ timeout: 3000 }).catch(() => {});
+    const field = (await rec.count()) ? rec : t.locator("input[name=code]").first();
+    check(`${who}: hay un campo para el código de recuperación que abre teclado con letras`, (await field.getAttribute("inputmode")) !== "numeric", await field.getAttribute("inputmode"));
     await field.fill(codes[0].toLowerCase());
     await field.press("Enter");
     await t.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 }).catch(() => {});
