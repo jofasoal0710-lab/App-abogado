@@ -666,6 +666,24 @@ export function defensesFor(kind: ProcessKind): Defense[] {
       ...material,
     ];
   }
+  if (kind === "familia") {
+    // CPF art. 224 (reformado por la Ley 10558): lista cerrada de excepciones procesales, que incluye cosa juzgada, caducidad, prescripción y transacción.
+    const cpf = (key: string, label: string, hint: string): Defense => ({ key, label, kind: "procesal", ref: "CPF art. 224", hint });
+    return [
+      cpf("falta_competencia", "Falta de competencia", "El despacho no es competente."),
+      cpf("falta_capacidad", "Falta de capacidad o defectuosa representación", "Quien actúa no tiene capacidad o no está bien representado."),
+      cpf("litisconsorcio", "Litisconsorcio pasivo necesario incompleto o indebida constitución de la litis", "Falta demandar a alguien que necesariamente debe ser parte."),
+      cpf("litispendencia", "Litispendencia", "Ya hay otro proceso en curso sobre lo mismo."),
+      cpf("cosa_juzgada", "Cosa juzgada", "Ya hubo sentencia firme sobre lo mismo entre las mismas partes."),
+      cpf("caducidad", "Caducidad", "Venció un plazo de caducidad previsto por la ley sustantiva."),
+      cpf("prescripcion", "Prescripción", "El plazo para reclamar ya transcurrió (indica desde cuándo y la norma)."),
+      cpf("transaccion", "Transacción", "Hubo un acuerdo que resolvió el conflicto."),
+      cpf("indebida_acumulacion", "Indebida acumulación de pretensiones", "Se mezclan pretensiones que no pueden ir juntas."),
+      ...material.filter((d) => !["prescripcion", "transaccion", "cosa_juzgada", "caducidad"].includes(d.key)),
+    ];
+  }
+  // La pensión alimentaria no tiene una lista propia verificada: se ofrecen las defensas sin citar normas de otro código.
+  if (kind === "alimentos") return material.map((d) => ({ ...d, ref: "" }));
   if (kind === "monitorio") {
     // En el monitorio solo caben las excepciones procesales (CPC art. 110.2) y las causales tasadas de oposición (arts. 111.4 y 112.3).
     return [

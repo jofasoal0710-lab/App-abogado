@@ -175,3 +175,12 @@ describe("monitorio: solo las causales de oposición que admite la ley (CPC arts
     expect(defensesFor("ordinario_civil").map((d) => d.key)).toContain("falta_derecho");
   });
 });
+
+describe("familia: excepciones del Código Procesal de Familia, no del civil", () => {
+  it("prescripción, caducidad, transacción y cosa juzgada son procesales (CPF art. 224)", () => {
+    const list = defensesFor("familia");
+    for (const k of ["prescripcion", "caducidad", "transaccion", "cosa_juzgada", "falta_capacidad"]) expect(list.find((d) => d.key === k)).toMatchObject({ kind: "procesal", ref: "CPF art. 224" });
+    expect(new Set(list.map((d) => d.key)).size).toBe(list.length);
+    expect([...list, ...defensesFor("alimentos")].some((d) => /\bCPC\b/.test(d.ref))).toBe(false);
+  });
+});
