@@ -27,7 +27,7 @@ export function MfaConfirm() {
     <form action={action} className="flex flex-wrap items-end gap-3">
       <label className="block text-sm">
         <span className="mb-1 block font-medium text-ink-800">Código</span>
-        <input className="input w-36 text-center font-mono tracking-widest" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required />
+        <input className="input w-36 text-center font-mono tracking-widest" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={12} required />
       </label>
       <button className="btn-primary" disabled={pending}>{pending ? "Comprobando…" : "Activar"}</button>
       {state?.error && <p className="w-full text-sm text-red-700" role="alert">{state.error}</p>}
