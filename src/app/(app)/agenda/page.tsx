@@ -8,11 +8,12 @@ import { events, matters, users } from "@/db/schema";
 import { eventSelect } from "@/lib/agenda-data";
 import { matterAccessSql } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
-import { buildMonthGrid, currentMonth, dayKey, daysUntil, formatTime, monthLabel, monthRange, shiftMonth, todayISO } from "@/lib/dates";
+import { buildMonthGrid, dayKey, daysUntil, formatTime, monthLabel, monthRange, shiftMonth, todayISO } from "@/lib/dates";
 import { holidayName } from "@/lib/cr-holidays";
 import { EXPIRING_KINDS, URGENCY, urgencyOf } from "@/lib/deadlines";
 import { qs } from "@/lib/search";
 import { EventsList } from "./events-list";
+import { monthFrom, weekStartFrom } from "@/lib/team-calendar";
 
 export const metadata: Metadata = { title: "Control de plazos" };
 
@@ -31,7 +32,7 @@ export default async function AgendaPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes ?? "") ? sp.mes! : currentMonth();
+  const month = monthFrom(sp.mes, todayISO());
   const mine = sp.mios === "1";
   const { start, end } = monthRange(month);
   // «Carga de trabajo» enlaza aquí con ?responsable=ID para ver lo de una persona.
@@ -48,12 +49,7 @@ export default async function AgendaPage({
   // Vista semanal: del lunes de la semana pedida (o la actual) al domingo.
   const weekView = sp.vista === "semana";
   const today0 = todayISO();
-  const mondayOf = (iso: string) => {
-    const d = new Date(`${iso}T12:00:00`);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    return todayISO(d);
-  };
-  const weekStart = mondayOf(/^\d{4}-\d{2}-\d{2}$/.test(sp.semana ?? "") ? sp.semana! : today0);
+  const weekStart = weekStartFrom(sp.semana, today0);
   const addDaysIso = (iso: string, n: number) => {
     const d = new Date(`${iso}T12:00:00`);
     d.setDate(d.getDate() + n);

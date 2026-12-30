@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, conflictIds, mondayOf, weekStartFrom } from "../src/lib/team-calendar";
+import { addDays, conflictIds, mondayOf, monthFrom, weekStartFrom } from "../src/lib/team-calendar";
 
 const at = (s: string) => new Date(`${s}:00`);
 
@@ -36,5 +36,15 @@ describe("calendario del equipo", () => {
   it("semana inválida cae en la de hoy", () => {
     expect(weekStartFrom("basura", "2026-12-22")).toBe("2026-12-21");
     expect(weekStartFrom("2026-12-30", "2026-12-22")).toBe("2026-12-28");
+  });
+});
+
+describe("parámetros de fecha de la agenda", () => {
+  it("una semana imposible o fuera de rango cae en la de hoy", () => {
+    for (const p of ["2026-99-99", "9999-12-31", "0000-01-01", "2026-02-31"]) expect(weekStartFrom(p, "2026-12-22"), p).toBe("2026-12-21");
+  });
+  it("un mes fuera de 1900-2100 o mal escrito cae en el de hoy", () => {
+    for (const p of ["9999-12", "0000-01", "2026-13", "x", undefined]) expect(monthFrom(p, "2026-12-22"), String(p)).toBe("2026-12");
+    expect(monthFrom("2027-03", "2026-12-22")).toBe("2027-03");
   });
 });

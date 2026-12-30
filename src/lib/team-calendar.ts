@@ -2,6 +2,8 @@
  * Calendario del equipo: semana lunes–domingo y detección de choques. Un choque es que la misma persona
  * tenga dos citas (audiencia o reunión) que se solapan. Sin hora de fin se supone 1 hora.
  */
+import { isSaneISODate } from "./date-limits";
+
 export const DEFAULT_MINUTES = 60;
 
 export function mondayOf(iso: string): string {
@@ -48,8 +50,12 @@ export function conflictIds(list: CalEvent[]): Set<number> {
   return out;
 }
 
-/** Parámetro `semana`: una fecha válida AAAA-MM-DD (se lleva a su lunes); si no, la semana de hoy. */
+/** Parámetro `semana`: una fecha real AAAA-MM-DD entre 1900 y 2100 (se lleva a su lunes); si no, la semana de hoy. */
 export function weekStartFrom(param: string | undefined, today: string): string {
-  const ok = !!param && /^\d{4}-\d{2}-\d{2}$/.test(param) && !Number.isNaN(new Date(`${param}T12:00:00`).getTime());
-  return mondayOf(ok ? param! : today);
+  return mondayOf(isSaneISODate(param) ? param : today);
+}
+
+/** Parámetro `mes`: AAAA-MM entre 1900 y 2100; si no, el mes de hoy. */
+export function monthFrom(param: string | undefined, today: string): string {
+  return isSaneISODate(`${param}-01`) ? param! : today.slice(0, 7);
 }
