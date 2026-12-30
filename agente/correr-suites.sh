@@ -27,6 +27,8 @@ correr() { # $1 suite  $2 modo  $3 intento
   local base=http://localhost:3100; [ "$2" = "nosmtp" ] && base=http://localhost:3101
   ( cd "$ROOT/agente/suites" && BASE_URL=$base timeout 1200 xvfb-run -a node "$1.cjs" ${2:+$2} ) > "$OUT/$1${2:+-$2}.log" 2>&1
 }
+# Suites del revisor de código (aparte de TODAS, para no chocar con los cambios de esa línea).
+[ $# -eq 0 ] && LISTA="codigo1 $LISTA"
 for item in $LISTA; do
   s=${item%%:*}; m=""; [ "$item" != "$s" ] && m=${item#*:}
   [ -f "$ROOT/agente/suites/$s.cjs" ] || { echo "$item: NO EXISTE" >> "$OUT/resumen.txt"; continue; }
