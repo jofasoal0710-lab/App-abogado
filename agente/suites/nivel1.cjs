@@ -141,7 +141,19 @@ async function typeLogin(p, em, pw) {
     check(`${who}: quedan 7 códigos`, await has(t, /disponibles: 7/));
     await c3.close();
 
-    await forgetStep();
+    // Límite de intentos en el segundo paso: tiene que decir qué pasó
+    const c4 = await H.ctxFor(b); const u = await c4.newPage();
+    await typeLogin(u, em, pw); await u.waitForURL("**/login/verificacion", { timeout: 15000 }).catch(() => {});
+    for (let i = 0; i < 6; i++) {
+      if (!u.url().includes("verificacion")) break;
+      await u.locator("input[name=code]").first().fill("00000" + i);
+      await Promise.all([u.waitForResponse((r) => r.request().method() === "POST", { timeout: 10000 }).catch(() => {}), u.getByRole("button", { name: "Verificar y entrar" }).click()]);
+      await sleep(900);
+    }
+    await sleep(1500);
+    check(`${who}: al bloquear dice que hay demasiados códigos incorrectos`, /Demasiados códigos incorrectos/.test(await body(u)), u.url());
+    await c4.close();
+    await q("delete from login_attempts"); await forgetStep();
 
     // Desactivar exige contraseña y código
     await p.goto("/cuenta");

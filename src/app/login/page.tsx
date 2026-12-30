@@ -19,9 +19,9 @@ export const metadata: Metadata = { title: "Iniciar sesión" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; aviso?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, aviso } = await searchParams;
   // Quien ya tiene sesión no necesita ver el login (y si debe cambiar la contraseña, va a hacerlo).
   const user = await getSessionUser();
   if (user?.mustChangePassword) redirect("/cambiar-contrasena");
@@ -41,6 +41,11 @@ export default async function LoginPage({
           <p className="mt-1 text-sm text-white/80">Acceso al sistema de gestión</p>
         </div>
         <div className="card card-pad shadow-xl shadow-brand-900/30" data-tilt>
+          {aviso === "codigos" && (
+            <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              Demasiados códigos incorrectos. Espera 15 minutos y vuelve a entrar.
+            </p>
+          )}
           <ActionForm action={loginAction} className="space-y-4">
             <input type="hidden" name="next" value={next ?? ""} />
             <Field label="Correo electrónico">

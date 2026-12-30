@@ -116,7 +116,8 @@ export async function verifySecondFactorAction(_prev: ActionState, formData: For
   const key = `mfa|${pending.userId}`;
   if (await isRateLimited(key, MAX_PER_IP_EMAIL)) {
     await clearPendingLogin();
-    return { error: "Demasiados códigos incorrectos. Espera 15 minutos y vuelve a entrar." };
+    // Sin la cookie esta pantalla ya no se puede mostrar: el aviso se da en el inicio de sesión.
+    redirect("/login?aviso=codigos");
   }
   const [user] = await db.select().from(users).where(eq(users.id, pending.userId)).limit(1);
   if (!user || !user.active || !user.mfaEnabledAt) redirect("/login");
