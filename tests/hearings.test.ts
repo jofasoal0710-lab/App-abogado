@@ -18,7 +18,7 @@ describe("audiencias", () => {
 
 describe("iCalendar", () => {
   it("escapa y pliega líneas largas sin romper tildes", () => {
-    expect(icsText("Juzgado; Sala 2, San José\nPiso 3")).toBe("Juzgado\; Sala 2\\, San José\\nPiso 3");
+    expect(icsText("Juzgado; Sala 2, San José\nPiso 3")).toBe("Juzgado\\; Sala 2\\, San José\\nPiso 3");
     const f = foldLine("SUMMARY:" + "ñ".repeat(60));
     expect(f.split("\r\n ").every((l) => Buffer.byteLength(l, "utf8") <= 75)).toBe(true);
     expect(f.replace(/\r\n /g, "")).toBe("SUMMARY:" + "ñ".repeat(60));
