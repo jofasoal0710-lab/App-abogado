@@ -1,4 +1,5 @@
-// Mejoras de uso del agente visual: tablas sin palabras ni montos partidos, primer plazo tras crear el expediente. Uso: node ux.cjs
+// Mejoras de uso del agente visual: tablas sin palabras partidas, primer plazo tras crear el expediente
+// y atajo para crear el cliente desde «Nuevo expediente». Uso: node ux.cjs
 const H = require("./h.cjs");
 const { check } = H;
 // Palabras (o montos) de las celdas que quedan repartidas en dos líneas.
@@ -36,6 +37,7 @@ const partidas = () => {
   check("escritorio /horas: el total no se parte en dos líneas", !h.some((x) => x.includes("₡")), h.join(" | "));
 
   await e.goto("/expedientes/nuevo");
+  check("nuevo expediente: enlace para crear el cliente", (await e.getAttribute("[data-testid=crear-cliente]", "href")) === "/clientes/nuevo");
   const titulo = "Prueba UX primer plazo";
   await e.fill("input[name=title]", titulo);
   await e.selectOption("select[name=clientId]", { index: 1 });

@@ -43,18 +43,29 @@ export function MatterForm({
         <Field label="Título del expediente" className="sm:col-span-2">
           <input className="input" name="title" defaultValue={matter?.title} required />
         </Field>
-        <Field label="Cliente">
-          <select className="input" name="clientId" defaultValue={matter?.clientId ?? defaultClientId ?? ""} required>
-            <option value="" disabled>
-              Selecciona un cliente…
-            </option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
+        <div>
+          <Field label="Cliente">
+            <select className="input" name="clientId" defaultValue={matter?.clientId ?? defaultClientId ?? ""} required>
+              <option value="" disabled>
+                Selecciona un cliente…
               </option>
-            ))}
-          </select>
-        </Field>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {!matter && (
+            <p className="hint">
+              ¿No está en la lista?{" "}
+              <Link href="/clientes/nuevo" className="link" data-testid="crear-cliente">
+                Crea primero el cliente
+              </Link>{" "}
+              y desde su ficha pulsa «Nuevo expediente».
+            </p>
+          )}
+        </div>
         <Field label="Abogado responsable">
           <select className="input" name="responsibleId" defaultValue={matter?.responsibleId ?? defaultResponsibleId ?? ""} disabled={!canChangeResponsible}>
             <option value="">Sin asignar</option>
