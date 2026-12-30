@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { analyzeDemand, answerValues, defensesFor, detectProcess, emptyAnswers, findAmounts, findCitations, findDates, headingOf, observations, parseMoney, sameParty, sanitizeAnswers, splitItems } from "../src/lib/demand-analysis";
+import { analyzeDemand, answerValues, defensesFor, detectProcess, emptyAnswers, findAmounts, findCitations, findDates, headingOf, observations, PROCESSES, parseMoney, sameParty, sanitizeAnswers, splitItems } from "../src/lib/demand-analysis";
 
 const laboral = readFileSync(new URL("./fixtures/demanda-laboral.txt", import.meta.url), "utf8");
 
@@ -152,5 +152,17 @@ Estimo la demanda en ₡12.000.000.`;
   it("la estimación con puntos de miles no se corta y «Testimonial» no cuenta como «Estimo»", () => {
     const a = analyzeDemand(laboral);
     expect(a.estimate?.value).toBe(12000000);
+  });
+});
+
+describe("pensión alimentaria: oposición a la sentencia anticipada, no contestación en 8 días (CPF arts. 269-271)", () => {
+  it("la demanda de pensión tiene su propio proceso, con 5 días", () => {
+    const a = analyzeDemand("JUZGADO DE PENSIONES ALIMENTARIAS DE CARTAGO\nDEMANDA DE PENSIÓN ALIMENTARIA\n\nHECHOS:\n1. Nació nuestro hijo.\n2. El demandado no aporta lo suficiente.");
+    expect(a.process).toBe("alimentos");
+    expect(PROCESSES.alimentos).toMatchObject({ days: 5, ref: "CPF art. 271" });
+    expect(observations(a, { today: "2026-12-30" })[0].text).toMatch(/5 días hábiles para oponerse a la sentencia anticipada/);
+  });
+  it("un divorcio que además pide pensión sigue siendo resolutivo familiar", () => {
+    expect(detectProcess("JUZGADO DE FAMILIA\nDemanda de divorcio. Se pide fijar la pensión alimentaria.").kind).toBe("familia");
   });
 });

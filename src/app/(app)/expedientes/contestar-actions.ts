@@ -133,12 +133,12 @@ export async function addAnswerDeadlineAction(id: number, _prev: ActionState, fo
   if (!ctx) return { error: ACCESS_DENIED };
   const { user, row, matter, analysis } = ctx;
   const notified = String(formData.get("notifiedOn") ?? "");
-  if (!isDeadlineBase(notified)) return { error: "Indica la fecha en que se notificó la demanda (entre 1990 y 2090)." };
+  if (!isDeadlineBase(notified)) return { error: "Indica la fecha de la notificación (entre 1990 y 2090)." };
   const answers = sanitizeAnswers({ ...(row.answers as object), notifiedOn: notified }, analysis);
   const proc = PROCESSES[answers.process ?? analysis.process];
   const due = procedureDeadline({ notified, amount: proc.days, unit: "dias" }).due;
   const startsAt = new Date(`${due}T16:00:00`);
-  const title = `Vence el plazo para contestar la demanda (${proc.ref})`;
+  const title = `Vence el plazo para ${proc.toDo ?? "contestar la demanda"} (${proc.ref})`;
   await db.transaction(async (tx) => {
     await stampSessionActor(tx);
     let eventId = row.eventId;

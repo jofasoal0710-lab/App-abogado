@@ -12,7 +12,7 @@ import { articleNumbersFrom } from "./law-parser";
 
 /* ---------------- Tipos ---------------- */
 
-export type ProcessKind = "ordinario_civil" | "sumario_civil" | "monitorio" | "laboral" | "familia" | "contencioso";
+export type ProcessKind = "ordinario_civil" | "sumario_civil" | "monitorio" | "laboral" | "familia" | "alimentos" | "contencioso";
 
 export type ProcessInfo = {
   label: string;
@@ -22,6 +22,9 @@ export type ProcessInfo = {
   /** Qué exige la contestación y qué pasa si no se responden los hechos. */
   rule: string;
   area: "civil" | "laboral" | "familia" | "administrativo";
+  /** Cuando el plazo no corre desde la demanda: qué resolución se notifica y qué se presenta. */
+  from?: string;
+  toDo?: string;
 };
 
 /** Plazos y reglas de la contestación, citados de los textos de SINALEVI cargados en la app. */
@@ -60,6 +63,15 @@ export const PROCESSES: Record<ProcessKind, ProcessInfo> = {
     ref: "CPF art. 223",
     rule: "Ocho días hábiles para contestar por escrito con los requisitos del art. 221 CPF. Si no se contestan los hechos en la forma debida, se previene corregir en tres días; si no, se tienen por no contestados (CPF art. 223).",
     area: "familia",
+  },
+  alimentos: {
+    label: "Proceso alimentario (pensión)",
+    days: 5,
+    ref: "CPF art. 271",
+    rule: "En la fijación de cuota alimentaria no corre un plazo de ocho días para contestar: el tribunal convoca a una audiencia previa de conciliación (CPF art. 269) y, si no se realiza o no hay acuerdo, dicta sentencia anticipada (art. 270). Hay cinco días para oponerse, refiriéndose a los hechos y las pretensiones y ofreciendo la prueba (art. 271); la oposición no suspende los efectos de la sentencia anticipada. El plazo corre desde la notificación de esa sentencia: revisa qué resolución te notificaron.",
+    area: "familia",
+    from: "la sentencia anticipada",
+    toDo: "oponerse a la sentencia anticipada",
   },
   contencioso: {
     label: "Proceso contencioso-administrativo",
@@ -234,6 +246,8 @@ export function detectProcess(text: string): { kind: ProcessKind; why: string } 
   if ((w = hit(/\bmonitori[oa]\b/))) return { kind: "monitorio", why: w };
   if ((w = hit(/contencioso[\s-]*administrativ\w*|\bcpca\b/))) return { kind: "contencioso", why: w };
   if ((w = hit(/\b(?:proceso|demanda)\s+(?:ordinari[oa]\s+)?laboral\b|\bjuzgado\s+de\s+trabajo\b|\bmateria\s+laboral\b/))) return { kind: "laboral", why: w };
+  // La pensión alimentaria tiene su propio trámite (CPF arts. 267 a 271); en un divorcio o una filiación es solo una pretensión más.
+  if ((w = hit(/\b(?:(?:demanda|proceso|fijacion) (?:de (?:la )?)?(?:cuota (?:de )?)?pension(?:es)? alimentari\w*|juzgado de pensiones|cuota alimentaria)\b/)) && !/\b(?:divorcio|separacion judicial|filiacion|union de hecho|resolutivo familiar|juzgado de familia)\b/.test(head)) return { kind: "alimentos", why: w };
   if ((w = hit(/\b(?:divorcio|separacion judicial|pension(?:es)? alimentari\w*|filiacion|guarda,? crianza|regimen de (?:visitas|interrelacion)|resolutivo familiar|juzgado de familia|union de hecho)\b/))) return { kind: "familia", why: w };
   if ((w = hit(/\b(?:sumari[oa]|desahucio|interdicto|interdictal)\b/))) return { kind: "sumario_civil", why: w };
   // Pistas en todo el texto, más débiles.
@@ -555,7 +569,7 @@ const TOPIC_HINTS: [RegExp, string][] = [
 export function observations(a: DemandAnalysis, ctx: { clientName?: string | null; today: string; missingArticles?: { law: string; articles: string[] }[] }): Observation[] {
   const out: Observation[] = [];
   const p = PROCESSES[a.process];
-  out.push({ level: "info", text: `${p.label}: plazo de ${p.days} días hábiles para contestar.`, ref: p.ref });
+  out.push({ level: "info", text: `${p.label}: plazo de ${p.days} días hábiles para ${p.toDo ? `${p.toDo}, desde que se notifica ${p.from}` : "contestar"}.`, ref: p.ref });
   if (a.procedureLaw && a.process === "familia") {
     out.push({ level: "aviso", text: `La demanda se plantea conforme al ${a.procedureLaw}${a.filedOn ? ` y está fechada el ${a.filedOn.split("-").reverse().join("/")}` : ""}. Comprueba en la resolución que da traslado qué normas aplica el juzgado y el plazo que concede: puede no ser el de ocho días del Código Procesal de Familia.` });
   }
@@ -575,7 +589,7 @@ export function observations(a: DemandAnalysis, ctx: { clientName?: string | nul
     out.push({ level: "aviso", text: `No encontré a tu cliente (${ctx.clientName}) entre los demandados detectados (${a.defendants.join("; ")}). Comprueba la legitimación pasiva: si no es la persona correcta, valora la excepción de falta de legitimación.` });
   }
 
-  if (a.dates.length && a.process !== "familia") {
+  if (a.dates.length && p.area !== "familia") {
     const oldest = a.dates[0];
     const years = (Date.parse(ctx.today) - Date.parse(oldest)) / (365.25 * 86_400_000);
     if (years >= 1) out.push({ level: "aviso", text: `El hecho más antiguo es del ${oldest.split("-").reverse().join("/")} (hace ${Math.floor(years)} año${Math.floor(years) === 1 ? "" : "s"}). Revisa si algún extremo está prescrito (calculadora de prescripción en Herramientas).` });
@@ -587,7 +601,7 @@ export function observations(a: DemandAnalysis, ctx: { clientName?: string | nul
     if (a.estimate.currency === "CRC" && Math.abs(sum - a.estimate.value) > Math.max(1, a.estimate.value * 0.01) && crcClaims.length > 1) {
       out.push({ level: "aviso", text: `La estimación (${a.estimate.text}) no coincide con la suma de los montos pedidos en las pretensiones (₡${sum.toLocaleString("es-CR")}). La contestación debe fijar posición sobre la estimación.`, ref: "CPC art. 37.1" });
     }
-  } else if (!a.estimate && a.process !== "laboral" && a.process !== "familia") {
+  } else if (!a.estimate && a.process !== "laboral" && p.area !== "familia") {
     out.push({ level: "info", text: "No encontré la estimación de la demanda: revisa si la indicó (CPC art. 35.1)." });
   }
 

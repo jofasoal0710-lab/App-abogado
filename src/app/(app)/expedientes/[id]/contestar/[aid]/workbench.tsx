@@ -273,7 +273,7 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
             <span className="hint block">Detectado por: «{analysis.processWhy}». Cámbialo si no es correcto.</span>
           </label>
           <label className="block">
-            <span className="label">Fecha de notificación de la demanda</span>
+            <span className="label">Fecha de notificación de {proc.from ?? "la demanda"}</span>
             <input className="input" type="date" value={ans.notifiedOn} max={today} onChange={(e) => update((a) => ({ ...a, notifiedOn: e.target.value }))} />
           </label>
           <div className="rounded-lg bg-ink-50 p-3 text-sm">
