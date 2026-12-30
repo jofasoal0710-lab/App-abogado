@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 const TABS = [
   { href: "/hoy", label: "Hoy" },
@@ -18,9 +19,16 @@ const TABS = [
 export function MyDayTabs({ openTasks, tasksOverdue }: { openTasks: number; tasksOverdue: boolean }) {
   const pathname = usePathname();
   const current = TABS.find((t) => pathname === t.href || pathname.startsWith(`${t.href}/`));
+  const navRef = useRef<HTMLElement>(null);
+  // En el teléfono la fila se desplaza de lado: deja a la vista la pestaña actual (antes «Horas» salía cortada).
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && active) nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
+  }, [pathname]);
   if (!current) return null;
   return (
-    <nav aria-label="Mi día" className="no-print mb-4 flex gap-1 overflow-x-auto rounded-xl border border-ink-200 bg-surface p-1" data-testid="mi-dia-tabs">
+    <nav ref={navRef} aria-label="Mi día" className="no-print mb-4 flex gap-1 overflow-x-auto rounded-xl border border-ink-200 bg-surface p-1" data-testid="mi-dia-tabs">
       {TABS.map((t) => {
         const active = t.href === current.href;
         return (

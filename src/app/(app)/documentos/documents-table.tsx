@@ -37,7 +37,11 @@ export function DocumentsTable({
   /** Etiquetas existentes: si se pasan, cada documento muestra su barra de etiquetas. */
   tagOptions?: TagRow[];
 }) {
-  if (rows.length === 0) return <EmptyState title="Sin documentos" />;
+  if (rows.length === 0) return (
+      <EmptyState title="Sin documentos">
+        Sube el primero con «Subir documento», o desde la pestaña Documentos de un expediente. Si buscabas uno, prueba con otra palabra.
+      </EmptyState>
+    );
   return (
     <div tabIndex={0} className="overflow-x-auto">
       <table className="table">

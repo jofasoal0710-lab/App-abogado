@@ -35,7 +35,11 @@ export function TimeEntriesTable({
   /** A dónde volver tras corregir una entrada. */
   returnTo?: string;
 }) {
-  if (rows.length === 0) return <EmptyState title="Sin horas registradas" />;
+  if (rows.length === 0) return (
+      <EmptyState title="Sin horas registradas">
+        Registra la primera arriba, o pulsa «Iniciar cronómetro» dentro de un expediente y se anota sola al detenerlo.
+      </EmptyState>
+    );
   const totalMinutes = rows.reduce((s, r) => s + r.minutes, 0);
   const totalCents = rows.filter((r) => r.billable).reduce((s, r) => s + timeAmountCents(r.minutes, r.rateCents), 0);
   const editable = (r: TimeRow) => r.invoiceId === null && (can(user, "horas.borrar_todas") || r.userId === user.id);
@@ -100,10 +104,10 @@ export function TimeEntriesTable({
                 <td className="whitespace-nowrap text-right tabular-nums">
                   {r.billable ? formatMoney(timeAmountCents(r.minutes, r.rateCents)) : "—"}
                 </td>
-                <td>
+                <td className="w-px whitespace-nowrap">
                   {canDelete && (
                     <span className="flex items-center gap-1">
-                      <Link href={`/horas/${r.id}/editar?volver=${encodeURIComponent(returnTo)}`} className="btn-ghost btn-sm">
+                      <Link href={`/horas/${r.id}/editar?volver=${encodeURIComponent(returnTo)}`} className="btn-ghost btn-sm whitespace-nowrap">
                         Corregir
                       </Link>
                       <MoreMenu label="Más acciones de esta entrada">

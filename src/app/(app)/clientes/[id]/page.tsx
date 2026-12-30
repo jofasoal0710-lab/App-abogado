@@ -159,7 +159,7 @@ export default async function ClientPage({
           <section tabIndex={0} className="card overflow-x-auto">
             <h2 className="border-b border-ink-100 px-5 py-3 font-serif text-lg font-semibold">Expedientes</h2>
             {clientMatters.length === 0 ? (
-              <EmptyState title="Sin expedientes" />
+              <EmptyState title="Sin expedientes">Con «Nuevo expediente» arriba se abre uno ya asignado a este cliente.</EmptyState>
             ) : (
               <table className="table">
                 <tbody>

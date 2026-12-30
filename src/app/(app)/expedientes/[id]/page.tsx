@@ -483,7 +483,9 @@ async function NotesTab({ matterId, userId, canDeleteAll, people }: { matterId: 
       </ActionForm>
       <div className="card">
         {notes.length === 0 ? (
-          <EmptyState title="Sin notas" />
+          (
+            <EmptyState title="Sin notas">Anota aquí lo que pasó en una llamada o reunión; queda con fecha y autor, y puedes mencionar a un compañero con @.</EmptyState>
+          )
         ) : (
           <ul className="divide-y divide-ink-100">
             {notes.map((n) => (

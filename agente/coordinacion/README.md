@@ -1,13 +1,14 @@
-# Coordinación entre los cuatro agentes
+# Coordinación entre los cinco agentes
 
-Los cuatro agentes comparten la rama `agente/auditoria` y corren de noche, uno después de otro (nunca a la vez):
+Los cinco agentes comparten la rama `agente/auditoria` y corren de noche, uno después de otro (nunca a la vez):
 
 | Hora (Costa Rica) | Agente | Instrucciones | Qué mira |
 |---|---|---|---|
 | 23:23 | **Visual** (mejoras de diseño y de uso) | `INSTRUCCIONES-UX.md` | Cómo se ve y cuántos pasos cuesta cada tarea |
 | 00:35 | **Probador funcional** | `INSTRUCCIONES-FUNCIONAL.md` | Cada función, de lo básico a lo complejo, con los tres roles |
 | 01:47 | **Auditor** | `INSTRUCCIONES.md` | Errores, seguridad, cálculos y regresiones |
-| 03:00 | **Revisor de código** | `INSTRUCCIONES-CODIGO.md` | Calidad, rendimiento, pruebas y mantenibilidad |
+| 03:03 | **Revisor de código** | `INSTRUCCIONES-CODIGO.md` | Calidad, rendimiento, pruebas y mantenibilidad |
+| 04:21 | **Especialista en derecho** | `INSTRUCCIONES-LEGAL.md` | Normativa, redacción de documentos, análisis de demandas, plazos y cálculos jurídicos |
 
 Cada vuelta empieza leyendo lo que dejaron los otros tres; el siguiente día el ciclo se repite con lo decidido.
 No se hablan directamente: se leen y escriben estos archivos.
