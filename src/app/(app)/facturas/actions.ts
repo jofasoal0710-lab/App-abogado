@@ -1,5 +1,6 @@
 "use server";
 
+import { isSaneISODate } from "@/lib/date-limits";
 import { and, desc, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,7 +21,7 @@ import { INVOICE_PREFIX, RECTIFICATION_PREFIX, canRectify, exceedsOriginal, nega
 import { formatNumber, nextSequence } from "@/lib/numbering";
 import { can } from "@/lib/permissions";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida");
+const isoDate = z.string().refine((d) => isSaneISODate(d), "La fecha no es válida");
 const headerSchema = z
   .object({
     issueDate: isoDate,

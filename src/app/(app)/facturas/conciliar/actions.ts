@@ -1,5 +1,6 @@
 "use server";
 
+import { isSaneISODate } from "@/lib/date-limits";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -57,7 +58,7 @@ export async function registerBankPaymentsAction(items: RegisterItem[]): Promise
   for (const it of list) {
     const id = Number(it?.invoiceId);
     const cents = Number(it?.amountCents);
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(it?.date)) && String(it.date) <= today ? String(it.date) : today;
+    const date = isSaneISODate(it?.date) && it.date <= today ? it.date : today;
     const fail = (error: string) => void result.failed.push({ invoiceId: id, error });
     if (!Number.isInteger(id) || !Number.isInteger(cents) || cents <= 0) { fail("Datos no válidos."); continue; }
     if (seen.has(id)) { fail("Esa factura ya se incluyó en esta conciliación."); continue; }

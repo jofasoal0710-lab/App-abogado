@@ -316,7 +316,7 @@ export async function saveCaseDataAction(matterId: number, _prev: ActionState, f
   if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
   const date = (k: string) => {
     const v = str(formData, k);
-    return v === "" ? null : /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined;
+    return v === "" ? null : isSaneISODate(v) ? v : undefined;
   };
   const money = (k: string) => {
     const v = str(formData, k);

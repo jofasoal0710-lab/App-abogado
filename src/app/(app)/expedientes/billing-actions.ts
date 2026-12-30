@@ -1,5 +1,6 @@
 "use server";
 
+import { isSaneISODate } from "@/lib/date-limits";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -43,7 +44,7 @@ const expenseSchema = z.object({
   kind: z.enum(["timbre", "registro", "gasto", "viaticos"]),
   description: z.string().min(2, "Describe el gasto").max(300),
   amountCents: z.number().int().positive("El importe debe ser mayor que cero"),
-  spentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida"),
+  spentOn: z.string().refine((d) => isSaneISODate(d), "La fecha no es válida"),
 });
 
 /** Registra un gasto, timbre o derecho de registro (se cobra aparte de los honorarios). */

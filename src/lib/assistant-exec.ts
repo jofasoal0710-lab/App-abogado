@@ -1,4 +1,5 @@
 import "server-only";
+import { isSaneISODate } from "@/lib/date-limits";
 import { closingBlockersFor } from "./matter-closing-guard";
 import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -387,7 +388,7 @@ async function myHours(user: CurrentUser, period: "hoy" | "semana" | "mes"): Pro
 /* ---------------- Ejecutar (tras la confirmación) ---------------- */
 
 const id = z.coerce.number().int().positive();
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida.");
+const isoDate = z.string().refine((d) => isSaneISODate(d), "La fecha no es válida.");
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora no es válida.");
 const ExecSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("evento"), kind: z.enum(["tarea", "plazo", "audiencia", "reunion"]), title: z.string().trim().min(3, "Escribe el título (mínimo 3 caracteres).").max(250), date: isoDate, time: hhmm, matterId: z.union([z.literal(""), id]), assignedId: id, priority: z.enum(["baja", "normal", "alta", "urgente"]) }),

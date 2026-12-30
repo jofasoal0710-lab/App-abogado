@@ -1,5 +1,6 @@
 "use server";
 
+import { isSaneISODate } from "@/lib/date-limits";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -22,7 +23,7 @@ const refresh = (matterId: number, invoiceId?: number) => {
   if (invoiceId) revalidatePath(`/facturas/${invoiceId}`);
 };
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha no es válida");
+const isoDate = z.string().refine((d) => isSaneISODate(d), "La fecha no es válida");
 const METHODS = ["transferencia", "tarjeta", "efectivo", "cheque", "otro"] as const;
 const movementSchema = z.object({
   amountCents: z.number({ error: "El importe no es válido" }).int().positive("El importe debe ser mayor que cero"),
