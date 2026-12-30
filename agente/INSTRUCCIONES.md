@@ -34,7 +34,7 @@ confirmados y proponer mejoras**, dejando todo en una rama aparte para que una p
    y `git merge --no-edit origin/ccr-5f143f7a-if1jv4` (la base puede haber avanzado); si no existe, créala desde
    `origin/ccr-5f143f7a-if1jv4`. Si el *merge* trae conflictos que no sabes resolver con seguridad, aborta y anótalo.
    Si cambió el código, vuelve a correr `preparar.sh`.
-3b. **Revisar la pizarra del agente de mejoras** (`agente/coordinacion/PIZARRA.md`, protocolo en `coordinacion/README.md`):
+3b. **Revisar la pizarra de los otros tres agentes (visual, probador funcional y revisor de código)** (`agente/coordinacion/PIZARRA.md`, protocolo en `coordinacion/README.md`):
     opina sobre cada propuesta en estado `revisión` desde el **riesgo** (datos, permisos, cálculos, pruebas, accesibilidad):
     «de acuerdo», «de acuerdo con cambios: …» o «reparos: …», siempre con razones. Anota lo decidido en `DECISIONES.md`.
     Tus propias mejoras lógicas también las propones ahí, para que el otro agente opine desde el punto de vista de quien usa la app.

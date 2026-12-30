@@ -6,7 +6,9 @@ Carpeta con todo lo que usa el agente que revisa la app cada día. Los datos son
 |---|---|
 | `INSTRUCCIONES.md` | Lo que el agente debe hacer en cada vuelta y las reglas que no puede romper |
 | `ESTADO.md` | Su memoria: rotación de áreas, hallazgos abiertos, suites intermitentes |
-| `INSTRUCCIONES-UX.md` / `ESTADO-UX.md` | El agente de mejoras (visual y lógica) y su memoria |
+| `INSTRUCCIONES-UX.md` / `ESTADO-UX.md` | El agente visual (diseño y uso) y su memoria |
+| `INSTRUCCIONES-FUNCIONAL.md` / `ESTADO-PROBADOR.md` / `CATALOGO-FUNCIONES.md` | El agente probador funcional, su memoria y el catálogo de todas las funciones |
+| `INSTRUCCIONES-CODIGO.md` / `ESTADO-CODIGO.md` | El agente revisor de código y su memoria |
 | `coordinacion/` | Pizarra y decisiones compartidas entre los dos agentes |
 | `informes/` | Un informe por vuelta (`AAAA-MM-DD.md`) |
 | `preparar.sh` | Deja listo el entorno: base `abogado_agente` limpia con datos de demostración, app compilada, servidores en 3100 (con correo de prueba) y 3101 (sin correo) |
