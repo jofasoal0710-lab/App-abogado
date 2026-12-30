@@ -847,11 +847,20 @@ async function WritingsTab({ matterId, justCreated }: { matterId: number; justCr
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-4">
           <div>
             <p className="font-medium text-brand-900">Expediente creado.</p>
-            <p className="text-sm text-brand-800">¿Generas ahora su primer escrito? Los datos del cliente y del expediente se rellenan solos.</p>
+            <p className="text-sm text-brand-800">Anota su primer plazo para que no se pase, o genera un escrito: los datos del cliente y del expediente se rellenan solos.</p>
           </div>
-          <Link href={`/formularios?expediente=${matterId}`} className="btn-primary">
-            Generar escrito
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/agenda/nuevo?expediente=${matterId}&returnTo=${encodeURIComponent(`/expedientes/${matterId}?tab=agenda`)}`}
+              className="btn-primary"
+              data-testid="primer-plazo"
+            >
+              Añadir el primer plazo
+            </Link>
+            <Link href={`/formularios?expediente=${matterId}`} className="btn-secondary">
+              Generar escrito
+            </Link>
+          </div>
         </div>
       )}
       <section className="card">
