@@ -75,6 +75,11 @@ San José, 5 de mayo de 2026.`,
   body = await p.locator("body").innerText();
   check("con un escrito sin estructura, la pantalla lo dice y no inventa hechos", /\/contestar\/\d+/.test(u3) && (await p.locator("[id^=hecho-]").count()) <= 1 && /No encontr[eé]|revis|no se (reconoci|encontr)|sin (hechos|estructura)/i.test(body), `${u3} · ${await p.locator("[id^=hecho-]").count()} hechos · ${body.replace(/\s+/g, " ").slice(100, 400)}`);
 
+  console.log("-- pensión alimentaria");
+  await analizar("JUZGADO DE PENSIONES ALIMENTARIAS DE CARTAGO\nDEMANDA DE PENSIÓN ALIMENTARIA\nHECHOS\n1. Nació nuestro hijo el 5 de enero de 2019.\n2. El demandado no aporta lo suficiente para los gastos de alimentación, vestido, escuela y salud del menor desde enero de 2025.\nPRETENSIONES\n1. Que se fije una pensión alimentaria de ₡250.000 mensuales, más aguinaldo y salario escolar.\nPRUEBA\nCertificación de nacimiento del menor.");
+  body = await p.locator("body").innerText();
+  check("pensión alimentaria: 5 días desde la sentencia anticipada (CPF art. 271)", /CPF art\. 271/.test(body) && /notificaci[oó]n de la sentencia anticipada/i.test(body) && !/CPF art\. 223/.test(body));
+
   check("sin errores de JavaScript", errs.length === 0, errs.slice(0, 3).join(" | "));
   await b.close(); H.finish();
 })().catch((e) => { console.error(e); process.exit(1); });
