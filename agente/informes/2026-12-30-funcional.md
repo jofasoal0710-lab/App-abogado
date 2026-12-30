@@ -36,3 +36,7 @@ segundo factor desde Equipo, buscador (con `%`, `_`, `\`, `%00`, textos largos),
 ## Lo que NO se probó
 Teléfonos reales, Safari, apps de autenticación reales (los códigos se calcularon en la prueba), Turnstile real,
 correo real. Pantalla por pantalla del panel y «Mi día» se cubrió con las suites existentes, no a mano.
+
+## Entrega
+El `push` a `agente/auditoria` dio 403 (el repositorio no está autorizado para escribir en la sesión). Los commits van en
+el artifact privado «Parche del agente probador»; se aplican con `git am parche.patch` sobre `c7a9d0d`.
