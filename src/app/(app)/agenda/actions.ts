@@ -1,14 +1,14 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, gte, isNotNull, lt, ne } from "drizzle-orm";
+import { and, eq, gt, gte, lt, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { events, timeEntries } from "@/db/schema";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
-import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter, getAccessibleMatter } from "@/lib/access";
+import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter, getAccessibleMatter, matterAccessSql } from "@/lib/access";
 import { postponeTarget } from "@/lib/deadlines";
 import { todayISO } from "@/lib/dates";
 import { eventKindLabels } from "@/lib/labels";
@@ -187,7 +187,7 @@ export async function updateEventAction(
       const { startsAt: _s, endsAt: _e, ...shared } = parsed.data;
       void _s; void _e;
       await tx.update(events).set({ ...shared, priority: taskPriorityFrom(formData) })
-        .where(and(eq(events.seriesId, before.seriesId), gt(events.startsAt, before.startsAt), eq(events.completed, false)));
+        .where(and(eq(events.seriesId, before.seriesId), gt(events.startsAt, before.startsAt), eq(events.completed, false), matterAccessSql(user, events.matterId, { orNone: true })));
     }
   });
   if (parsed.data.assignedId && parsed.data.assignedId !== before?.assignedId && parsed.data.assignedId !== user.id) await notifyTaskAssigned(id, user);
@@ -216,11 +216,12 @@ export async function deleteEventAction(id: number) {
 export async function deleteSeriesFromAction(id: number) {
   const user = await requireUser();
   if (!(await canAccessEvent(user, id))) return;
+  // Las fechas de la serie que se movieron a un expediente que no ves no se tocan (ni al editar ni al borrar).
   const [ev] = await db.select({ seriesId: events.seriesId, startsAt: events.startsAt, matterId: events.matterId }).from(events).where(eq(events.id, id)).limit(1);
   if (!ev) return;
   if (!ev.seriesId) { await deleteEventAction(id); return; }
   await asActor(user.id, (tx) =>
-    tx.delete(events).where(and(eq(events.seriesId, ev.seriesId!), gte(events.startsAt, ev.startsAt), eq(events.completed, false), isNotNull(events.seriesId))),
+    tx.delete(events).where(and(eq(events.seriesId, ev.seriesId!), gte(events.startsAt, ev.startsAt), eq(events.completed, false), matterAccessSql(user, events.matterId, { orNone: true }))),
   );
   revalidateAgenda(ev.matterId);
 }
