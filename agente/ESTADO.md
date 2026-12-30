@@ -29,6 +29,16 @@
 |---|---|---|
 | (preparación) | Un `%00` (carácter nulo) en la dirección o en un formulario daba error 500 en clientes y documentos | ver historial |
 
+## Línea base de la batería (preparación, base limpia `abogado_agente`)
+Pasan: lote5 (intermitente), lote8, lote9, lote10, lote10b, lote11 (smtp y nosmtp), lote12 (smtp y nosmtp), lote13-dark, portal-resumen, smoke, video2–video6, video8–video14.
+**Por triar en la primera vuelta** (fallan con la base limpia; la causa más probable es que la prueba suponga datos o variables que el entorno limpio no trae, pero hay que confirmarlo y no darlo por hecho):
+- `lote6`: «la tarifa del expediente gana a la del cliente» (devuelve 15000/150,00) y «con OCR activado una foto se lee» (`no_legible`; esta suite necesita el servidor con OCR activado y `OCR_PNG`).
+- `lote7`: «Hoy muestra la audiencia, el plazo y lo atrasado» y «lo atrasado va aparte, arriba» (necesita OCR/`START_CMD` y datos de fechas relativas).
+- `lote13`: «sin plazos vencidos aparece la línea tranquila» (depende de si la base trae plazos vencidos).
+- `mejoras4`: «el aviso desaparece tras deshacer» (posible intermitencia).
+- `video7`: 61/61 comprobaciones correctas pero termina con `TimeoutError` al cerrar (limpieza de la prueba).
+Ya corregidas en la preparación: suites con rutas que no existen (smoke), identificadores de usuario fijos (video11), certificado del servicio de empuje de prueba y Chromium del sistema.
+
 ## Suites intermitentes conocidas
 - `video7` y `video11` fallaron alguna vez y pasan al repetir (el ejecutor las repite solo).
 - `lote5` (arrastrar una tarjeta del tablero) y `video6` (contraste durante una animación) fallan de forma ocasional.

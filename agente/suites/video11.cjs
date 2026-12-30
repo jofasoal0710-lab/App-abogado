@@ -215,7 +215,7 @@ const attr = (p, sel, a) => p.locator(sel).first().getAttribute(a).catch(() => n
   await host.click("[data-testid=registrar-horas]");
   check("se registran las horas", await host.locator("[data-testid=horas-registradas]").waitFor({ timeout: 10000 }).then(() => true).catch(() => false));
   const te = await one("select * from time_entries where matter_id=2 and description like 'Cita en video%' order by id desc limit 1");
-  check("   quedan 40 minutos, facturables, a nombre de Lucía y con una tarifa", te && te.minutes === 40 && te.billable === true && te.user_id === 3 && te.rate_cents > 0, JSON.stringify(te));
+  check("   quedan 40 minutos, facturables, a nombre de Lucía y con una tarifa", te && te.minutes === 40 && te.billable === true && te.user_id === (await one("select id from users where email = $1", ["lucia@bufete.local"])).id && te.rate_cents > 0, JSON.stringify(te));
   check("   la cita guarda cuál fue la entrada de horas", (await one("select time_entry_id t from video_rooms where id=$1", [room.id])).t === te.id);
   check("   hay una sola entrada de horas para la cita (sin duplicar)", (await q("select count(*)::int c from time_entries where matter_id=2 and description like 'Cita en video%'"))[0].c === 1);
   await axeOf(host, "pantalla de cierre de la cita");

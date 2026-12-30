@@ -7,8 +7,10 @@ set -a; . "$W/env.sh"; set +a
 export APP_URL=http://localhost:$PORT
 export MAINTENANCE_INTERVAL_MINUTES=0
 if [ "$MODE" = "smtp" ]; then
-  export SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_REQUIRE_TLS=false MAIL_FROM=despacho@ejemplo.test NODE_EXTRA_CA_CERTS="$W/push-fake/c.pem"
+  export SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_REQUIRE_TLS=false MAIL_FROM=despacho@ejemplo.test
 fi
+# El «servicio de empuje» de prueba usa un certificado propio: ambos servidores deben confiar en él.
+export NODE_EXTRA_CA_CERTS="$W/push-fake/c.pem"
 fuser -k "$PORT/tcp" >/dev/null 2>&1; sleep 1
 cd "$ROOT"
 nohup npx next start -p "$PORT" > "$W/logs/server-$PORT.log" 2>&1 &

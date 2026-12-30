@@ -21,7 +21,7 @@ async function addDoc(matterId, name, category, data) {
   const pdfId = await addDoc(1, "REC-oficio.pdf", "Oficio", fs.readFileSync(`${S}/ocr/escaneado2.pdf`));
   await addDoc(1, "REC-foto.png", "Prueba", fs.readFileSync(`${S}/ocr/foto.png`));
 
-  const hostB = await chromium.launch({ headless: false, args: ["--use-fake-device-for-media-stream", "--auto-accept-this-tab-capture", "--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required", "--no-sandbox"] });
+  const hostB = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), headless: false, args: ["--use-fake-device-for-media-stream", "--auto-accept-this-tab-capture", "--disable-features=WebRtcHideLocalIpsWithMdns", "--autoplay-policy=no-user-gesture-required", "--no-sandbox"] });
   const guestB = await H.launch();
   const hostCtx = await hostB.newContext({ baseURL: BASE, permissions: ["camera", "microphone"], viewport: { width: 1280, height: 900 } });
   const guestCtx = await H.ctxFor(guestB);

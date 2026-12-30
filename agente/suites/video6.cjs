@@ -12,7 +12,7 @@ const axeOf = async (page, label) => {
   const other = await one("select id from documents where category <> 'Cita en video' order by id limit 1");
   await q("delete from video_shares");
   await q("delete from login_attempts where key like 'rec%'");
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const host = await ctxFor(browser);
   const hp = await login(host, "lucia@bufete.local", "demo-bufete-2026");
   await hp.goto(`/documentos/${doc.id}`);

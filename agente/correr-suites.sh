@@ -9,7 +9,15 @@ export NODE_PATH="$(npm root -g 2>/dev/null):$ROOT/node_modules"
 export CHROMIUM_PATH=${CHROMIUM_PATH:-$([ -x /opt/pw-browsers/chromium ] && echo /opt/pw-browsers/chromium)}
 export START_CMD="bash $ROOT/agente/servidor.sh 3100 smtp"
 export DATABASE_URL
-OUT="$W/out"; mkdir -p "$OUT"; : > "$OUT/resumen.txt"
+OUT="$W/out"; mkdir -p "$OUT"
+# ANADIR=1 conserva el resumen anterior (para continuar una batería interrumpida).
+[ -n "${ANADIR:-}" ] || : > "$OUT/resumen.txt"
+asegurar_pg() { pg_isready -q || { service postgresql start >/dev/null 2>&1; for i in $(seq 1 20); do pg_isready -q && break; sleep 1; done; }; }
+asegurar_pg
+pgrep -f smtp-sink.cjs >/dev/null || (nohup node "$ROOT/agente/suites/smtp-sink.cjs" 2525 "$W/sink-mail" > "$W/logs/sink.log" 2>&1 &)
+pgrep -f fake-push.cjs >/dev/null || (nohup node "$ROOT/agente/suites/fake-push.cjs" 8443 > "$W/logs/push.log" 2>&1 &)
+curl -s -o /dev/null http://localhost:3100/login || bash "$ROOT/agente/servidor.sh" 3100 smtp >/dev/null
+curl -s -o /dev/null http://localhost:3101/login || bash "$ROOT/agente/servidor.sh" 3101 nosmtp >/dev/null
 
 # nombre:modo (smtp = servidor 3100; nosmtp = servidor 3101). Las de «lote7» reinician el servidor, por eso va al final.
 TODAS="lote5 lote6 lote8 lote9 lote10 lote10b lote11:smtp lote11:nosmtp lote12:smtp lote12:nosmtp lote13 lote13-dark mejoras4 smoke portal-resumen video2 video3 video4 video5 video6 video7 video8 video9 video10 video11 video12 video13 video14 lote7"
@@ -33,7 +41,10 @@ for item in $LISTA; do
   else
     echo "$item: OK $tot" >> "$OUT/resumen.txt"
   fi
-  # Si una suite dejó el servidor caído (p. ej. lote7), se vuelve a levantar.
+  asegurar_pg
+  # Si una suite dejó caído un servidor o un servicio de apoyo (p. ej. lote7), se vuelve a levantar.
+  pgrep -f smtp-sink.cjs >/dev/null || (nohup node "$ROOT/agente/suites/smtp-sink.cjs" 2525 "$W/sink-mail" > "$W/logs/sink.log" 2>&1 &)
+  pgrep -f fake-push.cjs >/dev/null || (nohup node "$ROOT/agente/suites/fake-push.cjs" 8443 > "$W/logs/push.log" 2>&1 &)
   curl -s -o /dev/null http://localhost:3100/login || bash "$ROOT/agente/servidor.sh" 3100 smtp >/dev/null
   curl -s -o /dev/null http://localhost:3101/login || bash "$ROOT/agente/servidor.sh" 3101 nosmtp >/dev/null
 done

@@ -53,7 +53,7 @@ cp -f "$ROOT/agente/fixtures/firma-ejemplo.png" "$W/firma-ejemplo.png"
 printf 'MZ\x90\x00 ejecutable de mentira para probar que se rechaza' > "$W/mej4files/malo.exe"
 # Certificado propio para el «servicio de empuje» falso
 if [ ! -f "$W/push-fake/c.pem" ]; then
-  openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/push-fake/k.pem" -out "$W/push-fake/c.pem" -days 30 -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" >/dev/null 2>&1
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/push-fake/k.pem" -out "$W/push-fake/c.pem" -days 30 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
 fi
 # shellcheck disable=SC1091
 set -a; . "$W/env.sh"; set +a
