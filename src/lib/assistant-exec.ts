@@ -8,7 +8,8 @@ import { db } from "@/db";
 import { pickHourlyRate } from "@/lib/rates";
 import { clientRateOf } from "@/lib/rates-db";
 import { clients, events, matterNotes, matters, runningTimers, timeEntries, users } from "@/db/schema";
-import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter, getAccessibleMatter, matterAccessSql } from "./access";
+import { canUserIdAccessMatter, matterAccessSql } from "./access";
+import { canActOnEvent, canWriteMatterOrNone, getWritableMatter } from "./matter-write";
 import type { CurrentUser } from "./auth";
 import { describeDate, describeMinutes, STATUS_LABELS, type MatterRef, type ParsedCommand } from "./assistant-commands";
 import { stampSessionActor } from "./data-audit";
@@ -405,11 +406,11 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
   const parsed = ExecSchema.safeParse(raw);
   if (!parsed.success) return { text: `No se pudo hacer: ${parsed.error.issues[0]?.message ?? "datos no válidos"}` };
   const c = parsed.data;
-  const DENIED = { text: "No tienes acceso a ese expediente." };
+  const DENIED = { text: "No puedes modificar ese expediente: es de otra persona y solo puedes verlo. Pide acceso desde su ficha." };
   switch (c.type) {
     case "evento": {
       const matterId = c.matterId === "" ? null : c.matterId;
-      if (!(await canAccessMatterOrNone(user, matterId))) return DENIED;
+      if (!(await canWriteMatterOrNone(user, matterId))) return DENIED;
       const [who] = await db.select({ id: users.id, name: users.name, active: users.active }).from(users).where(eq(users.id, c.assignedId));
       if (!who?.active) return { text: "La persona asignada no está activa en el equipo." };
       if (matterId && who.id !== user.id && !(await canUserIdAccessMatter(who.id, matterId))) return { text: `${who.name} no tiene acceso a ese expediente: asígnala a otra persona o dale acceso primero.` };
@@ -434,7 +435,7 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       const minutes = parseDurationToMinutes(c.duration);
       if (minutes === null || minutes <= 0 || minutes > 24 * 60) return { text: "La duración no es válida (por ejemplo 1:30, 2h o 90m)." };
       if (c.date > todayISO()) return { text: "No se pueden registrar horas en una fecha futura." };
-      const matter = await getAccessibleMatter(user, c.matterId);
+      const matter = await getWritableMatter(user, c.matterId);
       if (!matter) return DENIED;
       const rateCents = pickHourlyRate({ matterBillingType: matter.billingType, matterRateCents: matter.hourlyRateCents, clientRateCents: await clientRateOf(matter.clientId), userRateCents: user.hourlyRateCents }).cents;
       await db.insert(timeEntries).values({ matterId: matter.id, userId: user.id, workedOn: c.date, minutes, description: c.description, rateCents, billable: c.billable === "on" });
@@ -448,14 +449,14 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       };
     }
     case "nota": {
-      const matter = await getAccessibleMatter(user, c.matterId);
+      const matter = await getWritableMatter(user, c.matterId);
       if (!matter) return DENIED;
       await db.insert(matterNotes).values({ matterId: matter.id, authorId: user.id, body: c.body });
       revalidatePath(`/expedientes/${matter.id}`);
       return { text: `✓ Nota añadida a ${matter.number}.`, items: [{ label: `Abrir ${matter.number}`, href: `/expedientes/${matter.id}` }], context: { matterId: matter.id, matterNumber: matter.number } };
     }
     case "estado": {
-      const matter = await getAccessibleMatter(user, c.matterId);
+      const matter = await getWritableMatter(user, c.matterId);
       if (!matter) return DENIED;
       const closing = c.status === "cerrado" || c.status === "archivado";
       if (closing) {
@@ -478,7 +479,7 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       return { text: `✓ ${matter.number} ahora está «${STATUS_LABELS[c.status]}».`, items: [{ label: `Abrir ${matter.number}`, href: `/expedientes/${matter.id}` }], context: { matterId: matter.id, matterNumber: matter.number } };
     }
     case "reprogramar": {
-      if (!(await canAccessEvent(user, c.eventId))) return { text: "No tienes acceso a esa tarea." };
+      if (!(await canActOnEvent(user, c.eventId))) return { text: "No tienes acceso a esa tarea." };
       const [cur] = await db.select({ title: events.title, matterId: events.matterId, kind: events.kind, assignedId: events.assignedId, createdById: events.createdById, completed: events.completed }).from(events).where(eq(events.id, c.eventId));
       if (!cur) return { text: "Ese evento ya no existe." };
       if (cur.completed) return { text: "Ese evento ya está hecho: no se reprograma." };
@@ -492,7 +493,7 @@ export async function executeCommand(user: CurrentUser, raw: unknown): Promise<E
       return { text: `✓ «${cur.title}» pasó al ${describeDate(c.date)} a las ${c.time}.`, items: [{ label: "Ver el Control de plazos", href: "/agenda" }], suggestions: ["¿Qué plazos tengo esta semana?"] };
     }
     case "completar": {
-      if (!(await canAccessEvent(user, c.eventId))) return { text: "No tienes acceso a esa tarea." };
+      if (!(await canActOnEvent(user, c.eventId))) return { text: "No tienes acceso a esa tarea." };
       const [e] = await db
         .update(events)
         .set({ ...statusPatch("hecha", new Date()) })

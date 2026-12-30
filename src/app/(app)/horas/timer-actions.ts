@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { matters, runningTimers, timeEntries } from "@/db/schema";
 import { str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -23,7 +23,7 @@ const refreshAll = (matterId?: number) => {
 /** Pone en marcha el cronómetro en un expediente. Si ya había uno, hay que detenerlo antes. */
 export async function startTimerAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const description = str(formData, "timerNote").slice(0, 1000);
   const [created] = await db.insert(runningTimers).values({ userId: user.id, matterId, description, startedAt: new Date() }).onConflictDoNothing().returning({ userId: runningTimers.userId });
   if (!created) return { error: "Ya tienes un cronómetro en marcha. Detenlo (o descártalo) antes de empezar otro." };
@@ -60,7 +60,7 @@ export async function stopTimerAction(_prev: ActionState, formData: FormData): P
     const [t] = await tx.select().from(runningTimers).where(eq(runningTimers.userId, user.id)).for("update");
     if (!t) return { error: "No tienes ningún cronómetro en marcha." } as const;
     // El acceso se comprueba al detenerlo: si entretanto le quitaron el expediente, no se registra nada.
-    if (!(await getAccessibleMatter(user, t.matterId))) {
+    if (!(await getWritableMatter(user, t.matterId))) {
       await tx.delete(runningTimers).where(eq(runningTimers.userId, user.id));
       return { error: ACCESS_DENIED } as const;
     }

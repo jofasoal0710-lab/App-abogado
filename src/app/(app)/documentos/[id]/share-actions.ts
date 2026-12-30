@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { documents, videoShares } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { str } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -23,7 +23,7 @@ async function authorize(documentId: number) {
   if (!can(user, "videocitas.usar")) return null;
   const [doc] = await db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
   if (!doc || doc.category !== "Cita en video") return null;
-  const matter = await getAccessibleMatter(user, doc.matterId);
+  const matter = await getWritableMatter(user, doc.matterId);
   return matter ? { user, doc, matter } : null;
 }
 

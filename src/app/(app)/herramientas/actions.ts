@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { events, matterNotes, users } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { formatDate, todayISO } from "@/lib/dates";
@@ -34,7 +34,7 @@ export async function saveToolResultAction(input: { toolId: string; matterId: nu
   const matterId = Number(input.matterId);
   if (!tool) return { error: "Calculadora desconocida." };
   if (!Number.isInteger(matterId) || matterId <= 0) return { error: "Elige un expediente." };
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const text = String(input.text ?? "").trim();
   if (text.length < 5) return { error: "No hay ningún resultado que guardar." };

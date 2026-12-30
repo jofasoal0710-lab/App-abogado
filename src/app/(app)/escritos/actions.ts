@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { deedParties, deeds, events, notaryProfiles, writingVersions, writings } from "@/db/schema";
 import { str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { formatDate, todayISO } from "@/lib/dates";
@@ -44,7 +44,7 @@ export async function createWritingAction(templateKey: string, matterId: number 
   const tpl = getTemplate(templateKey);
   if (!tpl) return { error: "Ese formulario no existe." };
   if (tpl.kind === "escrito" && matterId === null) return { error: "Elige el expediente al que pertenece el escrito." };
-  if (matterId !== null && !(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (matterId !== null && !(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
 
   const values = cleanValues(tpl, readValues(formData));
   const missing = missingRequired(tpl, values);
@@ -130,7 +130,7 @@ export async function createWritingFollowUpAction(writingId: number, _prev: Acti
   const user = await requireUser();
   const w = await getAccessibleWriting(user, writingId);
   if (!w?.matterId) return { error: "Este escrito no está ligado a un expediente." };
-  if (!(await getAccessibleMatter(user, w.matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, w.matterId))) return { error: ACCESS_DENIED };
   const due = str(formData, "due");
   const startsAt = /^\d{4}-\d{2}-\d{2}$/.test(due) ? new Date(`${due}T16:00`) : new Date(NaN);
   if (Number.isNaN(startsAt.getTime())) return { error: "Elige la fecha de revisión." };

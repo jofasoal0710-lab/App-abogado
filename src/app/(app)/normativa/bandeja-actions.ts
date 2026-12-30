@@ -4,7 +4,8 @@ import { and, asc, desc, eq, inArray, max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { citationTrayItems, clients, matterCitations, matters } from "@/db/schema";
-import { getAccessibleMatter, matterAccessSql } from "@/lib/access";
+import { matterAccessSql } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { TRAY_MAX, trayBasisText, onlyNewCitations, trayCitations, trayTextWithArticles, type TrayItem } from "@/lib/citation-tray";
@@ -138,7 +139,7 @@ export async function citeTrayInMatterAction(matterId: number): Promise<TrayResu
   const user = await requireUser();
   const id = Number(matterId);
   const tray = await trayOf(user.id);
-  if (!Number.isInteger(id) || !(await getAccessibleMatter(user, id))) return { tray, error: ACCESS_DENIED };
+  if (!Number.isInteger(id) || !(await getWritableMatter(user, id))) return { tray, error: ACCESS_DENIED };
   if (tray.length === 0) return { tray, error: "La bandeja está vacía." };
   const already = await db.select({ normKey: matterCitations.normKey, normName: matterCitations.normName, articles: matterCitations.articles }).from(matterCitations).where(eq(matterCitations.matterId, id));
   const citations = onlyNewCitations(already, trayCitations(tray));

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { intOrNull, str, type ActionState } from "@/lib/actions";
-import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter } from "@/lib/access";
+import { canUserIdAccessMatter } from "@/lib/access";
+import { canWriteEvent, canWriteMatterOrNone, canActOnEvent } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { asSessionActor } from "@/lib/data-audit";
@@ -22,7 +23,7 @@ const refresh = (matterId?: number | null) => {
 /** Mueve una tarea a otra columna del tablero (pendiente, en curso, hecha). */
 export async function moveTaskAction(id: number, status: string): Promise<{ ok: boolean }> {
   const user = await requireUser();
-  if (!isTaskStatus(status) || !(await canAccessEvent(user, id))) return { ok: false };
+  if (!isTaskStatus(status) || !(await canActOnEvent(user, id))) return { ok: false };
   const [t] = await asSessionActor((tx) =>
     tx.update(events).set(statusPatch(status, new Date())).where(and(eq(events.id, id), eq(events.kind, "tarea"))).returning({ matterId: events.matterId }),
   );
@@ -41,7 +42,7 @@ export async function quickTaskAction(_prev: ActionState, formData: FormData): P
   const due = str(formData, "due");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return { error: "Indica la fecha límite." };
   const priority = str(formData, "priority");
-  if (!(await canAccessMatterOrNone(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await canWriteMatterOrNone(user, matterId))) return { error: ACCESS_DENIED };
   if (matterId !== null && assignedId !== user.id && !(await canUserIdAccessMatter(assignedId, matterId))) return { error: "La persona asignada no tiene acceso a ese expediente." };
   const [created] = await db
     .insert(events)

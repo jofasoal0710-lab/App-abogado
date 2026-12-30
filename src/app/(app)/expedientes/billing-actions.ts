@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { matterExpenses, matterFeeStages, matterFunds, matters } from "@/db/schema";
 import { firstZodError, str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requirePermission } from "@/lib/auth";
 import { FundError, payExpenseFromFunds } from "@/lib/funds-db";
@@ -23,7 +23,7 @@ const refresh = (matterId: number) => revalidatePath(`/expedientes/${matterId}`)
 /** Reparte los honorarios del proceso en etapas (solo si aún no se ha facturado ninguna). */
 export async function setStagesAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.emitir");
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const parsed = parseStages(str(formData, "stages"));
   if ("error" in parsed) return { error: parsed.error };
@@ -50,7 +50,7 @@ const expenseSchema = z.object({
 /** Registra un gasto, timbre o derecho de registro (se cobra aparte de los honorarios). */
 export async function addExpenseAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.ver");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const amount = parseMoneyToCents(str(formData, "amount"));
   if (amount === null) return { error: "El importe no es válido." };
   const parsed = expenseSchema.safeParse({ kind: str(formData, "kind"), description: str(formData, "description"), amountCents: amount, spentOn: str(formData, "spentOn") || todayISO() });
@@ -78,7 +78,7 @@ export async function addExpenseAction(matterId: number, _prev: ActionState, for
 /** Marca un gasto como reembolsado por el cliente (o lo vuelve a dejar pendiente). */
 export async function toggleExpenseAction(expenseId: number, matterId: number) {
   const user = await requirePermission("facturacion.ver");
-  if (!(await getAccessibleMatter(user, matterId))) return;
+  if (!(await getWritableMatter(user, matterId))) return;
   const [e] = await db.select({ reimbursedAt: matterExpenses.reimbursedAt }).from(matterExpenses).where(and(eq(matterExpenses.id, expenseId), eq(matterExpenses.matterId, matterId)));
   if (!e) return;
   // Pagado con la provisión: no se «desmarca» (para corregirlo se borra el gasto y el dinero vuelve).
@@ -90,7 +90,7 @@ export async function toggleExpenseAction(expenseId: number, matterId: number) {
 
 export async function deleteExpenseAction(expenseId: number, matterId: number) {
   const user = await requirePermission("facturacion.ver");
-  if (!(await getAccessibleMatter(user, matterId))) return;
+  if (!(await getWritableMatter(user, matterId))) return;
   // Si lo pagó la provisión, borrarlo devuelve el dinero a la provisión: solo quien registra cobros.
   const [funded] = await db.select({ id: matterFunds.id }).from(matterFunds).where(eq(matterFunds.expenseId, expenseId)).limit(1);
   if (funded && !can(user, "facturacion.cobros")) return;
@@ -101,7 +101,7 @@ export async function deleteExpenseAction(expenseId: number, matterId: number) {
 /** Fija o quita el presupuesto de honorarios del expediente. Lo hace quien emite facturas. */
 export async function setBudgetAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.emitir");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const raw = str(formData, "budget");
   let cents: number | null = null;
   if (raw) {

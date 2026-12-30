@@ -4,7 +4,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { documentTags, documents, matterTags, tags } from "@/db/schema";
-import { canAccessDocument, getAccessibleMatter } from "@/lib/access";
+import { canWriteDocument, getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser, requirePermission } from "@/lib/auth";
 import { type ActionState, str } from "@/lib/actions";
@@ -26,7 +26,7 @@ async function findOrCreateTag(name: string, userId: number): Promise<{ id: numb
 
 export async function addMatterTagAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const name = cleanTagName(formData.get("name"));
   if (!name) return { error: "Escribe el nombre de la etiqueta." };
   const [{ n }] = await db.select({ n: count() }).from(matterTags).where(eq(matterTags.matterId, matterId));
@@ -41,7 +41,7 @@ export async function addMatterTagAction(matterId: number, _prev: ActionState, f
 
 export async function removeMatterTagAction(matterId: number, tagId: number) {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return;
+  if (!(await getWritableMatter(user, matterId))) return;
   await db.delete(matterTags).where(and(eq(matterTags.matterId, matterId), eq(matterTags.tagId, tagId)));
   revalidatePath(`/expedientes/${matterId}`);
   revalidatePath("/expedientes");
@@ -49,7 +49,7 @@ export async function removeMatterTagAction(matterId: number, tagId: number) {
 
 export async function addDocumentTagAction(documentId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await canAccessDocument(user, documentId))) return { error: ACCESS_DENIED };
+  if (!(await canWriteDocument(user, documentId))) return { error: ACCESS_DENIED };
   const name = cleanTagName(formData.get("name"));
   if (!name) return { error: "Escribe el nombre de la etiqueta." };
   const [{ n }] = await db.select({ n: count() }).from(documentTags).where(eq(documentTags.documentId, documentId));
@@ -65,7 +65,7 @@ export async function addDocumentTagAction(documentId: number, _prev: ActionStat
 
 export async function removeDocumentTagAction(documentId: number, tagId: number) {
   const user = await requireUser();
-  if (!(await canAccessDocument(user, documentId))) return;
+  if (!(await canWriteDocument(user, documentId))) return;
   await db.delete(documentTags).where(and(eq(documentTags.documentId, documentId), eq(documentTags.tagId, tagId)));
   const [d] = await db.select({ matterId: documents.matterId }).from(documents).where(eq(documents.id, documentId)).limit(1);
   revalidatePath("/documentos");

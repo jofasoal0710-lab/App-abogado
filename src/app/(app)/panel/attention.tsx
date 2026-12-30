@@ -7,6 +7,7 @@ import { invoiceAccessSql, matterAccessSql } from "@/lib/access";
 import type { CurrentUser } from "@/lib/auth";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { pendingIntakeCount } from "@/lib/intake-db";
+import { pendingRequestCount } from "@/lib/matter-write";
 import { can } from "@/lib/permissions";
 
 type Item = { key: string; icon: IconName; text: string; detail?: string; href: string; tone: "danger" | "warn" };
@@ -17,7 +18,7 @@ type Item = { key: string; icon: IconName; text: string; detail?: string; href: 
  */
 export async function AttentionToday({ user }: { user: CurrentUser }) {
   const sod = new Date(new Date().setHours(0, 0, 0, 0));
-  const [late, intake, lateInvoices] = await Promise.all([
+  const [late, intake, lateInvoices, accessAsks] = await Promise.all([
     db
       .select({ id: events.id, title: events.title, kind: events.kind, startsAt: events.startsAt, matterId: events.matterId, number: matters.number })
       .from(events)
@@ -29,6 +30,7 @@ export async function AttentionToday({ user }: { user: CurrentUser }) {
     can(user, "facturacion.ver")
       ? db.select({ n: count() }).from(invoices).where(and(eq(invoices.status, "emitida"), lt(invoices.dueDate, todayISO()), invoiceAccessSql(user)))
       : Promise.resolve([{ n: 0 }]),
+    pendingRequestCount(user),
   ]);
   const items: Item[] = [
     ...late.map((e): Item => {
@@ -43,6 +45,7 @@ export async function AttentionToday({ user }: { user: CurrentUser }) {
       };
     }),
     ...(lateInvoices[0].n > 0 ? [{ key: "fac", icon: "cobro", text: `${lateInvoices[0].n} ${lateInvoices[0].n === 1 ? "factura vencida" : "facturas vencidas"} sin cobrar`, detail: "Avisos de cobro listos", href: "/cobros", tone: "warn" } satisfies Item] : []),
+    ...(accessAsks > 0 ? [{ key: "acc", icon: "llave", text: `${accessAsks} ${accessAsks === 1 ? "pedido de acceso" : "pedidos de acceso"} a tus expedientes`, detail: "Aprueba o rechaza para que puedan editar", href: "/expedientes/solicitudes", tone: "warn" } satisfies Item] : []),
     ...(intake > 0 ? [{ key: "sol", icon: "bandeja", text: `${intake} ${intake === 1 ? "solicitud nueva" : "solicitudes nuevas"} por responder`, detail: "Del formulario público", href: "/solicitudes", tone: "warn" } satisfies Item] : []),
   ];
   if (items.length === 0) {

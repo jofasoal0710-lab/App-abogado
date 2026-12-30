@@ -5,7 +5,8 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { invoices, payments } from "@/db/schema";
-import { canAccessInvoice, invoiceAccessSql } from "@/lib/access";
+import { invoiceAccessSql } from "@/lib/access";
+import { canWriteInvoice } from "@/lib/matter-write";
 import { requirePermission } from "@/lib/auth";
 import { bankPaymentReference, isAlreadyRegistered, MAX_STATEMENT_BYTES, matchPayments, parseBankCsv, type OpenInvoice, type Proposal } from "@/lib/bank-import-core";
 import { stampSessionActor } from "@/lib/data-audit";
@@ -63,7 +64,7 @@ export async function registerBankPaymentsAction(items: RegisterItem[]): Promise
     if (!Number.isInteger(id) || !Number.isInteger(cents) || cents <= 0) { fail("Datos no válidos."); continue; }
     if (seen.has(id)) { fail("Esa factura ya se incluyó en esta conciliación."); continue; }
     seen.add(id);
-    if (!(await canAccessInvoice(user, id))) { fail("No tienes acceso a esa factura."); continue; }
+    if (!(await canWriteInvoice(user, id))) { fail("No tienes acceso a esa factura."); continue; }
     try {
       await db.transaction(async (tx) => {
         await stampSessionActor(tx);

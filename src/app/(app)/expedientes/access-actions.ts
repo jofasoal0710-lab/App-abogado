@@ -8,7 +8,8 @@ import { stampSessionActor } from "@/lib/data-audit";
 import { db } from "@/db";
 import { clients, matterMembers, matters, users } from "@/db/schema";
 import { intOrNull, str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter, getHolders, listOrphanConfidentialMatters } from "@/lib/access";
+import { getHolders, listOrphanConfidentialMatters } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { reassignLostAccessEvents } from "@/lib/access-effects";
 import { logAccessChange } from "@/lib/access-log";
 import { ACCESS_DENIED, activeHolderIds, canManageMatterAccess, describeVisibility } from "@/lib/access-rules";
@@ -17,7 +18,7 @@ import { requirePermission, requireUser } from "@/lib/auth";
 /** Solo administradores (con acceso) y el responsable pueden gestionar el acceso. Devuelve el expediente o un error. */
 async function loadManageable(matterId: number) {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED } as const;
   if (!canManageMatterAccess(user, matter)) {
     return { error: "Solo los administradores y el responsable del expediente pueden gestionar el acceso." } as const;
@@ -118,7 +119,7 @@ export async function removeMemberAction(matterId: number, userId: number) {
   if (!removed) return;
   refresh(matterId);
   // Si quien actúa se ha quitado a sí mismo y ya no lo ve, no se le deja en una página 404.
-  if (!(await getAccessibleMatter(ctx.user, matterId))) redirect("/expedientes");
+  if (!(await getWritableMatter(ctx.user, matterId))) redirect("/expedientes");
 }
 
 /**

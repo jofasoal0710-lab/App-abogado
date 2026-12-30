@@ -5,19 +5,19 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { invoices, matterNotes, payments, paymentNotices } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { canAccessInvoice } from "@/lib/access";
+import { canWriteInvoice } from "@/lib/matter-write";
 import { stampSessionActor } from "@/lib/data-audit";
 import { todayISO } from "@/lib/dates";
 import { netTotal, reconcileStatus } from "@/lib/invoice-queries";
 import { str } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requirePermission, requireUser } from "@/lib/auth";
 
 /** «Registrar movimiento»: deja una nota en el expediente para que deje de contar como parado. */
 export async function registerMovementAction(matterId: number, formData: FormData): Promise<void> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) redirect(`/pendientes?error=${encodeURIComponent(ACCESS_DENIED)}`);
+  if (!(await getWritableMatter(user, matterId))) redirect(`/pendientes?error=${encodeURIComponent(ACCESS_DENIED)}`);
   const text = str(formData, "movimiento").slice(0, 2000);
   if (text.length < 2) redirect("/pendientes?error=" + encodeURIComponent("Escribe qué pasó con el expediente."));
   await db.insert(matterNotes).values({ matterId, authorId: user.id, body: `Movimiento: ${text}` });
@@ -33,7 +33,7 @@ export async function confirmNoticeAction(noticeId: number): Promise<void> {
   const user = await requirePermission("facturacion.cobros");
   const [n] = await db.select().from(paymentNotices).where(eq(paymentNotices.id, noticeId)).limit(1);
   if (!n || n.status !== "pendiente") return back("error", "Ese aviso ya fue atendido.");
-  if (!(await canAccessInvoice(user, n.invoiceId))) return back("error", ACCESS_DENIED);
+  if (!(await canWriteInvoice(user, n.invoiceId))) return back("error", ACCESS_DENIED);
   let error: string | null = null;
   await db.transaction(async (tx) => {
     await stampSessionActor(tx);
@@ -61,7 +61,7 @@ export async function rejectNoticeAction(noticeId: number): Promise<void> {
   const user = await requirePermission("facturacion.cobros");
   const [n] = await db.select().from(paymentNotices).where(eq(paymentNotices.id, noticeId)).limit(1);
   if (!n || n.status !== "pendiente") return back("error", "Ese aviso ya fue atendido.");
-  if (!(await canAccessInvoice(user, n.invoiceId))) return back("error", ACCESS_DENIED);
+  if (!(await canWriteInvoice(user, n.invoiceId))) return back("error", ACCESS_DENIED);
   await db.update(paymentNotices).set({ status: "rechazado", handledById: user.id, handledAt: new Date() }).where(and(eq(paymentNotices.id, noticeId), eq(paymentNotices.status, "pendiente")));
   revalidatePath("/pendientes");
   revalidatePath("/portal");

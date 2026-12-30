@@ -9,7 +9,7 @@ export type MatterVisibility = "abierto" | "restringido" | "confidencial";
 export type ClientVisibility = "abierto" | "confidencial";
 export type AccessMatter = { visibility: MatterVisibility; responsibleId: number | null };
 
-export const ACCESS_DENIED = "No tienes acceso a este expediente.";
+export const ACCESS_DENIED = "No puedes modificar este expediente: no tienes acceso o es de otra persona y solo puedes verlo. Si es de otra persona, pide acceso desde su ficha.";
 export const CLIENT_ACCESS_DENIED = "No tienes acceso a este cliente.";
 
 /**
@@ -22,6 +22,44 @@ export function hasMatterAccess(user: AccessUser, matter: AccessMatter, memberId
   if (matter.visibility === "abierto") return true;
   if (matter.visibility === "restringido" && can(user, "expedientes.ver_restringidos")) return true;
   return matter.responsibleId === user.id || memberIds.includes(user.id);
+}
+
+/** Duraciones que puede elegir quien aprueba un pedido de acceso para editar. */
+export const GRANT_DURATIONS = {
+  "24h": { label: "24 horas", hours: 24 },
+  "7d": { label: "7 días", hours: 24 * 7 },
+  siempre: { label: "Hasta que yo lo revoque", hours: null },
+} as const;
+export type GrantDuration = keyof typeof GRANT_DURATIONS;
+
+/** Mensaje cuando alguien que solo puede ver intenta modificar. */
+export const WRITE_DENIED = "Este expediente es de otra persona y solo puedes verlo. Pide acceso desde su ficha para poder modificarlo.";
+
+/**
+ * ¿Puede MODIFICAR (y descargar) el expediente? Se evalúa después de saber que puede verlo. Puede quien lo lleva, sus miembros,
+ * quien tenga el permiso de gestionar el acceso (administración, con registro de lo que abre) y quien tenga un pedido de acceso
+ * aprobado y vigente. Un expediente sin responsable lo puede modificar cualquiera que lo vea (como siempre).
+ * Debe decir lo mismo que matterWriteSql() en matter-write.ts.
+ */
+export function canWriteMatter(
+  user: AccessUser,
+  matter: Pick<AccessMatter, "responsibleId">,
+  opts: { memberIds: readonly number[]; hasActiveGrant: boolean },
+): boolean {
+  if (matter.responsibleId === null || matter.responsibleId === user.id) return true;
+  if (can(user, "expedientes.gestionar_acceso")) return true;
+  return opts.memberIds.includes(user.id) || opts.hasActiveGrant;
+}
+
+/** ¿Sigue vigente un permiso aprobado? */
+export function grantIsActive(g: { status: string; expiresAt: Date | null }, now: Date = new Date()): boolean {
+  return g.status === "aprobada" && (g.expiresAt === null || g.expiresAt.getTime() > now.getTime());
+}
+
+/** Fecha de vencimiento de un permiso según la duración elegida (null = sin vencimiento). */
+export function grantExpiry(duration: GrantDuration, now: Date = new Date()): Date | null {
+  const h = GRANT_DURATIONS[duration].hours;
+  return h === null ? null : new Date(now.getTime() + h * 3_600_000);
 }
 
 /**

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { recurringInvoices } from "@/db/schema";
 import { str, intOrNull, type ActionState } from "@/lib/actions";
-import { getAccessibleClient, getAccessibleMatter } from "@/lib/access";
+import { getAccessibleClient } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { CLIENT_ACCESS_DENIED } from "@/lib/access-rules";
 import { requirePermission } from "@/lib/auth";
 import { asSessionActor } from "@/lib/data-audit";
@@ -22,7 +23,7 @@ export async function createRecurringAction(_prev: ActionState, formData: FormDa
   if (!(await getAccessibleClient(user, clientId))) return { error: CLIENT_ACCESS_DENIED };
   const matterId = intOrNull(formData, "matterId");
   if (matterId) {
-    const m = await getAccessibleMatter(user, matterId);
+    const m = await getWritableMatter(user, matterId);
     if (!m || m.clientId !== clientId) return { error: "Ese expediente no es de este cliente." };
   }
   const description = str(formData, "description");

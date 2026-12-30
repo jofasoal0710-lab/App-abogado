@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { invoices, matterFunds, matters, payments } from "@/db/schema";
 import { firstZodError, optStr, str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requirePermission } from "@/lib/auth";
 import { stampSessionActor } from "@/lib/data-audit";
@@ -56,7 +56,7 @@ async function run(fn: () => Promise<string>): Promise<ActionState> {
 /** El cliente entrega dinero a cuenta (provisión de fondos). */
 export async function depositFundsAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.cobros");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const parsed = parseMovement(formData, "Provisión de fondos");
   if (!parsed.success) return { error: firstZodError(parsed.error) };
   const res = await run(() =>
@@ -74,7 +74,7 @@ export async function depositFundsAction(matterId: number, _prev: ActionState, f
 /** Se devuelve al cliente lo que sobra de la provisión. */
 export async function refundFundsAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.cobros");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const parsed = parseMovement(formData, "Devolución del saldo al cliente");
   if (!parsed.success) return { error: firstZodError(parsed.error) };
   const res = await run(() =>
@@ -98,7 +98,7 @@ export async function refundFundsAction(matterId: number, _prev: ActionState, fo
  */
 export async function applyFundsToInvoiceAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.cobros");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const invoiceId = Number(str(formData, "invoiceId")) || 0;
   const amount = parseMoneyToCents(str(formData, "amount"));
   if (!invoiceId) return { error: "Elige la factura." };
@@ -134,7 +134,7 @@ export async function applyFundsToInvoiceAction(matterId: number, _prev: ActionS
  */
 export async function deleteFundMovementAction(movementId: number, matterId: number, _prev: ActionState): Promise<ActionState> {
   const user = await requirePermission("facturacion.emitir");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const res = await run(() =>
     db.transaction(async (tx) => {
       await stampSessionActor(tx);
@@ -157,7 +157,7 @@ export async function deleteFundMovementAction(movementId: number, matterId: num
 /** Saldo mínimo de la provisión: por debajo, el expediente y los reportes avisan. Vacío = sin aviso. */
 export async function setFundsMinAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.cobros");
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const raw = str(formData, "min");
   const min = raw === "" ? null : parseMoneyToCents(raw);
   if (raw !== "" && (min === null || min < 0)) return { error: "El saldo mínimo no es válido." };

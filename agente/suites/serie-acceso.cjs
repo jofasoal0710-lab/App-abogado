@@ -16,8 +16,9 @@ h.check("sí cambia el que sí ve",(await h.one("select title from events where 
 await h.q("update events set matter_id=3 where id=$1",[ids[1]]);
 const mes=(await h.one("select to_char(starts_at,'YYYY-MM') m from events where id=$1",[ids[0]])).m;
 p.on("dialog",d=>d.accept());await p.goto(`/agenda?mes=${mes}`);
-const li=p.locator("li").filter({hasText:uniq+" editado"}).filter({has:p.locator("button:has-text('Borrar este y los siguientes')")}).first();
-await li.locator("button:has-text('Borrar este y los siguientes')").evaluate(el=>el.form.requestSubmit(el));
+const li=p.locator("li").filter({hasText:uniq+" editado"}).filter({has:p.locator("summary[aria-label^='Más acciones']")}).first();
+await li.scrollIntoViewIfNeeded();await li.locator("summary[aria-label^='Más acciones']").click();
+await p.locator("button:has-text('Borrar este y los siguientes')").first().evaluate(el=>el.form.requestSubmit(el));
 await h.sleep(2500);
 h.check("los que ve se borran",!(await h.one("select 1 from events where id=$1",[ids[2]])));
 h.check("«borrar este y los siguientes» no borra el que no puede ver",!!(await h.one("select 1 from events where id=$1",[ids[1]])));

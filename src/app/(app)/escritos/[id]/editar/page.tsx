@@ -6,6 +6,7 @@ import { initialValues } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
 import { autoValues, getAccessibleWriting } from "@/lib/writings";
 import { updateWritingAction } from "../../actions";
+import { aiDraftEnabled } from "@/lib/ai-draft";
 import { WritingForm } from "../../../formularios/writing-form";
 
 export const metadata: Metadata = { title: "Corregir escrito" };
@@ -24,6 +25,7 @@ export default async function EditWritingPage({ params }: { params: Promise<{ id
     <>
       <PageHeader title={`Corregir: ${w.title}`} subtitle="Cambia los campos y guarda: el documento se vuelve a redactar." />
       <WritingForm
+        aiEnabled={aiDraftEnabled()}
         action={updateWritingAction.bind(null, w.id)}
         templateKey={w.templateKey}
         fields={tpl.fields}

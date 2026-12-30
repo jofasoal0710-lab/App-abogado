@@ -1,4 +1,5 @@
 import { getAccessibleMatter } from "@/lib/access";
+import { WRITE_DENIED, getWritableMatter } from "@/lib/matter-write";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { logSecurityEvent, requestMeta } from "@/lib/security-log";
@@ -14,6 +15,7 @@ async function pdf(id: string, summary: string | null) {
   const n = Number(id);
   const room = Number.isInteger(n) ? await roomOf(n) : null;
   const matter = room ? await getAccessibleMatter(user, room.matterId) : null;
+  if (matter && !(await getWritableMatter(user, matter.id))) return new Response(WRITE_DENIED, { status: 403 });
   if (!room || !matter) return new Response("No encontrado", { status: 404 });
   const data = await loadRoomReport(room, user.name, summary);
   if (!data) return new Response("La cita todavía no terminó.", { status: 409 });

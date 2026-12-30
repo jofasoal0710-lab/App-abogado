@@ -42,7 +42,9 @@ const AD = ["admin@bufete.local", "Admin-bufete-2026"], LU = ["lucia@bufete.loca
   // C-3: archivar un expediente cerrado conserva la fecha de cierre.
   const m2 = await one("insert into matters (number, title, client_id, area, status, opened_at, closed_at, responsible_id) values ('PIZ-2026-0001','PIZ expediente cerrado',1,'otros','cerrado',current_date,'2026-01-15',$1) returning id", [admin.id]);
   await ad.goto(`/expedientes/${m2.id}`);
-  await ad.locator("button[name=status][value=archivado]").evaluate((el) => el.click());
+  await ad.waitForLoadState("networkidle").catch(() => {});
+  await ad.locator("summary[aria-label^='Estado:']").click();
+  await ad.locator("button[name=status][value=archivado]").click();
   await waitFor(async () => (await one("select status from matters where id=$1", [m2.id])).status === "archivado", 8000);
   const closed = await one("select status, to_char(closed_at,'YYYY-MM-DD') d from matters where id=$1", [m2.id]);
   check("C-3: archivó el expediente", closed.status === "archivado", closed.status);

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { optStr, type ActionState } from "@/lib/actions";
-import { canAccessDocument, getAccessibleMatter } from "@/lib/access";
+import { canWriteDocument, getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -42,7 +42,7 @@ export async function uploadDocumentAction(
     return { error: `Tipo de archivo no permitido. Formatos admitidos: ${Object.keys(ALLOWED_TYPES).join(", ")}.` };
   }
 
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
 
   const storageKey = await saveFile(Buffer.from(await file.arrayBuffer()), name);
   try {
@@ -72,7 +72,7 @@ export async function uploadDocumentAction(
 export async function deleteDocumentAction(documentId: number) {
   const user = await requireUser();
   if (!can(user, "documentos.borrar")) return;
-  if (!(await canAccessDocument(user, documentId))) return;
+  if (!(await canWriteDocument(user, documentId))) return;
 
   const [doc] = await asActor(user.id, (tx) => tx.delete(documents).where(eq(documents.id, documentId)).returning());
   if (!doc) return;
@@ -117,7 +117,7 @@ export async function prepareUploadAction(
   const mime = mimeForFilename(name);
   if (!mime) return { error: `Tipo de archivo no permitido. Formatos admitidos: ${Object.keys(ALLOWED_TYPES).join(", ")}.` };
   const category = typeof input?.category === "string" && input.category.trim() ? input.category.trim().slice(0, 100) : null;
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
 
   // Tope por persona: sin él, alguien con cuenta podría pedir URLs sin fin y llenar el bucket.
   const capKey = `upload|${user.id}`;
@@ -140,7 +140,7 @@ export async function finalizeUploadAction(token: string): Promise<ActionState> 
   const user = await requireUser();
   const claim = verifyUploadToken(String(token ?? ""), tokenSecret());
   if (!claim || claim.userId !== user.id) return { error: "La subida no es válida o ha caducado. Inténtalo de nuevo." };
-  if (!(await getAccessibleMatter(user, claim.matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, claim.matterId))) return { error: ACCESS_DENIED };
 
   const size = await objectSize(claim.key);
   if (size === null) return { error: "El archivo no llegó al almacenamiento. Inténtalo de nuevo." };

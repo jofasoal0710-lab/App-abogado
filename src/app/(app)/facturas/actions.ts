@@ -9,7 +9,8 @@ import { stampSessionActor } from "@/lib/data-audit";
 import { db } from "@/db";
 import { invoiceItems, invoices, matterFeeStages, matters, payments, timeEntries, type Invoice } from "@/db/schema";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
-import { canAccessInvoice, getAccessibleClient, getAccessibleMatter } from "@/lib/access";
+import { getAccessibleClient } from "@/lib/access";
+import { canWriteInvoice, getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED, CLIENT_ACCESS_DENIED } from "@/lib/access-rules";
 import { requirePermission, type CurrentUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -64,7 +65,7 @@ export async function createInvoiceAction(_prev: ActionState, formData: FormData
   if (!clientId) return { error: "Selecciona un cliente." };
   const invoiceClient = await getAccessibleClient(user, clientId);
   if (!invoiceClient) return { error: CLIENT_ACCESS_DENIED };
-  if (matterId && !(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (matterId && !(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   // La retención solo se propone a empresas (a un particular no se le practica); se puede cambiar.
   const header = parseHeader(formData, invoiceClient.type === "empresa" ? config.defaultWithholdingRate : 0);
   if (!header.success) return { error: firstZodError(header.error) };
@@ -177,7 +178,7 @@ export async function createInvoiceAction(_prev: ActionState, formData: FormData
 
 async function requireDraft(id: number, user: CurrentUser) {
   // Sin acceso al expediente de la factura se comporta como si no existiera.
-  if (!(await canAccessInvoice(user, id))) redirect("/facturas");
+  if (!(await canWriteInvoice(user, id))) redirect("/facturas");
   const [inv] = await db.select().from(invoices).where(eq(invoices.id, id)).limit(1);
   if (!inv) redirect("/facturas");
   if (inv.status !== "borrador") redirect(`/facturas/${id}?error=not_draft`);
@@ -301,7 +302,7 @@ export async function deleteDraftAction(id: number) {
 
 export async function emitInvoiceAction(id: number) {
   const user = await requirePermission("facturacion.ver");
-  if (!(await canAccessInvoice(user, id))) redirect("/facturas");
+  if (!(await canWriteInvoice(user, id))) redirect("/facturas");
   if (!can(user, "facturacion.emitir")) redirect(`/facturas/${id}?error=forbidden`);
 
   let error: string | null = null;
@@ -379,7 +380,7 @@ export async function registerPaymentAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requirePermission("facturacion.cobros");
-  if (!(await canAccessInvoice(user, invoiceId))) return { error: ACCESS_DENIED };
+  if (!(await canWriteInvoice(user, invoiceId))) return { error: ACCESS_DENIED };
   const amount = parseMoneyToCents(str(formData, "amount"));
   const parsed = paymentSchema.safeParse({
     amountCents: amount ?? undefined,
@@ -422,7 +423,7 @@ export async function registerPaymentAction(
 
 export async function deletePaymentAction(invoiceId: number, paymentId: number) {
   const user = await requirePermission("facturacion.ver");
-  if (!(await canAccessInvoice(user, invoiceId))) redirect("/facturas");
+  if (!(await canWriteInvoice(user, invoiceId))) redirect("/facturas");
   if (!can(user, "facturacion.emitir")) redirect(`/facturas/${invoiceId}?error=forbidden`);
   await db.transaction(async (tx) => {
     await stampSessionActor(tx);
@@ -442,7 +443,7 @@ export async function deletePaymentAction(invoiceId: number, paymentId: number) 
 export async function createRectificationAction(invoiceId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requirePermission("facturacion.ver");
   if (!can(user, "facturacion.emitir")) return { error: "No tienes permiso para realizar esta acción." };
-  if (!(await canAccessInvoice(user, invoiceId))) return { error: ACCESS_DENIED };
+  if (!(await canWriteInvoice(user, invoiceId))) return { error: ACCESS_DENIED };
 
   const reason = str(formData, "reason");
   if (reason.length < 5) return { error: "Indica el motivo de la rectificación (mínimo 5 caracteres): es obligatorio en la factura rectificativa." };

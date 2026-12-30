@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { matterAccessSql } from "@/lib/access";
+import { WRITE_DENIED, canWriteDocument } from "@/lib/matter-write";
 import { getCurrentUser } from "@/lib/auth";
 import { logRead } from "@/lib/read-audit";
 import { openFile, presignDownload, storageDriver } from "@/lib/storage";
@@ -24,6 +25,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     .where(and(eq(documents.id, id), matterAccessSql(user, documents.matterId)))
     .limit(1);
   if (!doc) return new Response("No encontrado", { status: 404 });
+  // Quien solo puede ver el expediente (es de otra persona) lo mira en pantalla, pero no descarga.
+  if (!(await canWriteDocument(user, id))) return new Response(WRITE_DENIED, { status: 403 });
 
   // Almacenamiento S3: tras comprobar el acceso y registrar la lectura, se redirige a una URL de 60 s.
   // (Servir el fichero a través de la función no vale: en Netlify las respuestas se limitan a ~6 MB.)

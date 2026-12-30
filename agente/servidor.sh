@@ -9,6 +9,10 @@ export MAINTENANCE_INTERVAL_MINUTES=0
 if [ "$MODE" = "smtp" ]; then
   export SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_REQUIRE_TLS=false MAIL_FROM=despacho@ejemplo.test
 fi
+# Puerto 3102: la IA «Mejorar con IA» encendida contra una API SIMULADA que levanta la propia suite (nunca la real).
+if [ "$MODE" = "ia" ]; then
+  export ANTHROPIC_API_KEY=sk-prueba-simulada ANTHROPIC_API_URL=http://localhost:8444/v1/messages
+fi
 # El reconocimiento de texto (OCR) viene apagado en la app; las suites de documentos lo necesitan encendido.
 export OCR_ENABLED=1
 # El «servicio de empuje» de prueba usa un certificado propio: ambos servidores deben confiar en él.

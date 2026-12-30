@@ -187,6 +187,7 @@ export const GUIDES: Guide[] = [
       { title: "Facturar las horas pendientes", steps: ["En la pestaña «Horas», si hay horas facturables sin facturar, pulsa «Facturar lo pendiente».", "Se abre el borrador de la factura con esas horas; revísalo antes de emitir."] },
     ],
     faq: [
+      { q: "Abro un expediente de otra persona y dice «Solo lectura»", a: "Cada expediente lo lleva una persona. Los demás pueden verlo, pero no modificarlo ni descargar nada. Pulsa «Pedir acceso para editar»: a quien lo lleva le llega un aviso y decide por cuánto tiempo (24 horas, 7 días o hasta que lo retire). La administración entra con acceso completo, y queda registrado." },
       { q: "¿Qué diferencia hay entre abierto, restringido y confidencial?", a: "Abierto: lo ve todo el equipo. Restringido: solo el responsable, los miembros añadidos y quien tenga el permiso «ver restringidos». Confidencial: solo el responsable y los miembros, ni siquiera el administrador." },
       { q: "No encuentro un expediente que sé que existe", a: "Puede ser restringido o confidencial y no tener acceso. Pide al responsable que te añada como miembro en la pestaña «Acceso»." },
     ],
@@ -386,6 +387,24 @@ export const GUIDES: Guide[] = [
     keywords: "tablero etapa kanban arrastrar admision tramite prueba sentencia recursos ejecucion",
   },
   {
+    key: "pedidos-acceso",
+    title: "Pedidos de acceso",
+    group: "Trabajo diario",
+    match: /^\/expedientes\/solicitudes$/,
+    href: "/expedientes/solicitudes",
+    summary: "Quien abre el expediente de otra persona lo ve en solo lectura (sin editar ni descargar). Aquí decides quién puede editar los tuyos y por cuánto tiempo.",
+    howTo: [
+      { title: "Pedir acceso a un expediente ajeno", steps: ["Abre el expediente: arriba verás «Solo lectura» y quién lo lleva.", "Escribe un mensaje (opcional) y pulsa «Pedir acceso para editar».", "A la otra persona le llega un aviso; cuando responda, la pantalla del expediente cambia sola."] },
+      { title: "Responder a un pedido", steps: ["Los pedidos aparecen en «Para atender hoy» del panel y en esta pantalla.", "Elige por cuánto tiempo (24 horas, 7 días o hasta que lo retires) y pulsa «Aprobar», o «Rechazar».", "En «Permisos vigentes» puedes quitar un permiso cuando quieras con «Quitar permiso»."] },
+    ],
+    faq: [
+      { q: "¿Qué puede hacer alguien en solo lectura?", a: "Ver el expediente y abrir los documentos en pantalla. No puede cambiar nada, descargar documentos, exportar el expediente ni bajar los escritos en PDF o Word." },
+      { q: "¿La administración también pide permiso?", a: "No: entra con acceso completo, pero cada vez que abre el expediente de otra persona queda registrado y se le avisa arriba. Un expediente confidencial sigue necesitando ser miembro." },
+      { q: "¿Qué pasa cuando vence el permiso?", a: "El expediente vuelve a solo lectura y puede volver a pedirse. Todo lo que se pidió, aprobó, rechazó o retiró queda en el historial del expediente." },
+    ],
+    keywords: "solo lectura acceso permiso pedir aprobar rechazar expediente ajeno otro abogado descargar editar",
+  },
+  {
     key: "firmas",
     title: "Firmas del cliente",
     group: "Trabajo diario",
@@ -537,11 +556,17 @@ export const GUIDES: Guide[] = [
     tour: "formularios",
     howTo: [
       { title: "Comentar un escrito con el equipo", steps: ["Abajo del escrito, en «Comentarios del equipo», selecciona un párrafo del documento y pulsa «Usar el texto seleccionado».", "Escribe el comentario y pulsa «Agregar comentario».", "Cuando se atienda, «Marcar como resuelto»: pasa a la lista de resueltos y se puede reabrir."] },
+      { title: "Elegir el sexo y las causales", steps: ["En los datos del cliente, escoge «Mujer» u «Hombre»: el escrito pone soltera o soltero, vecina o vecino, portadora o portador sin que tengas que corregirlo.", "En la demanda de divorcio, la causal se escoge de una lista con los incisos del artículo 48 del Código de Familia; el matrimonio, los hijos, la separación y los bienes se redactan solos a partir de los datos que llenes."] },
+      { title: "Mejorar los hechos con IA (si el despacho la activó)", steps: ["Escribe la idea de cada hecho en una línea, aunque sea corta.", "Pulsa «✨ Mejorar con IA»: aparece una propuesta aparte, redactada en lenguaje de demanda y sin datos inventados.", "Elige «Reemplazar mi texto», «Agregar al final» o «Descartar». Nada cambia hasta que eliges."] },
       { title: "Generar un escrito", steps: ["Abre el formulario que necesitas.", "Elige el expediente: los datos se rellenan solos.", "Completa el resto, revisa la vista previa y pulsa «Generar».", "Desde el escrito puedes «Corregir», revisar la ortografía, imprimir o descargar en Word o PDF."] },
       { title: "Citar leyes en el fundamento de derecho", steps: ["En el campo de fundamento, pulsa «+ Buscar y agregar artículos de ley».", "Busca o recorre las leyes y pulsa «+ Agregar» en cada artículo: se juntan en la bandeja.", "En la bandeja, «Insertar en el escrito» (marca «Con el texto de cada artículo» si quieres citarlos completos).", "Las leyes citadas en el expediente (pestaña «Normativa») se añaden solas."] },
       { title: "Ver versiones anteriores y volver a una", steps: ["En el escrito, pulsa «Versiones». Cada vez que lo corriges se guarda cómo estaba antes.", "Elige una versión: lo agregado después sale en verde y lo quitado en rojo tachado.", "Pulsa «Restaurar esta versión» para volver a ella; la versión actual también se guarda, así que puedes deshacerlo."] },
     ],
-    keywords: "formulario escrito modelo demanda contestacion recurso redactar generar word pdf ortografia version versiones historial comparar restaurar cambios",
+    faq: [
+      { q: "No me aparece «Mejorar con IA»", a: "Es opcional y viene apagada. La activa quien administra la app configurando la clave del servicio de IA. Antes de enviar nada, los nombres de las partes, las cédulas, los correos y los teléfonos se reemplazan por marcas y se vuelven a poner al recibir la respuesta. Los testigos nunca se envían." },
+      { q: "¿La IA puede equivocarse?", a: "Sí. Siempre es un borrador: revísalo antes de generar el escrito. Si falta un dato, deja la marca [COMPLETAR]." },
+    ],
+    keywords: "formulario escrito modelo demanda contestacion recurso redactar generar word pdf ortografia version versiones historial comparar restaurar cambios ia inteligencia artificial hechos sexo causal divorcio",
   },
   {
     key: "plantillas-word",

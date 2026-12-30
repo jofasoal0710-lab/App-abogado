@@ -134,6 +134,8 @@ const LU = ["lucia@bufete.local", "demo-bufete-2026"], MA = ["marcos@bufete.loca
   await waitFor(async () => { const e = await one("select starts_at from events where title='LOT5 reunión de prueba'"); return e && new Date(e.starts_at).getMonth() === 11 && new Date(e.starts_at).getDate() === 30; }, 8000);
   const moved = await one("select starts_at from events where title='LOT5 reunión de prueba'");
   check("confirmar mueve el evento a la fecha pedida", new Date(moved.starts_at).getMonth() === 11 && new Date(moved.starts_at).getDate() === 30, moved.starts_at);
+  // El expediente 3 lo lleva la administración; para que Lucía pueda cerrarlo desde el chat (con permiso de edición) pasa a ser suyo.
+  await q("update matters set responsible_id=$1 where id=3", [lucia.id]);
   await q("insert into events (kind,title,starts_at,matter_id,assigned_id,created_by_id) values ('plazo','LOT5 plazo abierto', now() + interval '5 days', 3, $1, $1)", [lucia.id]);
   await lu.locator("button:has-text('Nueva')").first().click().catch(() => {});
   await lu.fill("[aria-label='Pregunta para el asistente']", "cierra el expediente EXP-2026-0003");
@@ -182,6 +184,7 @@ const LU = ["lucia@bufete.local", "demo-bufete-2026"], MA = ["marcos@bufete.loca
   await cp.locator("[data-testid=form-mensaje-1] button").click();
   await waitFor(async () => (await q("select 1 from portal_messages where body like 'LOT5 hola%'")).length === 1);
   check("el cliente envía un mensaje desde su portal", (await q("select 1 from portal_messages where body like 'LOT5 hola%' and from_side='cliente'")).length === 1);
+  await waitFor(async () => (await cp.locator("[data-testid=form-mensaje-1]").innerText()).includes("Mensaje enviado"), 8000).catch(() => {});
   check("el cliente ve la confirmación", (await cp.locator("[data-testid=form-mensaje-1]").innerText()).includes("Mensaje enviado"));
   await lu.goto("/pendientes");
   check("Pendientes muestra el mensaje sin leer", (await lu.locator("[data-testid=pend-mensajes]").innerText()).includes("EXP-2026-0001"));

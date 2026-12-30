@@ -90,6 +90,19 @@ export async function sendTestPush(userId: number): Promise<{ sent: number; fail
   return deliver(userId, { kind: "plazo", refId: -Date.now() % 1_000_000, title: "Avisos activados", body: `Así te avisará ${config.firmName} de plazos y citas.`, url: "/semana" });
 }
 
+/** Alguien pidió acceso para editar un expediente: se avisa a quien lo lleva (una sola vez por pedido). Nunca falla el pedido. */
+export async function pushAccessRequest(ownerId: number, requestId: number, requester: string, matterNumber: string): Promise<void> {
+  try {
+    if (!pushEnabled()) return;
+    if (!(await claim(ownerId, "acceso", requestId))) return;
+    setup();
+    const r = await deliver(ownerId, { kind: "acceso", refId: requestId, title: "Pidieron acceso a tu expediente", body: `${requester.slice(0, 60)} pide permiso para editar ${matterNumber}.`, url: "/expedientes/solicitudes" });
+    if (!r.sent) await unclaim(ownerId, "acceso", requestId);
+  } catch (err) {
+    console.error("[push] no se pudo avisar del pedido de acceso:", err);
+  }
+}
+
 /**
  * El cliente entró a su cita en video y la abogada no está en la sala: se le avisa al teléfono (una sola vez por cita)
  * para que no tenga que estar mirando la pantalla. Nunca falla la entrada del cliente: cualquier error se ignora.

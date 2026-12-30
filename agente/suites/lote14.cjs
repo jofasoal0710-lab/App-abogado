@@ -20,6 +20,8 @@ San José, 5 de mayo de 2026.`;
   const ad = await H.login(adC, AD[0], AD[1]); watch(ad);
 
   // Accesos a lo confidencial: abrir un expediente confidencial deja rastro y el administrador lo ve.
+  // El EXP-2026-0003 lo lleva la administración en esta suite (un expediente confidencial ajeno no lo abre ni la administración).
+  await q("update matters set responsible_id=(select id from users where email='admin@bufete.local') where id=3");
   const before = await one("select visibility v from matters where id=3");
   await q("update matters set visibility='confidencial' where id=3");
   await q("delete from read_audit where matter_id=3");
@@ -85,7 +87,8 @@ San José, 5 de mayo de 2026.`;
   const citar = async (query, esperar) => {
     await ad.goto("/expedientes/3?tab=normativa"); await ad.waitForLoadState("networkidle").catch(() => {});
     await ad.getByRole("button", { name: /Buscar y agregar normas/ }).first().click(); await sleep(900);
-    await ad.fill("input[placeholder*='pensión']", query); await ad.keyboard.press("Enter"); await sleep(1500);
+    // El explorador recuerda dónde se quedó (la lista de normas o una ley): según el caso el buscador tiene uno u otro texto de ayuda.
+    await ad.locator("input[placeholder*='pensión'], input[placeholder*='Palabras, artículo']").first().fill(query); await ad.keyboard.press("Enter"); await sleep(1500);
     const t = await ad.locator("body").innerText();
     const adds = ad.locator("button:has-text('+ Agregar')");
     while (await adds.count()) { await adds.first().click(); await sleep(400); }
@@ -105,6 +108,7 @@ San José, 5 de mayo de 2026.`;
   check("un artículo nuevo sí se agrega", c3.length === 2 && /30/.test(c3[1].articles), JSON.stringify(c3));
   await q("delete from matter_citations where matter_id=3");
 
+  await q("update matters set responsible_id=(select id from users where email='lucia@bufete.local') where id=3");
   check("sin errores de JavaScript en la página", errs.length === 0, errs.join(" | "));
   await b.close();
   await H.finish();

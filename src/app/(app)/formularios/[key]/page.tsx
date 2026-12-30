@@ -11,6 +11,7 @@ import { initialValues } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
 import { autoValues } from "@/lib/writings";
 import { createWritingAction } from "../../escritos/actions";
+import { aiDraftEnabled } from "@/lib/ai-draft";
 import { WritingForm } from "../writing-form";
 
 export const metadata: Metadata = { title: "Nuevo escrito" };
@@ -67,6 +68,7 @@ export default async function NewWritingPage({ params, searchParams }: { params:
         }
       />
       <WritingForm
+        aiEnabled={aiDraftEnabled()}
         action={createWritingAction.bind(null, tpl.key, matter?.id ?? null)}
         templateKey={tpl.key}
         fields={tpl.fields}

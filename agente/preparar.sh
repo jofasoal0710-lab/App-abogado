@@ -61,6 +61,8 @@ set -a; . "$W/env.sh"; set +a
 echo "== Base de datos con datos de demostración"
 npm run db:migrate 2>&1 | tail -1
 npm run db:seed -- --demo 2>&1 | tail -1
+# Desde el lote 15 quien no lleva un expediente solo puede verlo. Las pruebas de Lucía sobre el EXP-2026-0003 (que la demostración asigna a la administración) suponen que lo lleva ella: se le asigna aquí, para probar las demás funciones. El comportamiento de solo lectura lo prueba lote15b.
+psql "$DATABASE_URL" -Atc "update matters set responsible_id = (select id from users where email='lucia@bufete.local') where number='EXP-2026-0003'" >/dev/null
 psql "$DATABASE_URL" -Atc "update users set tours_seen = array['bienvenida'] where email in ('admin@bufete.local','lucia@bufete.local','marcos@bufete.local')" >/dev/null
 
 echo "== Compilar"

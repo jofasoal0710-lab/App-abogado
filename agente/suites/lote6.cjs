@@ -334,11 +334,12 @@ const BASE = H.BASE;
   check("una semana inválida cae en la actual sin error", (await ad.locator("[data-testid=semana-equipo]").count()) === 1);
   // un expediente restringido a otros no aparece
   await q("insert into events (kind,title,starts_at,matter_id,assigned_id,created_by_id) values ('audiencia','LOT6 restringida', $1, 3, $2, $2)", [`${ymd(tue)} 14:00`, admin.id]);
-  await q("update matters set visibility='confidencial' where id=3");
+  // Quien lleva un expediente siempre lo ve: para probar el filtro, este lo lleva la administración durante la comprobación.
+  await q("update matters set visibility='confidencial', responsible_id=$1 where id=3", [admin.id]);
   await q("delete from matter_members where matter_id=3 and user_id=$1", [lucia.id]);
   await lu.goto(`/agenda/equipo?semana=${ymd(tue)}`);
   const luSees = await lu.locator("text=LOT6 restringida").count();
-  await q("update matters set visibility='abierto' where id=3");
+  await q("update matters set visibility='abierto', responsible_id=$1 where id=3", [lucia.id]);
   check("un expediente confidencial al que no tienes acceso no aparece en el calendario del equipo", luSees === 0, luSees);
 
   // ---------- Portal: subir desde el teléfono ----------

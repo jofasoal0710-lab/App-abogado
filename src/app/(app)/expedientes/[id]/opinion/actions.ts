@@ -4,7 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { matterFeedback } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { FEEDBACK_DAYS, feedbackStatus } from "@/lib/feedback-core";
@@ -17,7 +17,7 @@ import { hashRoomToken, newRoomToken } from "@/lib/video-token";
 export async function requestFeedbackAction(matterId: number): Promise<{ ok?: string; error?: string }> {
   const user = await requireUser();
   if (!can(user, "clientes.gestionar")) return { error: "No tienes permiso para pedir la opinión de un cliente." };
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   if (matter.status !== "cerrado" && matter.status !== "archivado") return { error: "La opinión se pide cuando el expediente ya está cerrado." };
   const [last] = await db.select().from(matterFeedback).where(eq(matterFeedback.matterId, matterId)).orderBy(desc(matterFeedback.id)).limit(1);

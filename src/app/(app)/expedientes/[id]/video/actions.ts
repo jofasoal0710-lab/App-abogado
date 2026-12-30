@@ -6,7 +6,7 @@ import { and, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { clients, documents, events, matters, signatureRequests, timeEntries, videoRecordings, videoRooms, type VideoRoom } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { str } from "@/lib/actions";
 import { config } from "@/lib/config";
 import { requireUser, type CurrentUser } from "@/lib/auth";
@@ -45,10 +45,10 @@ export type VideoLinkState = {
 
 const DENIED = "No tienes permiso para hacer citas en video en este expediente.";
 
-async function host(matterId: number): Promise<{ user: CurrentUser; matter: NonNullable<Awaited<ReturnType<typeof getAccessibleMatter>>> } | null> {
+async function host(matterId: number): Promise<{ user: CurrentUser; matter: NonNullable<Awaited<ReturnType<typeof getWritableMatter>>> } | null> {
   const user = await requireUser();
   if (!can(user, "videocitas.usar")) return null;
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   return matter ? { user, matter } : null;
 }
 

@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { getAccessibleMatter } from "./access";
+import { getWritableMatter } from "./matter-write";
 import { asActor } from "./data-audit";
 import { indexSoon } from "./document-index";
 import { can } from "./permissions";
@@ -59,7 +59,7 @@ export async function listTrash(user: Who & { id: number }): Promise<TrashItem[]
     if (exists) continue;
     if (r.table_name === "matters" && !can(user, "expedientes.borrar")) continue;
     const matterId = r.table_name !== "matters" && typeof r.data.matter_id === "number" ? r.data.matter_id : null;
-    if (matterId !== null && !(await getAccessibleMatter(user, matterId))) continue;
+    if (matterId !== null && !(await getWritableMatter(user, matterId))) continue;
     const at = new Date(r.at);
     out.push({
       auditId: Number(r.id),
@@ -88,7 +88,7 @@ export async function restoreFromTrash(user: Who, auditId: number): Promise<Rest
   if (!seesAll(user) && a.actor_id !== user.id) return { ok: false, error: "Solo quien lo borró (o quien administra el equipo) puede recuperarlo." };
   if (a.table_name === "matters") return restoreMatter(user, a);
   const matterId = typeof a.data.matter_id === "number" ? a.data.matter_id : null;
-  if (matterId !== null && !(await getAccessibleMatter(user, matterId))) return { ok: false, error: "Ya no tienes acceso a ese expediente." };
+  if (matterId !== null && !(await getWritableMatter(user, matterId))) return { ok: false, error: "Ya no tienes acceso a ese expediente." };
   const label = trashLabel(a.table_name, a.data);
 
   const exists = (await db.execute<{ e: boolean }>(sql`select exists(select 1 from ${sql.identifier(a.table_name)} where id::text = ${a.row_id}) as e`)).rows[0]?.e;

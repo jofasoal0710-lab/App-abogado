@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { matters, timeEntries } from "@/db/schema";
 import { firstZodError, intOrNull, str, type ActionState } from "@/lib/actions";
-import { canAccessTimeEntry, getAccessibleMatter } from "@/lib/access";
+import { canWriteTimeEntry, getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
@@ -84,7 +84,7 @@ export async function addTimeEntryAction(_prev: ActionState, formData: FormData)
   });
   if (!parsed.success) return { error: firstZodError(parsed.error) };
 
-  if (!(await getAccessibleMatter(user, parsed.data.matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, parsed.data.matterId))) return { error: ACCESS_DENIED };
 
   await db.insert(timeEntries).values({ ...parsed.data, userId: user.id });
   revalidatePath("/horas");
@@ -95,7 +95,7 @@ export async function addTimeEntryAction(_prev: ActionState, formData: FormData)
 
 export async function deleteTimeEntryAction(entryId: number) {
   const user = await requireUser();
-  if (!(await canAccessTimeEntry(user, entryId))) return;
+  if (!(await canWriteTimeEntry(user, entryId))) return;
   // Solo se pueden borrar entradas no facturadas; el autor o quien pueda «borrar horas de otras personas».
   const own = can(user, "horas.borrar_todas") ? undefined : eq(timeEntries.userId, user.id);
   const [deleted] = await asActor(user.id, (tx) => tx
@@ -113,10 +113,10 @@ export async function deleteTimeEntryAction(entryId: number) {
 /** Corrige una entrada mal escrita (fecha, duración, tarifa, descripción, facturable o expediente). */
 export async function updateTimeEntryAction(entryId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await canAccessTimeEntry(user, entryId))) return { error: ACCESS_DENIED };
+  if (!(await canWriteTimeEntry(user, entryId))) return { error: ACCESS_DENIED };
   const entry = parseEntry(formData, user.hourlyRateCents);
   if ("error" in entry) return { error: entry.error };
-  if (!(await getAccessibleMatter(user, entry.data.matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, entry.data.matterId))) return { error: ACCESS_DENIED };
 
   const [before] = await db.select({ matterId: timeEntries.matterId }).from(timeEntries).where(eq(timeEntries.id, entryId));
   const [updated] = await asSessionActor((tx) => tx
@@ -139,7 +139,7 @@ export async function deleteTimeEntriesAction(_prev: ActionState, formData: Form
   if (ids.length === 0) return { error: "Marca al menos una entrada." };
 
   const allowed: number[] = [];
-  for (const id of ids) if (await canAccessTimeEntry(user, id)) allowed.push(id);
+  for (const id of ids) if (await canWriteTimeEntry(user, id)) allowed.push(id);
   const deleted = allowed.length
     ? await asActor(user.id, (tx) => tx.delete(timeEntries).where(and(inArray(timeEntries.id, allowed), editableBy(user))).returning({ matterId: timeEntries.matterId }))
     : [];

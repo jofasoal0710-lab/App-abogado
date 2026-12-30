@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { events } from "@/db/schema";
 import { str, type ActionState } from "@/lib/actions";
-import { canUserIdAccessMatter, getAccessibleMatter } from "@/lib/access";
+import { canUserIdAccessMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { stampSessionActor } from "@/lib/data-audit";
@@ -19,7 +20,7 @@ import { revalidatePath } from "next/cache";
  */
 export async function applyTemplateAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const t = getTemplate(str(formData, "template"));
   if (!t) return { error: "Elige una plantilla." };
   const base = str(formData, "base");

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { str, type ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
@@ -15,7 +15,7 @@ import { deleteFile, saveServerFile } from "@/lib/storage";
 /** Fotos de páginas tomadas con el teléfono → un PDF en los documentos del expediente. */
 export async function saveScanAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const files = formData.getAll("page").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { error: "Toma al menos una foto." };
   if (files.length > MAX_SCAN_PAGES) return { error: `Máximo ${MAX_SCAN_PAGES} páginas por documento.` };

@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { demandAnalyses, documents, events, matters, writings } from "@/db/schema";
 import type { ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { procedureDeadline } from "@/lib/calculators";
@@ -32,7 +32,7 @@ async function loadAnalysis(id: number) {
   const user = await requireUser();
   const [row] = await db.select().from(demandAnalyses).where(eq(demandAnalyses.id, id));
   if (!row) return null;
-  const matter = await getAccessibleMatter(user, row.matterId);
+  const matter = await getWritableMatter(user, row.matterId);
   if (!matter) return null;
   return { user, row, matter, analysis: row.analysis as DemandAnalysis };
 }
@@ -40,7 +40,7 @@ async function loadAnalysis(id: number) {
 /** Lee la demanda (documento del expediente o texto pegado), la analiza y abre la mesa de trabajo. */
 export async function startDemandAnalysisAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const pasted = str(formData, "text");
   const documentId = Number(formData.get("documentId")) || null;
   let text: string;

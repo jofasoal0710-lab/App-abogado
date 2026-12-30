@@ -8,13 +8,69 @@ import { getTemplate } from "@/lib/forms/templates";
 import type { FieldIssues } from "@/lib/spellcheck";
 import { OpenExplorerButton } from "../normativa/explorador";
 import { PreviewDialog, SpellingPanel } from "./form-tools";
-import { checkSpellingAction } from "./tools-actions";
+import { checkSpellingAction, improveWithAiAction } from "./tools-actions";
 
 /**
  * Campos de un formulario. Enter NO envía (solo el botón): así no se genera un escrito a medias por
  * error. Los campos van sin texto de ejemplo dentro; las indicaciones van debajo, en pequeño.
  * Herramientas: añadir artículos de ley al fundamento de derecho, vista previa y revisión ortográfica.
  */
+const AI_FIELD_NAMES = new Set(["hechos", "pruebaDocumental", "pruebas"]);
+
+/**
+ * «Mejorar con IA» (solo si el despacho la activó): la persona escribe la idea base de cada hecho y la IA la redacta en lenguaje de
+ * demanda. Es una PROPUESTA aparte: no cambia el texto hasta que la persona elige reemplazar o agregar. Los nombres de las partes no
+ * salen de la app (se ocultan antes de enviar).
+ */
+function AiAssist({ fieldName, getText, getNames, templateKey, onApply }: { fieldName: string; getText: () => string; getNames: () => string[]; templateKey: string; onApply: (lines: string[], mode: "reemplazar" | "agregar") => void }) {
+  const [busy, startBusy] = useTransition();
+  const [proposal, setProposal] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = () => {
+    setError(null);
+    setProposal(null);
+    startBusy(async () => {
+      const r = await improveWithAiAction({ templateKey, field: fieldName, text: getText(), names: getNames() });
+      if (r.ok) setProposal(r.lines);
+      else setError(r.error);
+    });
+  };
+  return (
+    <div className="mt-2" data-testid={`ia-${fieldName}`}>
+      <button type="button" className="btn-secondary btn-sm" onClick={run} disabled={busy} aria-describedby={`ia-nota-${fieldName}`}>
+        {busy ? "Redactando…" : "✨ Mejorar con IA"}
+      </button>
+      <span id={`ia-nota-${fieldName}`} className="hint ml-2">Escribe la idea de cada línea; la IA la redacta y tú decides si la usas. Los nombres de las partes no salen de la app.</span>
+      {error && (
+        <p role="alert" className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {proposal && (
+        <div role="region" aria-label="Propuesta de la IA" className="mt-2 rounded-lg border border-brand-200 bg-brand-50 p-3 dark:border-brand-500/40 dark:bg-brand-500/10" data-testid="ia-propuesta">
+          <p className="text-sm font-medium text-ink-900">Propuesta de la IA (borrador: revísala antes de usarla)</p>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-ink-800">
+            {proposal.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ol>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn-primary btn-sm" onClick={() => { onApply(proposal, "reemplazar"); setProposal(null); }}>
+              Reemplazar mi texto
+            </button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => { onApply(proposal, "agregar"); setProposal(null); }}>
+              Agregar al final
+            </button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setProposal(null)}>
+              Descartar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function WritingForm({
   action,
   templateKey,
@@ -23,6 +79,7 @@ export function WritingForm({
   title,
   submitLabel,
   cancelHref,
+  aiEnabled = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   templateKey: string;
@@ -31,6 +88,7 @@ export function WritingForm({
   title: string;
   submitLabel: string;
   cancelHref: string;
+  aiEnabled?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -107,6 +165,21 @@ export function WritingForm({
                 {f.hint && <span className="hint block">{f.hint}</span>}
                 {f.auto && !f.hint && <span className="hint block">Se rellena con los datos del expediente; puedes cambiarlo.</span>}
               </label>
+              {aiEnabled && AI_FIELD_NAMES.has(f.name) && (
+                <AiAssist
+                  fieldName={f.name}
+                  getText={() => element(f.name)?.value ?? ""}
+                  getNames={() => fields.filter((x) => x.type === "text" && (values[x.name] || element(x.name)?.value)).map((x) => element(x.name)?.value ?? "").filter((v) => v.trim().length >= 3 && v.length <= 120 && !/^\d{4}-\d{2}-\d{2}$/.test(v))}
+                  templateKey={templateKey}
+                  onApply={(lines, mode) => {
+                    const el = element(f.name);
+                    if (!el) return;
+                    const text = lines.join("\n");
+                    el.value = mode === "reemplazar" || !el.value.trim() ? text : `${el.value.replace(/\s+$/, "")}\n${text}`;
+                    el.focus();
+                  }}
+                />
+              )}
               {f.name === "derecho" && (
                 <OpenExplorerButton context={{ kind: "writing", onInsert: (t) => appendTo(f.name, t) }} label="+ Buscar y agregar artículos de ley" className="btn-secondary btn-sm mt-2" />
               )}

@@ -8,7 +8,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { events, timeEntries } from "@/db/schema";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
-import { canAccessEvent, canAccessMatterOrNone, canUserIdAccessMatter, getAccessibleMatter, matterAccessSql } from "@/lib/access";
+import { canUserIdAccessMatter, matterAccessSql } from "@/lib/access";
+import { canWriteEvent, canWriteMatterOrNone, getWritableMatter, canActOnEvent } from "@/lib/matter-write";
 import { postponeTarget } from "@/lib/deadlines";
 import { todayISO } from "@/lib/dates";
 import { eventKindLabels } from "@/lib/labels";
@@ -80,11 +81,11 @@ function parseEvent(formData: FormData) {
 
 /** El evento solo puede vincularse a un expediente que veas, y asignarse a alguien que también lo vea. */
 async function checkEventAccess(
-  user: Parameters<typeof canAccessMatterOrNone>[0],
+  user: Parameters<typeof canWriteMatterOrNone>[0],
   matterId: number | null,
   assignedId: number | null,
 ): Promise<string | null> {
-  if (!(await canAccessMatterOrNone(user, matterId))) return ACCESS_DENIED;
+  if (!(await canWriteMatterOrNone(user, matterId))) return ACCESS_DENIED;
   if (matterId !== null && assignedId !== null && assignedId !== user.id && !(await canUserIdAccessMatter(assignedId, matterId))) {
     return "La persona asignada no tiene acceso a ese expediente.";
   }
@@ -171,7 +172,7 @@ export async function updateEventAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await canAccessEvent(user, id))) return { error: ACCESS_DENIED };
+  if (!(await canWriteEvent(user, id))) return { error: ACCESS_DENIED };
   const parsed = parseEvent(formData);
   if (!parsed.success) return { error: firstZodError(parsed.error) };
   const denied = await checkEventAccess(user, parsed.data.matterId, parsed.data.assignedId);
@@ -197,7 +198,7 @@ export async function updateEventAction(
 
 export async function toggleEventAction(id: number) {
   const user = await requireUser();
-  if (!(await canAccessEvent(user, id))) return;
+  if (!(await canActOnEvent(user, id))) return;
   const [ev] = await db.select().from(events).where(eq(events.id, id)).limit(1);
   if (!ev) return;
   await asSessionActor((tx) => tx.update(events).set(statusPatch(ev.completed ? "pendiente" : "hecha", new Date())).where(eq(events.id, id)));
@@ -206,7 +207,7 @@ export async function toggleEventAction(id: number) {
 
 export async function deleteEventAction(id: number) {
   const user = await requireUser();
-  if (!(await canAccessEvent(user, id))) return;
+  if (!(await canWriteEvent(user, id))) return;
   const [ev] = await asActor(user.id, (tx) => tx.delete(events).where(eq(events.id, id)).returning({ matterId: events.matterId }));
   if (ev) await offerUndo(user.id, "events", id);
   revalidateAgenda(ev?.matterId);
@@ -215,7 +216,7 @@ export async function deleteEventAction(id: number) {
 /** Borra este evento y los siguientes de su serie que aún no están hechos (los anteriores y los hechos se conservan). */
 export async function deleteSeriesFromAction(id: number) {
   const user = await requireUser();
-  if (!(await canAccessEvent(user, id))) return;
+  if (!(await canWriteEvent(user, id))) return;
   // Las fechas de la serie que se movieron a un expediente que no ves no se tocan (ni al editar ni al borrar).
   const [ev] = await db.select({ seriesId: events.seriesId, startsAt: events.startsAt, matterId: events.matterId }).from(events).where(eq(events.id, id)).limit(1);
   if (!ev) return;
@@ -229,7 +230,7 @@ export async function deleteSeriesFromAction(id: number) {
 /** «Posponer a mañana» desde el panel o la agenda: solo tareas y reuniones (ver postponeTarget). */
 export async function postponeEventAction(id: number): Promise<{ error?: string; ok?: string }> {
   const user = await requireUser();
-  if (!(await canAccessEvent(user, id))) return { error: ACCESS_DENIED };
+  if (!(await canWriteEvent(user, id))) return { error: ACCESS_DENIED };
   const [ev] = await db.select().from(events).where(eq(events.id, id)).limit(1);
   if (!ev || ev.completed) return { error: "Este evento ya no está pendiente." };
   const next = postponeTarget(ev.kind, ev.startsAt, ev.endsAt, 1);
@@ -246,10 +247,10 @@ export async function postponeEventAction(id: number): Promise<{ error?: string;
  */
 export async function logEventTimeAction(id: number, duration: string): Promise<{ error?: string; ok?: string }> {
   const user = await requireUser();
-  if (!(await canAccessEvent(user, id))) return { error: ACCESS_DENIED };
+  if (!(await canWriteEvent(user, id))) return { error: ACCESS_DENIED };
   const [ev] = await db.select({ matterId: events.matterId, title: events.title, kind: events.kind }).from(events).where(eq(events.id, id)).limit(1);
   if (!ev?.matterId) return { error: "Este evento no está ligado a un expediente." };
-  const matter = await getAccessibleMatter(user, ev.matterId);
+  const matter = await getWritableMatter(user, ev.matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const minutes = parseDurationToMinutes(String(duration ?? ""));
   if (minutes === null || minutes < 1 || minutes > 24 * 60) return { error: "Duración no válida. Usa 30m, 1:30 o 1,5 (horas)." };

@@ -3,6 +3,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, documents, matterNotes, users, writings } from "@/db/schema";
 import { getAccessibleMatter } from "@/lib/access";
+import { WRITE_DENIED, getWritableMatter } from "@/lib/matter-write";
 import { getCurrentUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { formatDate, formatDateTime, todayISO } from "@/lib/dates";
@@ -55,6 +56,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id)) return new Response("No encontrado", { status: 404 });
   const matter = await getAccessibleMatter(user, id);
+  if (matter && !(await getWritableMatter(user, id))) return new Response(WRITE_DENIED, { status: 403 });
   if (!matter) return new Response("No encontrado", { status: 404 });
 
   const seesBilling = can(user, "facturacion.ver");

@@ -117,6 +117,7 @@ export default async function MattersPage({ searchParams }: { searchParams: Prom
               <Link href={`/expedientes${qs({ ...filterParams, vista: "tarjetas" })}`} aria-current={cards ? "true" : undefined} className={`rounded-md px-3 py-1 text-sm font-medium ${cards ? "bg-brand-700 text-white" : "text-ink-700 hover:bg-ink-100"}`} data-testid="ver-tarjetas">Tarjetas</Link>
             </div>
             <Link href="/expedientes/tablero" className="btn-secondary" data-testid="ver-tablero">Tablero por etapa</Link>
+            <Link href="/expedientes/solicitudes" className="btn-secondary" data-testid="ver-solicitudes-acceso">Pedidos de acceso</Link>
             <Link href="/expedientes/nuevo" className="btn-primary">
               <Icon name="mas" className="h-4 w-4" />Nuevo expediente
             </Link>

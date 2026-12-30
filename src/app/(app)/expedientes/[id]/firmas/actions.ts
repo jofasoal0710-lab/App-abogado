@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { documents, signatureRequests } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { str } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
@@ -24,7 +24,7 @@ const DENIED = "No tienes permiso para pedir firmas en este expediente.";
 export async function createSignatureAction(matterId: number, _prev: SignCreateState, formData: FormData): Promise<SignCreateState> {
   const user = await requireUser();
   if (!can(user, "clientes.gestionar")) return { error: DENIED };
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const title = cleanSignTitle(str(formData, "title"));
   if (!title) return { error: "Escribe qué se firma (por ejemplo, «Poder especial judicial»), de 3 a 120 caracteres." };
@@ -62,7 +62,7 @@ export async function revokeSignatureAction(requestId: number): Promise<void> {
   const user = await requireUser();
   const [r] = await db.select().from(signatureRequests).where(eq(signatureRequests.id, requestId)).limit(1);
   if (!r || !can(user, "clientes.gestionar")) return;
-  const matter = await getAccessibleMatter(user, r.matterId);
+  const matter = await getWritableMatter(user, r.matterId);
   if (!matter) return;
   await db.update(signatureRequests).set({ revokedAt: new Date() }).where(and(eq(signatureRequests.id, requestId), isNull(signatureRequests.revokedAt), isNull(signatureRequests.signedAt)));
   const { ip } = await requestMeta();

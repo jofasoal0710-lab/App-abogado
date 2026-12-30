@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { events, matterNotifications } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
@@ -19,7 +19,7 @@ export type NotifState = { error?: string; ok?: string } | undefined;
  */
 export async function saveNotificationAction(matterId: number, _prev: NotifState, formData: FormData): Promise<NotifState> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const kindId = String(formData.get("tipo") ?? "");
   const notified = String(formData.get("fecha") ?? "");

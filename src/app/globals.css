@@ -193,6 +193,10 @@ body { @apply bg-ink-50 text-ink-800 antialiased; }
   .link { @apply font-medium text-brand-600 hover:text-brand-700 hover:underline; }
 }
 
+/* Expediente de otra persona (solo lectura): sus formularios de cambio se ven apagados. */
+[data-solo-lectura-form] { opacity: 0.55; filter: grayscale(0.35); }
+[data-solo-lectura-form] * { cursor: not-allowed; }
+
 /* Pantallas táctiles: objetivos de al menos 44 px (botones y campos). */
 @media (pointer: coarse), (max-width: 640px) {
   .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost, .input, .btn-sm { min-height: 44px; }

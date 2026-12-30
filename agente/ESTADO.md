@@ -49,6 +49,14 @@ Pasan: lote5, lote13, demanda (nueva: análisis de demandas, 11 comprobaciones),
 `lote6` ya pasa (121/121): la falla de tarifas era el fallo crítico del cronómetro, y se corrigió; el servidor de pruebas arranca con OCR encendido.
 Ya corregidas en la preparación: suites con rutas que no existen (smoke), identificadores de usuario fijos (video11), certificado del servicio de empuje de prueba y Chromium del sistema.
 
+## Reglas nuevas del lote 15 (30 dic): cómo afectan a las pruebas
+- **Solo lectura en expedientes ajenos.** Quien no lleva un expediente (ni es miembro, ni tiene un permiso aprobado y vigente) lo ve pero no puede modificarlo ni descargar nada (documentos, exportar el expediente, escritos en PDF/Word, resumen de la cita: 403). La administración conserva el acceso completo y se registra cada apertura de un expediente ajeno. Un expediente confidencial ajeno sigue sin abrirse ni para la administración.
+- En la base de pruebas `agente/preparar.sh` asigna el EXP-2026-0003 a Lucía (la demostración lo trae con la administración) para que las pruebas de Lucía sigan funcionando. Una suite que necesite lo contrario debe cambiar `responsible_id` y devolverlo (ver `lote14`).
+- **Pedidos de acceso:** `/expedientes/solicitudes` (bandeja del dueño) y la franja «Solo lectura» arriba del expediente; la suite `lote15b` lo cubre (44 comprobaciones).
+- **Menú ⋯ en el body:** el panel de `MoreMenu` solo existe en el DOM mientras está abierto; en las pruebas hay que pulsar primero el disparador (`summary[aria-label^='Más acciones']`, `summary[aria-label^='Estado:']`) y luego el botón.
+- **«Mejorar con IA»:** apagada por defecto. Las suites `ia-simulada` y `ia-simulada:ia` la prueban contra una API simulada (puerto 3102, `ANTHROPIC_API_URL=http://localhost:8444/...`); nunca se llama a la API real.
+- El explorador de normas recuerda dónde se quedó: el texto de ayuda del buscador cambia según la vista, así que los localizadores deben aceptar ambos.
+
 ## Suites intermitentes conocidas
 - `mejoras4` (97/98 el 30 dic, pasa al repetir).
 - `video7` y `video11` fallaron alguna vez y pasan al repetir (el ejecutor las repite solo).

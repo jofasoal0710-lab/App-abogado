@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { docTemplates, documents } from "@/db/schema";
 import { str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { asActor, stampSessionActor } from "@/lib/data-audit";
@@ -57,7 +57,7 @@ export async function deleteTemplateAction(id: number): Promise<void> {
  */
 export async function generateFromTemplateAction(matterId: number, templateId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   const [t] = await db.select().from(docTemplates).where(eq(docTemplates.id, templateId));
   if (!t) return { error: "Esa plantilla ya no existe." };

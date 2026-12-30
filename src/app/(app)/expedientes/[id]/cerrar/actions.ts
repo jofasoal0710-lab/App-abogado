@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { documentRequests, matterNotes, matters } from "@/db/schema";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED } from "@/lib/access-rules";
 import { str, type ActionState } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +16,7 @@ import { can } from "@/lib/permissions";
 
 export async function closeMatterAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter) return { error: ACCESS_DENIED };
   if (matter.status === "cerrado" || matter.status === "archivado") return { error: "El expediente ya está cerrado." };
 

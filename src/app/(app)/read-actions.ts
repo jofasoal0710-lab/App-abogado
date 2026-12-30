@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { getAccessibleClient, getAccessibleMatter } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
+import { getWriteState } from "@/lib/matter-write";
 import { logRead } from "@/lib/read-audit";
 
 const schema = z.object({
@@ -23,4 +24,18 @@ export async function recordReadAction(input: z.input<typeof schema>): Promise<v
   if (matterId !== undefined && !(await getAccessibleMatter(user, matterId))) return;
   if (matterId === undefined && clientId !== undefined && !(await getAccessibleClient(user, clientId))) return;
   await logRead(user, { matterId, clientId, kind, detail });
+}
+
+/**
+ * La administración abrió el expediente de otra persona: queda en el registro de lecturas (una vez cada 10 minutos).
+ * Se comprueba en el servidor que de verdad sea administración sobre un expediente ajeno.
+ */
+export async function recordSupervisionAction(matterId: number): Promise<void> {
+  const user = await requireUser();
+  if (!Number.isInteger(matterId) || matterId <= 0) return;
+  const matter = await getAccessibleMatter(user, matterId);
+  if (!matter || matter.responsibleId === null || matter.responsibleId === user.id) return;
+  const st = await getWriteState(user, matter);
+  if (!st.supervisorOnOthers) return;
+  await logRead(user, { matterId, kind: "ficha", detail: `Administración abrió el expediente de ${st.owner?.name ?? "otra persona"}`, force: true });
 }

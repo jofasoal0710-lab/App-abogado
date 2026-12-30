@@ -9,7 +9,8 @@ import { documents, feeServices, invoices, matterFeeStages, matterMembers, matte
 import { mentionableUsers } from "@/lib/mentions";
 import { replaceMatterStages } from "@/lib/tariff";
 import { firstZodError, intOrNull, optStr, str, type ActionState } from "@/lib/actions";
-import { canAccessNote, getAccessibleClient, getAccessibleMatter } from "@/lib/access";
+import { getAccessibleClient } from "@/lib/access";
+import { canWriteNote, getWritableMatter } from "@/lib/matter-write";
 import { reassignLostAccessEvents } from "@/lib/access-effects";
 import { logAccessChange } from "@/lib/access-log";
 import { ACCESS_DENIED, CLIENT_ACCESS_DENIED, canManageMatterAccess, describeVisibility, minimumMatterVisibility } from "@/lib/access-rules";
@@ -149,7 +150,7 @@ export async function updateMatterAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  const current = await getAccessibleMatter(user, id);
+  const current = await getWritableMatter(user, id);
   if (!current) return { error: ACCESS_DENIED };
   const result = parseMatter(formData);
   if ("error" in result) return { error: result.error };
@@ -204,7 +205,7 @@ export async function updateMatterAction(
   });
   revalidatePath("/expedientes");
   // Si quien edita ya no ve el expediente (se quitó como responsable), no se le deja en un 404.
-  if (!(await getAccessibleMatter(user, id))) redirect("/expedientes");
+  if (!(await getWritableMatter(user, id))) redirect("/expedientes");
   redirect(`/expedientes/${id}`);
 }
 
@@ -219,7 +220,7 @@ const statusSchema = z.enum(["abierto", "en_curso", "en_espera", "cerrado", "arc
 
 export async function changeStatusAction(id: number, formData: FormData) {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, id))) redirect("/expedientes");
+  if (!(await getWritableMatter(user, id))) redirect("/expedientes");
   const status = statusSchema.safeParse(str(formData, "status"));
   if (!status.success) redirect(`/expedientes/${id}`);
 
@@ -242,7 +243,7 @@ export async function addNoteAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const body = str(formData, "body");
   if (body.length < 2) return { error: "Escribe el contenido de la nota." };
   if (body.length > 10000) return { error: "La nota es demasiado larga (máximo 10.000 caracteres)." };
@@ -251,7 +252,7 @@ export async function addNoteAction(
   const requested = [...new Set(formData.getAll("notify").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 20);
   let notify: { id: number; name: string }[] = [];
   if (requested.length > 0) {
-    const matter = await getAccessibleMatter(user, matterId);
+    const matter = await getWritableMatter(user, matterId);
     const allowed = matter ? await mentionableUsers(matter, user.id) : [];
     notify = allowed.filter((u) => requested.includes(u.id));
     if (notify.length !== requested.length) return { error: "Alguna de las personas elegidas no puede ver este expediente." };
@@ -287,7 +288,7 @@ export async function markMentionsReadAction() {
 
 export async function deleteNoteAction(noteId: number, matterId: number) {
   const user = await requireUser();
-  if (!(await canAccessNote(user, noteId))) return;
+  if (!(await canWriteNote(user, noteId))) return;
   // Solo el autor, o quien tenga «borrar notas de otras personas», puede borrar una nota.
   const condition =
     can(user, "notas.borrar_todas")
@@ -301,7 +302,7 @@ export async function deleteNoteAction(noteId: number, matterId: number) {
 export async function deleteMatterAction(id: number) {
   const user = await requirePermission("expedientes.borrar");
   // Tener el permiso no basta: sin acceso (p. ej. un confidencial) tampoco se puede borrar.
-  if (!(await getAccessibleMatter(user, id))) redirect("/expedientes");
+  if (!(await getWritableMatter(user, id))) redirect("/expedientes");
 
   const [{ n }] = await db.select({ n: count() }).from(invoices).where(eq(invoices.matterId, id));
   if (n > 0) redirect(`/expedientes/${id}?error=has_invoices`);
@@ -317,7 +318,7 @@ export async function deleteMatterAction(id: number) {
 /** Datos del caso que usan las calculadoras (fechas laborales, salario, cuota de pensión). Vacío = sin dato. */
 export async function saveCaseDataAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
+  if (!(await getWritableMatter(user, matterId))) return { error: ACCESS_DENIED };
   const date = (k: string) => {
     const v = str(formData, k);
     return v === "" ? null : isSaneISODate(v) ? v : undefined;

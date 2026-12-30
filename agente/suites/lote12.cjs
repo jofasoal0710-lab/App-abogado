@@ -206,7 +206,8 @@ const endCall = async (host, rid, notes) => { if (notes) await q("update video_r
   console.log("-- opinión del cliente");
   {
     await q("delete from matter_feedback");
-    await q("update matters set status='cerrado', closed_at=current_date where id=3");
+    // El expediente 3 lo lleva la administración: Lucía lo ve en solo lectura. Para esta sección pasa a ser suyo.
+    await q("update matters set status='cerrado', closed_at=current_date, responsible_id=(select id from users where email='lucia@bufete.local') where id=3");
     const lp = await hc.newPage();
     await lp.goto("/expedientes/3");
     check("en un expediente cerrado aparece «Opinión del cliente»", await lp.locator("[data-testid=opinion-cliente]").isVisible());

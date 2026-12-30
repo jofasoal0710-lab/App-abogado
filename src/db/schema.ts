@@ -67,6 +67,10 @@ export const accessActionEnum = pgEnum("access_action", [
   "responsable",
   "reclamacion",
   "reasignacion",
+  "solicitud",
+  "solicitud_aprobada",
+  "solicitud_rechazada",
+  "solicitud_revocada",
 ]);
 export const reminderStatusEnum = pgEnum("reminder_status", ["enviado", "error"]);
 /** factura normal o factura rectificativa (serie propia, referida a otra factura). */
@@ -256,6 +260,39 @@ export const matterMembers = pgTable(
     index("matter_members_user_idx").on(t.userId),
   ],
 ).enableRLS();
+
+/**
+ * Pedidos de acceso para EDITAR el expediente de otra persona. Cualquiera que pueda ver un expediente abierto lo ve en solo
+ * lectura; para modificarlo (y descargar) pide acceso a quien lo lleva. Aprobada y sin vencer = puede editar.
+ */
+export const matterAccessRequests = pgTable(
+  "matter_access_requests",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matterId: integer("matter_id")
+      .notNull()
+      .references(() => matters.id, { onDelete: "cascade" }),
+    requesterId: integer("requester_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Quien llevaba el expediente al hacerse el pedido (a quien le llega el aviso). */
+    ownerId: integer("owner_id").references(() => users.id, { onDelete: "set null" }),
+    /** pendiente · aprobada · rechazada · revocada */
+    status: text().notNull().default("pendiente"),
+    message: text(),
+    decidedById: integer("decided_by_id").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** Hasta cuándo vale el permiso (null = hasta que se revoque). */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("matter_access_requests_matter_idx").on(t.matterId, t.requesterId),
+    index("matter_access_requests_owner_idx").on(t.ownerId, t.status),
+    uniqueIndex("matter_access_requests_one_pending_idx").on(t.matterId, t.requesterId).where(sql`${t.status} = 'pendiente'`),
+  ],
+).enableRLS();
+export type MatterAccessRequest = typeof matterAccessRequests.$inferSelect;
 
 /** Historial de cambios de acceso a un expediente (quién cambió qué y cuándo). */
 export const matterAccessLog = pgTable(

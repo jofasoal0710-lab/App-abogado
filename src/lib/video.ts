@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, or, sql } from 
 import { cookies } from "next/headers";
 import { db } from "@/db";
 import { documents, matterNotes, matters, securityEvents, signatureRequests, videoComments, videoConsentLog, videoRecordingParts, videoRecordings, videoRooms, videoSignals, type VideoRoom } from "@/db/schema";
-import { getAccessibleMatter } from "./access";
+import { getWritableMatter } from "./matter-write";
 import { getCurrentUser, type CurrentUser } from "./auth";
 import { can } from "./permissions";
 import { logSecurityEvent, requestMeta } from "./security-log";
@@ -51,7 +51,7 @@ export async function actorForRoom(roomId: number): Promise<Actor | null> {
   const [room] = await db.select().from(videoRooms).where(eq(videoRooms.id, roomId)).limit(1);
   if (!room) return null;
   const user = await getCurrentUser();
-  if (user && can(user, "videocitas.usar") && (await getAccessibleMatter(user, room.matterId))) return { side: "host", user, room };
+  if (user && can(user, "videocitas.usar") && (await getWritableMatter(user, room.matterId))) return { side: "host", user, room };
   const token = (await cookies()).get(VIDEO_COOKIE)?.value ?? "";
   if (looksLikeRoomToken(token) && hashRoomToken(token) === room.tokenHash) return { side: "guest", room };
   return null;

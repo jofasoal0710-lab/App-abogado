@@ -6,7 +6,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { clients, registryChecks } from "@/db/schema";
 import { firstZodError, optStr, str, type ActionState } from "@/lib/actions";
-import { getAccessibleClient, getAccessibleMatter } from "@/lib/access";
+import { getAccessibleClient } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { ACCESS_DENIED, CLIENT_ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { MARITAL_STATUS, type MaritalStatus } from "@/lib/cr-id";
@@ -28,7 +29,7 @@ const schema = z.object({
 export async function addRegistryCheckAction(target: { clientId?: number; matterId?: number }, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   if (target.clientId && !(await getAccessibleClient(user, target.clientId))) return { error: CLIENT_ACCESS_DENIED };
-  if (target.matterId && !(await getAccessibleMatter(user, target.matterId))) return { error: ACCESS_DENIED };
+  if (target.matterId && !(await getWritableMatter(user, target.matterId))) return { error: ACCESS_DENIED };
   const parsed = schema.safeParse({
     source: str(formData, "source"),
     kind: str(formData, "kind"),
@@ -61,7 +62,7 @@ export async function applyCheckToClientAction(checkId: number, clientId: number
 export async function deleteRegistryCheckAction(checkId: number, target: { clientId?: number; matterId?: number }) {
   const user = await requireUser();
   if (target.clientId && !(await getAccessibleClient(user, target.clientId))) return;
-  if (target.matterId && !(await getAccessibleMatter(user, target.matterId))) return;
+  if (target.matterId && !(await getWritableMatter(user, target.matterId))) return;
   await asActor(user.id, (tx) => tx
     .delete(registryChecks)
     .where(and(eq(registryChecks.id, checkId), target.clientId ? eq(registryChecks.clientId, target.clientId) : eq(registryChecks.matterId, target.matterId!), eq(registryChecks.createdById, user.id))));

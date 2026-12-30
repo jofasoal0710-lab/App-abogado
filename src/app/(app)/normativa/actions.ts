@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { matterCitations } from "@/db/schema";
 import { optStr, str, type ActionState } from "@/lib/actions";
-import { getAccessibleMatter } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/dates";
 import { parseLawText } from "@/lib/law-parser";
@@ -14,7 +14,7 @@ import { asActor } from "@/lib/data-audit";
 
 export async function deleteCitationAction(matterId: number, citationId: number) {
   const user = await requireUser();
-  if (!(await getAccessibleMatter(user, matterId))) return;
+  if (!(await getWritableMatter(user, matterId))) return;
   await asActor(user.id, (tx) => tx.delete(matterCitations).where(and(eq(matterCitations.id, citationId), eq(matterCitations.matterId, matterId))));
   revalidatePath(`/expedientes/${matterId}`);
 }

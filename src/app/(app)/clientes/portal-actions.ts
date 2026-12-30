@@ -6,7 +6,8 @@ import { db } from "@/db";
 import { documentRequestItems, documentRequests, documents, matters, portalLinks } from "@/db/schema";
 import { parseRequestItems } from "@/lib/document-requests";
 import { str, type ActionState } from "@/lib/actions";
-import { getAccessibleClient, getAccessibleMatter } from "@/lib/access";
+import { getAccessibleClient } from "@/lib/access";
+import { getWritableMatter } from "@/lib/matter-write";
 import { CLIENT_ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { stampSessionActor } from "@/lib/data-audit";
@@ -62,7 +63,7 @@ export async function revokePortalLinkAction(linkId: number, clientId: number): 
 /** Muestra u oculta un expediente en el portal de su cliente. */
 export async function toggleMatterPortalAction(matterId: number): Promise<void> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter || !(await managedClient(user, matter.clientId))) return;
   await db.transaction(async (tx) => {
     await stampSessionActor(tx);
@@ -75,7 +76,7 @@ export async function toggleMatterPortalAction(matterId: number): Promise<void> 
 /** Comparte o deja de compartir un documento con el cliente (solo se ve si el expediente también está compartido). */
 export async function toggleDocumentPortalAction(documentId: number, matterId: number): Promise<void> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter || !(await managedClient(user, matter.clientId))) return;
   const [d] = await db.select({ shared: documents.portalShared }).from(documents).where(and(eq(documents.id, documentId), eq(documents.matterId, matterId)));
   if (!d) return;
@@ -89,7 +90,7 @@ export async function toggleDocumentPortalAction(documentId: number, matterId: n
 /** Pide documentos al cliente: aparecen en su portal para que los suba. */
 export async function createDocumentRequestAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter || !(await managedClient(user, matter.clientId))) return { error: CLIENT_ACCESS_DENIED };
   const checked = formData.getAll("item").filter((v): v is string => typeof v === "string");
   const parsed = parseRequestItems(checked, str(formData, "extra"));
@@ -107,7 +108,7 @@ export async function createDocumentRequestAction(matterId: number, _prev: Actio
 /** Cierra un pedido: deja de aparecer en el portal (lo recibido se queda en Documentos). */
 export async function closeDocumentRequestAction(requestId: number, matterId: number): Promise<void> {
   const user = await requireUser();
-  const matter = await getAccessibleMatter(user, matterId);
+  const matter = await getWritableMatter(user, matterId);
   if (!matter || !(await managedClient(user, matter.clientId))) return;
   await db.transaction(async (tx) => {
     await stampSessionActor(tx);

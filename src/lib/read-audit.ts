@@ -11,6 +11,8 @@ type Target = {
   clientId?: number | null;
   kind: "ficha" | "documento" | "factura" | "cliente";
   detail: string;
+  /** Registrar aunque el expediente sea abierto (supervisión de la administración). */
+  force?: boolean;
 };
 
 /**
@@ -21,8 +23,8 @@ export async function logRead(user: { id: number }, t: Target): Promise<boolean>
   const matterId = t.matterId ?? null;
   const clientId = matterId === null ? (t.clientId ?? null) : null;
 
-  let relevant = false;
-  if (matterId !== null) {
+  let relevant = t.force === true && matterId !== null;
+  if (matterId !== null && !relevant) {
     const [m] = await db.select({ v: matters.visibility }).from(matters).where(eq(matters.id, matterId)).limit(1);
     relevant = !!m && m.v !== "abierto";
   } else if (clientId !== null) {

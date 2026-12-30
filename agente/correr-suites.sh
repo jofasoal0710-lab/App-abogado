@@ -20,11 +20,19 @@ curl -s -o /dev/null http://localhost:3100/login || bash "$ROOT/agente/servidor.
 curl -s -o /dev/null http://localhost:3101/login || bash "$ROOT/agente/servidor.sh" 3101 nosmtp >/dev/null
 
 # nombre:modo (smtp = servidor 3100; nosmtp = servidor 3101). Las de «lote7» reinician el servidor, por eso va al final.
-TODAS="lote5 lote6 lote8 lote9 lote10 lote10b lote11:smtp lote11:nosmtp cobro2 lote12:smtp lote12:nosmtp lote13 lote13-dark lote15 mejoras4 smoke portal-resumen ux video2 video3 video4 video5 video6 video7 video8 video9 video10 video11 video12 video13 video14 nivel1 serie-acceso nulos codigo1 demanda pizarra lote14 lote7"
+TODAS="ia-simulada ia-simulada:ia lote5 lote6 lote8 lote9 lote10 lote10b lote11:smtp lote11:nosmtp cobro2 lote12:smtp lote12:nosmtp lote13 lote13-dark lote15 lote15b mejoras4 smoke portal-resumen ux video2 video3 video4 video5 video6 video7 video8 video9 video10 video11 video12 video13 video14 nivel1 serie-acceso nulos codigo1 demanda pizarra lote14 lote7"
 LISTA=${*:-$TODAS}
 
 correr() { # $1 suite  $2 modo  $3 intento
   local base=http://localhost:3100; [ "$2" = "nosmtp" ] && base=http://localhost:3101
+  # Modo «ia»: servidor del puerto 3102 con «Mejorar con IA» encendida contra una API simulada.
+  if [ "$2" = "ia" ]; then
+    base=http://localhost:3102
+    # Siempre se reinicia: un servidor viejo de otra compilación o de otra base de datos rechazaría el inicio de sesión.
+    bash "$ROOT/agente/servidor.sh" 3102 ia >/dev/null
+    ( cd "$ROOT/agente/suites" && BASE_URL=$base IA_SIMULADA=1 timeout 1200 xvfb-run -a node "$1.cjs" ) > "$OUT/$1-$2.log" 2>&1
+    return
+  fi
   ( cd "$ROOT/agente/suites" && BASE_URL=$base timeout 1200 xvfb-run -a node "$1.cjs" ${2:+$2} ) > "$OUT/$1${2:+-$2}.log" 2>&1
 }
 # Suites del revisor de código (aparte de TODAS, para no chocar con los cambios de esa línea).

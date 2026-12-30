@@ -1,3 +1,4 @@
+import { WRITE_DENIED, getWritableMatter } from "@/lib/matter-write";
 import { getCurrentUser } from "@/lib/auth";
 import { writingDocx } from "@/lib/docx-export";
 import { getTemplate } from "@/lib/forms/templates";
@@ -17,6 +18,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const w = Number.isInteger(id) ? await getAccessibleWriting(user, id) : null;
   const tpl = w ? getTemplate(w.templateKey) : null;
   if (!w || !tpl) return new Response("No encontrado", { status: 404 });
+  if (w.matterId && !(await getWritableMatter(user, w.matterId))) return new Response(WRITE_DENIED, { status: 403 });
   if (w.matterId) await logRead(user, { matterId: w.matterId, kind: "documento", detail: `Descargó el escrito: ${w.title}` });
 
   const bytes = writingDocx(w.title, tpl.render(w.values), { author: user.name });
