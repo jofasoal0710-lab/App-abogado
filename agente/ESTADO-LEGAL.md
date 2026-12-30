@@ -1,11 +1,11 @@
 # Estado del agente especialista en derecho
 
-**Última vuelta:** ninguna todavía
+**Última vuelta:** 2026-12-30 (área 1: análisis de demandas). Próxima: área 2 (contestación: excepciones y respuestas), empezando por D-1.
 
 ## Rotación de áreas (una por vuelta)
 | Orden | Área | Última vez |
 |---|---|---|
-| 1 | Análisis de demandas: tipo de proceso, plazo para contestar, partes, cuantía, hechos, pretensiones | — |
+| 1 | Análisis de demandas: tipo de proceso, plazo para contestar, partes, cuantía, hechos, pretensiones | 2026-12-30 |
 | 2 | Contestación de demanda: excepciones previas y de fondo, respuesta hecho por hecho | — |
 | 3 | Normativa: carga, parseo de artículos, buscador, rangos y citas | — |
 | 4 | Plazos procesales: días hábiles, feriados, cierre colectivo, notificación | — |
@@ -21,7 +21,14 @@
 `sinalevi.go.cr` (leyes y reglamentos vigentes), `pgrweb.go.cr` (Procuraduría, normativa y dictámenes), `www.tse.go.cr`. Lo demás, no accesible.
 
 ## Hallazgos abiertos
-(ninguno)
+D-1 (Alto, contencioso), D-2, D-3, D-4, D-5, V-3, V-4. Detalle en `coordinacion/PIZARRA.md`.
 
 ## «Verificar» (dudas que debe confirmar una persona)
-(ninguna)
+D-6 (excepciones en la oposición de alimentos), V-6 (feriados y recesos).
+
+## Verificado en el texto cargado (SINALEVI) el 2026-12-30
+CPC 35.1, 37, 102.1, 103.2, 110-112 · CT 437, 440, 497-500, 504, 506 · CPF 221, 223, 224, 269-273 · CPCA 63-67.
+
+## Notas
+- `bash agente/correr-suites.sh demanda` (no está en la batería por defecto). Tras recompilar, reiniciar `agente/servidor.sh 3100 smtp`.
+- El texto pegado en la pantalla necesita 40 palabras o más.
