@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { analyzeDemand, answerValues, defensesFor, detectFiledOn, detectParties, factsRef, findPossibleCitations, petitoria, detectProcess, emptyAnswers, findAmounts, findCitations, findDates, headingOf, observations, PROCESSES, parseMoney, sameParty, sanitizeAnswers, splitItems } from "../src/lib/demand-analysis";
+import { answerReview, analyzeDemand, answerValues, defensesFor, detectFiledOn, detectParties, factsRef, findPossibleCitations, petitoria, detectProcess, emptyAnswers, findAmounts, findCitations, findDates, headingOf, observations, PROCESSES, parseMoney, sameParty, sanitizeAnswers, splitItems } from "../src/lib/demand-analysis";
 
 const laboral = readFileSync(new URL("./fixtures/demanda-laboral.txt", import.meta.url), "utf8");
 
@@ -256,5 +256,24 @@ describe("demandas de redacción menos habitual", () => {
   it("señala como «posible cita» un número seguido de «del Código…» sin la palabra artículo", () => {
     expect(findPossibleCitations("Según el 801 del Código de Comercio, la mora corre.")).toMatchObject([{ articles: ["801"], law: "Código de Comercio" }]);
     expect(findPossibleCitations("Según el artículo 801 del Código de Comercio, la mora corre.")).toEqual([]);
+  });
+});
+
+describe("repaso antes de redactar la contestación", () => {
+  const a = analyzeDemand("JUZGADO DE TRABAJO\nDEMANDA ORDINARIA LABORAL\nHECHOS:\n1. Trabajé desde 2020.\n2. Me despidieron.\nPRETENSIONES:\n1. Preaviso.\nESTIMACIÓN: ₡5.000.000");
+  it("lista lo que falta y lo que conviene revisar", () => {
+    const r = answerReview(a, emptyAnswers());
+    expect(r[0]).toMatchObject({ level: "falta" });
+    expect(r[0].text).toMatch(/hechos 1 y 2/);
+    expect(r.map((x) => x.text).join(" ")).toMatch(/estima su cuantía|prueba propia|fundamento|notificaron/);
+  });
+  it("sin nada pendiente no devuelve avisos", () => {
+    const ans = emptyAnswers();
+    ans.facts = { "1": { a: "admito" }, "2": { a: "rechazo", why: "Fue por mutuo acuerdo." } };
+    ans.estimatePosition = "Se acepta.";
+    ans.ownEvidence = "Planillas.";
+    ans.legalGrounds = "CT art. 28.";
+    ans.notifiedOn = "2026-12-01";
+    expect(answerReview(a, ans)).toEqual([]);
   });
 });

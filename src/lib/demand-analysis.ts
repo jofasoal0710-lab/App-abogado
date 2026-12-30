@@ -915,3 +915,26 @@ export function petitoria(a: DemandAnalysis, ans: Answers, hasDefenses: boolean,
   out.push("Que se resuelva sin especial condena en costas.");
   return out;
 }
+
+
+export type ReviewItem = { level: "falta" | "revisar"; text: string };
+
+/**
+ * Repaso antes de redactar: lo que todavía queda sin responder y saldría como [PENDIENTE] en el escrito, o que conviene
+ * mirar (una excepción sin razón, la estimación sin posición, el plazo sin calcular).
+ */
+export function answerReview(a: DemandAnalysis, ans: Answers): ReviewItem[] {
+  const out: ReviewItem[] = [];
+  const kind = ans.process ?? a.process;
+  const unanswered = a.facts.filter((f) => !ans.facts[String(f.n)]?.a).map((f) => f.n);
+  if (unanswered.length) out.push({ level: "falta", text: `Sin responder ${unanswered.length === 1 ? "el hecho" : "los hechos"} ${listNums(unanswered.slice(0, 12))}${unanswered.length > 12 ? " y otros" : ""}.` });
+  const noReason = a.facts.filter((f) => ["rechazo", "variantes", "desconozco"].includes(ans.facts[String(f.n)]?.a ?? "") && !ans.facts[String(f.n)]?.why?.trim()).map((f) => f.n);
+  if (noReason.length) out.push({ level: "revisar", text: `${noReason.length === 1 ? "El hecho" : "Los hechos"} ${listNums(noReason.slice(0, 12))} ${noReason.length === 1 ? "se rechaza, se admite con variantes o se desconoce" : "se rechazan, se admiten con variantes o se desconocen"} sin explicar por qué.` });
+  const defNoWhy = defensesFor(kind).filter((d) => ans.defenses[d.key]?.on && !ans.defenses[d.key]?.why?.trim()).map((d) => d.label);
+  if (defNoWhy.length) out.push({ level: "falta", text: `Excepción sin razonar: ${defNoWhy.slice(0, 4).join("; ")}${defNoWhy.length > 4 ? "…" : ""}.` });
+  if (a.estimate && !ans.estimatePosition.trim()) out.push({ level: "revisar", text: "La demanda estima su cuantía y no has dicho si la aceptas." });
+  if (!ans.ownEvidence.trim()) out.push({ level: "revisar", text: "No ofreces prueba propia." });
+  if (!ans.legalGrounds.trim()) out.push({ level: "revisar", text: "Falta el fundamento de derecho." });
+  if (!ans.notifiedOn) out.push({ level: "revisar", text: "No indicaste cuándo te notificaron: el plazo no se puede calcular." });
+  return out;
+}

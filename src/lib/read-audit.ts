@@ -53,3 +53,8 @@ export async function logRead(user: { id: number }, t: Target): Promise<boolean>
 }
 
 export const READ_VERBS = { ficha: "Abrió", documento: "Descargó", factura: "Abrió la factura", cliente: "Abrió el cliente" } as const;
+
+/** Desde cuándo mirar los accesos: hace `days` días. */
+export function readsSince(days: number, now = new Date()): Date {
+  return new Date(now.getTime() - days * 86400_000);
+}

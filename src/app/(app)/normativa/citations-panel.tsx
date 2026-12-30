@@ -4,7 +4,8 @@ import { CopyButton } from "@/components/copy-button";
 import { ConfirmButton } from "@/components/form";
 import { EmptyState } from "@/components/ui";
 import { db } from "@/db";
-import { matterCitations } from "@/db/schema";
+import { matterCitations, matterNotes, writings } from "@/db/schema";
+import { findVotes } from "@/lib/votes";
 import { citationText, legalBasis, NEXUS_URL, normReference, SCIJ_URL } from "@/lib/normativa";
 import { OpenRegistry } from "../registros/open-registry";
 import { articleNumbersFrom } from "@/lib/law-parser";
@@ -27,6 +28,23 @@ export async function CitationsPanel({ matterId }: { matterId: number }) {
       }),
     ),
   );
+  // Votos y sentencias que se citan en los escritos y en las notas del expediente.
+  const [wr, nt] = await Promise.all([
+    db.select({ id: writings.id, title: writings.title, values: writings.values }).from(writings).where(eq(writings.matterId, matterId)),
+    db.select({ id: matterNotes.id, body: matterNotes.body }).from(matterNotes).where(eq(matterNotes.matterId, matterId)),
+  ]);
+  const votes: { v: ReturnType<typeof findVotes>[number]; from: string; href: string }[] = [];
+  const seenVotes = new Set<string>();
+  const addVotes = (text: string, from: string, href: string) => {
+    for (const v of findVotes(text)) {
+      const key = v.id ?? v.raw.toLowerCase();
+      if (seenVotes.has(key)) continue;
+      seenVotes.add(key);
+      votes.push({ v, from, href });
+    }
+  };
+  for (const w of wr) addVotes(Object.values(w.values ?? {}).join("\n"), `Escrito: ${w.title}`, `/escritos/${w.id}`);
+  for (const n of nt) addVotes(n.body, "Nota del expediente", `/expedientes/${matterId}?tab=notas`);
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <section className="card lg:col-span-3">
@@ -87,6 +105,27 @@ export async function CitationsPanel({ matterId }: { matterId: number }) {
         <OpenExplorerButton context={{ kind: "matter", matterId }} label="Buscar y agregar normas" className="btn-primary w-full sm:w-auto" />
         <p className="mt-3 text-xs text-ink-500">También puedes agregar a mano un reglamento, un decreto o un voto que no esté en la app.</p>
       </section>
+
+      {votes.length > 0 && (
+        <section className="card lg:col-span-5" aria-labelledby="votos-citados" data-testid="votos-citados">
+          <div className="border-b border-ink-100 px-5 py-3">
+            <h2 id="votos-citados" className="font-serif text-lg font-semibold">Votos y sentencias citados</h2>
+            <p className="text-xs text-ink-500">Salen de los escritos y las notas de este expediente. La app no tiene el texto de la jurisprudencia: revisa cada voto en el buscador oficial antes de presentar.</p>
+          </div>
+          <ul className="divide-y divide-ink-100">
+            {votes.map(({ v, from, href }) => (
+              <li key={(v.id ?? v.raw) + href} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-ink-900">{v.id ?? v.raw}{v.court ? <span className="font-normal text-ink-600"> · {v.court}</span> : null}</p>
+                  <p className="text-xs text-ink-500"><Link className="link" href={href}>{from}</Link></p>
+                  {v.problem && <p role="alert" className="mt-1 text-xs text-amber-800 dark:text-amber-300">{v.problem}</p>}
+                </div>
+                <OpenRegistry url={NEXUS_URL} label="Buscar en Nexus PJ" reference={v.id ?? v.raw} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

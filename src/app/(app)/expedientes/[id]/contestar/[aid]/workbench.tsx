@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { procedureDeadline } from "@/lib/calculators";
-import { EVIDENCE_LABELS, FACT_ANSWERS, PROCESSES, defensesFor, type Answers, type DemandAnalysis, type FactAnswer, type ProcessKind } from "@/lib/demand-analysis";
+import { EVIDENCE_LABELS, FACT_ANSWERS, PROCESSES, answerReview, defensesFor, type Answers, type DemandAnalysis, type FactAnswer, type ProcessKind } from "@/lib/demand-analysis";
 import type { ActionState } from "@/lib/actions";
 import { insertAt } from "@/lib/writing-phrases";
 import type { TextIssue } from "@/lib/text-rules";
@@ -582,6 +582,26 @@ export function Workbench({ id, analysis, points, initial, save, generate, addDe
         </label>
       </section>
 
+      {(() => {
+        const review = answerReview(analysis, ans);
+        return (
+          <section className="card card-pad" aria-labelledby="repaso" data-testid="repaso">
+            <h2 id="repaso" className="font-serif text-lg font-semibold">Repaso antes de redactar</h2>
+            {review.length === 0 ? (
+              <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-300">Todo respondido: el escrito saldrá sin [PENDIENTE].</p>
+            ) : (
+              <ul className="mt-2 space-y-1 text-sm">
+                {review.map((r, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className={r.level === "falta" ? "badge-red" : "badge-amber"}>{r.level === "falta" ? "Falta" : "Revisa"}</span>
+                    <span className="text-ink-800">{r.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })()}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
