@@ -212,6 +212,9 @@ main :where(h1, h2, h3, h4, p, li, dd, dt, td, th, a, label, summary) { overflow
 /* En las tablas que se desplazan solas no se parten palabras ni montos («Pers-ona», «₡360,0-0»): la tabla se corre de lado.
    Con «anywhere» las columnas se encogían hasta una letra; «break-word» solo parte lo que de verdad no cabe. */
 main .overflow-x-auto > .table :where(td, th, a, p, li) { overflow-wrap: break-word; }
+/* Una tabla que se desplaza de lado nunca ensancha la página. Los textos solo para lectores de pantalla (sr-only, posición absoluta)
+   se recortan con su contenedor: sin «relative» se salían de él y ensanchaban toda la página en el teléfono. */
+main .overflow-x-auto { position: relative; min-width: 0; max-width: 100%; }
 
 /*
  * Movimiento: entradas suaves al cambiar de pantalla, tarjetas que aparecen escalonadas y se elevan al pasar

@@ -188,7 +188,8 @@ const axeOf = async (page, label) => {
   const hmp = await login(hm, "lucia@bufete.local", "demo-bufete-2026");
   await hmp.goto(`/documentos/${doc.id}`);
   await axeOf(hmp, "panel de compartir (móvil oscuro)");
-  check("el panel no desborda en el móvil", await hmp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  check("el panel no desborda en el móvil", await hmp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    await hmp.evaluate(() => `${document.documentElement.scrollWidth}/${window.innerWidth} · ` + [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 8).map((e) => e.tagName + "." + String(e.className).slice(0, 50) + " r=" + Math.round(e.getBoundingClientRect().right)).join(" | ")));
 
   await browser.close();
   await q("update matters set visibility='abierto'");
