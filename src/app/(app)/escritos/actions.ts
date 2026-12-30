@@ -50,7 +50,7 @@ export async function createWritingAction(templateKey: string, matterId: number 
   const missing = missingRequired(tpl, values);
   if (missing.length) return { error: `Falta: ${missing.join(", ")}.` };
 
-  const title = String(formData.get("title") ?? "").trim().slice(0, 200) || tpl.title;
+  const title = str(formData, "title").slice(0, 200) || tpl.title;
 
   // Una escritura de un notario con perfil se anota en su protocolo con el número indicado (que no puede repetirse).
   const notary = tpl.kind === "escritura" && can(user, "notaria.usar") ? await getNotaryProfile(user.id) : null;
@@ -93,7 +93,7 @@ export async function updateWritingAction(id: number, _prev: ActionState, formDa
   const values = cleanValues(tpl, readValues(formData));
   const missing = missingRequired(tpl, values);
   if (missing.length) return { error: `Falta: ${missing.join(", ")}.` };
-  const title = String(formData.get("title") ?? "").trim().slice(0, 200) || tpl.title;
+  const title = str(formData, "title").slice(0, 200) || tpl.title;
   const dd = deedData(values);
   const [deed] = await db.select({ id: deeds.id, notaryId: deeds.notaryId }).from(deeds).where(eq(deeds.writingId, id));
   if (deed && dd.number) {

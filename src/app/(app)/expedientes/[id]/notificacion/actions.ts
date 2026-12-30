@@ -1,5 +1,6 @@
 "use server";
 
+import { str } from "@/lib/actions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -29,11 +30,11 @@ export async function saveNotificationAction(matterId: number, _prev: NotifState
   if (!proposed.length) return { error: "La fecha de notificación no es válida." };
   const chosen = proposed.filter((d) => formData.get(`sel_${d.key}`) === "1");
   for (const d of chosen) {
-    const t = String(formData.get(`titulo_${d.key}`) ?? "").trim();
+    const t = str(formData, `titulo_${d.key}`);
     if (t.length < 3 || t.length > 250) return { error: "Cada título debe tener entre 3 y 250 caracteres." };
     d.title = t;
   }
-  const detail = String(formData.get("detalle") ?? "").trim().slice(0, 500) || null;
+  const detail = str(formData, "detalle").slice(0, 500) || null;
 
   await db.transaction(async (tx) => {
     await tx.insert(matterNotifications).values({ matterId, notifiedOn: notified, kind: kindId, detail, createdById: user.id });

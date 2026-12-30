@@ -1,5 +1,6 @@
 "use server";
 
+import { str } from "@/lib/actions";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -12,7 +13,7 @@ export type TemplateState = { ok?: string; error?: string };
 export async function saveTemplateAction(key: string, _prev: TemplateState, formData: FormData): Promise<TemplateState> {
   const user = await requirePermission("plantillas.gestionar");
   if (!isTemplateKey(key)) return { error: "Ese mensaje no existe." };
-  const body = String(formData.get("body") ?? "").replace(/\r\n/g, "\n").trim();
+  const body = str(formData, "body").replace(/\r\n/g, "\n");
   if (!body) return { error: "El mensaje no puede quedar vacío. Para volver al texto original, usa «Volver al original»." };
   if (body.length > MAX_TEMPLATE_LENGTH) return { error: `El mensaje es demasiado largo (máximo ${MAX_TEMPLATE_LENGTH} caracteres).` };
   const bad = unknownPlaceholders(key, body);

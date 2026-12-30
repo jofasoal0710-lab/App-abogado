@@ -1,5 +1,6 @@
 "use server";
 
+import { str } from "@/lib/actions";
 import { isDeadlineBase } from "@/lib/date-limits";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -40,7 +41,7 @@ async function loadAnalysis(id: number) {
 export async function startDemandAnalysisAction(matterId: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   if (!(await getAccessibleMatter(user, matterId))) return { error: ACCESS_DENIED };
-  const pasted = String(formData.get("text") ?? "").trim();
+  const pasted = str(formData, "text");
   const documentId = Number(formData.get("documentId")) || null;
   let text: string;
   let sourceName: string;
