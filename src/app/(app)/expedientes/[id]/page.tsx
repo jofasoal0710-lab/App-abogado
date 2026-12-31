@@ -302,14 +302,16 @@ export default async function MatterPage({
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <Stat
+          color="pino"
           label="Pendiente de facturar"
           value={formatMoney(toInvoiceCents)}
           hint={matter.billingType === "tarifa_fija" ? "Honorarios fijos aún no facturados" : `${formatDuration(pending.minutes)} facturables`}
         />
         {seesBilling && (
           <>
-            <Stat label="Facturado (total a pagar)" value={formatMoney(invoicedCents)} hint={`${active.length} ${active.length === 1 ? "factura" : "facturas"}`} />
+            <Stat color="azul" label="Facturado (total a pagar)" value={formatMoney(invoicedCents)} hint={`${active.length} ${active.length === 1 ? "factura" : "facturas"}`} />
             <Stat
+              color={invoicedCents - paidCents > 0 ? "ciruela" : "violeta"}
               label="Pendiente de cobro"
               value={formatMoney(Math.max(0, invoicedCents - paidCents))}
               tone={invoicedCents - paidCents > 0 ? "warn" : "default"}

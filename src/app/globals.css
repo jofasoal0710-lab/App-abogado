@@ -350,7 +350,7 @@ form:has(select[name="kind"] option[value="audiencia"]:checked) [data-hearing-fi
   --bg-2: #fadccb;
   --bg-3: color-mix(in oklab, var(--p-100) 55%, #ece8fb);
   --lima: #cdf56a;
-  --cursiva: color-mix(in oklab, var(--p-600) 85%, #4f6fb5);
+  --cursiva: var(--p-700);
 }
 :root[data-theme="dark"] {
   --bg-1: color-mix(in oklab, var(--p-900) 85%, #0b1020);
