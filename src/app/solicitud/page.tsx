@@ -15,11 +15,11 @@ export default async function IntakePage() {
   const siteKey = turnstileSiteKey();
   const nonce = siteKey ? ((await headers()).get("x-nonce") ?? undefined) : undefined;
   return (
-    <div className="min-h-screen bg-ink-50">
-      <header className="border-b border-ink-200 bg-surface">
+    <div className="min-h-screen">
+      <header className="tile tile-brand rounded-none">
         <div className="mx-auto max-w-3xl px-4 py-5">
-          <p className="font-serif text-xl font-semibold">{config.firmName}</p>
-          <p className="text-sm text-ink-500">Solicitud de consulta</p>
+          <p className="font-serif text-2xl font-semibold">{config.firmName}</p>
+          <p className="cursiva text-lg">Solicitud de consulta</p>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">

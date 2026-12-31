@@ -25,12 +25,12 @@ export default async function CitaPage() {
   const lawyer = host?.name ?? config.firmName;
 
   return (
-    <div className="min-h-screen bg-ink-50">
-      <header className="border-b border-ink-200 bg-surface">
+    <div className="min-h-screen">
+      <header className="tile tile-brand rounded-none">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-4">
           <div>
-            <p className="font-serif text-lg font-semibold">{config.firmName}</p>
-            <p className="text-xs text-ink-500">Cita en video</p>
+            <p className="font-serif text-2xl font-semibold">{config.firmName}</p>
+            <p className="cursiva text-lg">Cita en video</p>
           </div>
         </div>
       </header>

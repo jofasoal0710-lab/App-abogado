@@ -45,15 +45,15 @@ export default async function PortalPage() {
   const owedCents = data.invoices.reduce((n, i) => n + (i.status === "pagada" ? 0 : i.outstandingCents), 0);
 
   return (
-    <div className="min-h-screen bg-ink-50">
-      <header className="border-b border-ink-200 bg-surface">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4">
+    <div className="min-h-screen">
+      <header className="tile tile-brand rounded-none">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-5">
           <div>
-            <p className="font-serif text-lg font-semibold">{config.firmName}</p>
-            <p className="text-xs text-ink-500">Portal del cliente · {s.clientName}</p>
+            <p className="font-serif text-2xl font-semibold">{config.firmName}</p>
+            <p className="cursiva text-lg">Portal del cliente · {s.clientName}</p>
           </div>
           <form action={portalLogoutAction}>
-            <button className="btn-secondary btn-sm">Salir</button>
+            <button className="btn btn-sm border border-white/40 text-white hover:bg-white/10">Salir</button>
           </form>
         </div>
       </header>
@@ -64,26 +64,26 @@ export default async function PortalPage() {
 
         {(pendingDocs > 0 || nextHearing || owedCents > 0) && (
           <section className="grid gap-3 sm:grid-cols-3" aria-label="Resumen" data-testid="portal-resumen">
-            <div className="card card-pad">
-              <p className="text-xs font-medium text-ink-600">Documentos que nos faltan</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="resumen-docs">{pendingDocs}</p>
-              <p className="text-xs text-ink-500">{pendingDocs === 0 ? "No nos debes ningún documento." : "Súbelos abajo, en cada caso."}</p>
+            <div className={`tile ${pendingDocs > 0 ? "tile-ciruela" : "tile-pino"} p-4 sm:p-5`}>
+              <p className="text-sm font-medium text-white/90">Documentos que nos faltan</p>
+              <p className="mt-1 text-3xl font-semibold tabular-nums" data-testid="resumen-docs">{pendingDocs}</p>
+              <p className="text-xs text-white/85">{pendingDocs === 0 ? "No nos debes ningún documento." : "Súbelos abajo, en cada caso."}</p>
             </div>
-            <div className="card card-pad">
-              <p className="text-xs font-medium text-ink-600">Próxima audiencia o cita</p>
+            <div className="tile tile-violeta p-4 sm:p-5">
+              <p className="text-sm font-medium text-white/90">Próxima audiencia o cita</p>
               {nextHearing ? (
                 <>
-                  <p className="mt-1 text-sm font-semibold" data-testid="resumen-audiencia">{dateTime(nextHearing.startsAt)}</p>
-                  <p className="text-xs text-ink-500">{nextHearing.hearingType ?? nextHearing.title}</p>
+                  <p className="mt-1 text-base font-semibold" data-testid="resumen-audiencia">{dateTime(nextHearing.startsAt)}</p>
+                  <p className="text-xs text-white/85">{nextHearing.hearingType ?? nextHearing.title}</p>
                 </>
               ) : (
-                <p className="mt-1 text-sm text-ink-500">No hay ninguna programada.</p>
+                <p className="mt-1 text-sm text-white/85">No hay ninguna programada.</p>
               )}
             </div>
-            <div className="card card-pad">
-              <p className="text-xs font-medium text-ink-600">Saldo pendiente de pago</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="resumen-saldo">{formatMoney(owedCents)}</p>
-              <p className="text-xs text-ink-500">{owedCents === 0 ? "Estás al día." : "Detalle en Facturas."}</p>
+            <div className={`tile ${owedCents > 0 ? "tile-azul" : "tile-pino"} p-4 sm:p-5`}>
+              <p className="text-sm font-medium text-white/90">Saldo pendiente de pago</p>
+              <p className="mt-1 text-3xl font-semibold tabular-nums" data-testid="resumen-saldo">{formatMoney(owedCents)}</p>
+              <p className="text-xs text-white/85">{owedCents === 0 ? "Estás al día." : "Detalle en Facturas."}</p>
             </div>
           </section>
         )}
