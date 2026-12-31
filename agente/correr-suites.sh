@@ -20,7 +20,7 @@ curl -s -o /dev/null http://localhost:3100/login || bash "$ROOT/agente/servidor.
 curl -s -o /dev/null http://localhost:3101/login || bash "$ROOT/agente/servidor.sh" 3101 nosmtp >/dev/null
 
 # nombre:modo (smtp = servidor 3100; nosmtp = servidor 3101). Las de «lote7» reinician el servidor, por eso va al final.
-TODAS="ia-simulada ia-simulada:ia lote5 lote6 lote8 lote9 lote10 lote10b lote11:smtp lote11:nosmtp cobro2 lote12:smtp lote12:nosmtp lote13 lote13-dark lote15 lote15b mejoras4 smoke portal-resumen ux video2 video3 video4 video5 video6 video7 video8 video9 video10 video11 video12 video13 video14 nivel1 serie-acceso nulos codigo1 demanda pizarra lote14 lote7"
+TODAS="ia-simulada ia-simulada:ia lote5 lote6 lote8 lote9 lote10 lote10b lote11:smtp lote11:nosmtp cobro2 lote12:smtp lote12:nosmtp lote13 lote13-dark lote15 lote15b lote16 mejoras4 smoke portal-resumen ux video2 video3 video4 video5 video6 video7 video8 video9 video10 video11 video12 video13 video14 nivel1 serie-acceso nulos codigo1 demanda pizarra lote14 lote7"
 LISTA=${*:-$TODAS}
 
 correr() { # $1 suite  $2 modo  $3 intento

@@ -6,15 +6,21 @@ import { and, eq } from "drizzle-orm";
 import { ConfirmButton } from "@/components/form";
 import { Breadcrumbs } from "@/components/ui";
 import { db } from "@/db";
-import { clients, demandAnalyses } from "@/db/schema";
+import { clients, demandAnalyses, events } from "@/db/schema";
 import { requireMatterPage } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
-import { todayISO } from "@/lib/dates";
+import { dayKey, todayISO } from "@/lib/dates";
+import { config } from "@/lib/config";
+import { clientMessages } from "@/lib/demand-client-messages";
+import { sanitizeCounterclaim } from "@/lib/demand-counterclaim";
+import type { ClientAnswers } from "@/lib/demand-client-answers";
 import { EVIDENCE_LABELS, PROCESSES, observations, sanitizeAnswers, type DemandAnalysis } from "@/lib/demand-analysis";
 import { checkCitations } from "@/lib/demand-db";
 import { pointByPoint } from "@/lib/demand-points";
-import { addAnswerDeadlineAction, deleteDemandAnalysisAction, fillMatterFromDemandAction, generateAnswerWritingAction, reanalyzeDemandAction, saveDemandAnswersAction } from "../../../contestar-actions";
+import { addAnswerDeadlineAction, deleteDemandAnalysisAction, fillMatterFromDemandAction, generateAnswerWritingAction, reanalyzeDemandAction, saveDemandAnswersAction, saveCounterclaimAction, setShareWithClientAction, applyClientAnswerAction } from "../../../contestar-actions";
 import { Workbench } from "./workbench";
+import { CounterclaimPanel } from "./counterclaim-panel";
+import { ClientCorner } from "./client-corner";
 import { checkSpellingAction } from "../../../../formularios/tools-actions";
 
 export const metadata: Metadata = { title: "Contestar la demanda" };
@@ -34,7 +40,12 @@ export default async function AnswerDemandPage({ params }: { params: Promise<{ i
   if (!row) notFound();
   const analysis = row.analysis as DemandAnalysis;
   const answers = sanitizeAnswers(row.answers, analysis);
-  const [[client], citations] = await Promise.all([db.select({ name: clients.name }).from(clients).where(eq(clients.id, matter.clientId)), checkCitations(analysis.citations)]);
+  const [[client], citations, [deadline]] = await Promise.all([
+    db.select({ name: clients.name, phone: clients.phone }).from(clients).where(eq(clients.id, matter.clientId)),
+    checkCitations(analysis.citations),
+    row.eventId ? db.select({ startsAt: events.startsAt }).from(events).where(eq(events.id, row.eventId)) : Promise.resolve([] as { startsAt: Date }[]),
+  ]);
+  const messages = clientMessages({ clientName: client?.name ?? "cliente", firmName: config.firmName, analysis, deadlineISO: deadline ? dayKey(deadline.startsAt) : null, questionnaireShared: row.shareWithClient });
   const today = todayISO();
   const obs = observations({ ...analysis, process: answers.process ?? analysis.process }, { clientName: client?.name, today, missingArticles: citations.filter((c) => c.loaded && c.missing.length).map((c) => ({ law: c.law, articles: c.missing })) });
   const points = pointByPoint(analysis, { text: row.text, clientName: client?.name, today });
@@ -125,7 +136,10 @@ export default async function AnswerDemandPage({ params }: { params: Promise<{ i
         </section>
       )}
 
+      <CounterclaimPanel id={aid} initial={sanitizeCounterclaim(row.counterclaim)} process={answers.process ?? analysis.process} save={saveCounterclaimAction} />
+
       <Workbench
+        key={row.updatedAt.getTime()}
         id={aid}
         analysis={analysis}
         points={points}
@@ -137,6 +151,18 @@ export default async function AnswerDemandPage({ params }: { params: Promise<{ i
         writingId={row.writingId}
         check={checkSpellingAction}
         today={today}
+      />
+
+      <ClientCorner
+        id={aid}
+        messages={messages}
+        phone={client?.phone ?? null}
+        portalShared={matter.portalShared}
+        shared={row.shareWithClient}
+        facts={analysis.facts.map((f) => ({ n: f.n, text: f.text }))}
+        answers={(row.clientAnswers ?? {}) as ClientAnswers}
+        setShare={setShareWithClientAction}
+        apply={applyClientAnswerAction}
       />
 
       {citations.length > 0 && (

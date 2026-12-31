@@ -387,6 +387,24 @@ export const GUIDES: Guide[] = [
     keywords: "tablero etapa kanban arrastrar admision tramite prueba sentencia recursos ejecucion",
   },
   {
+    key: "demanda-recibida",
+    title: "Analizar una demanda recibida",
+    group: "Trabajo diario",
+    match: /^\/expedientes\/analizar-demanda(\/\d+)?$/,
+    href: "/expedientes/analizar-demanda",
+    summary: "Sube una demanda que llegó de afuera (PDF o Word) aunque no tengas expediente: la app lee las partes y el juzgado, busca si ya son clientes y si ya existe el expediente, y tú confirmas antes de crear nada.",
+    howTo: [
+      { title: "Analizar una demanda nueva", steps: ["En Expedientes pulsa «Analizar una demanda» y sube el archivo (o pega el texto).", "Revisa lo que se leyó: partes, cédulas, juzgado y número de expediente judicial.", "Marca cuál parte es nuestro cliente. Si ya existe por cédula, se usa; si no, se crea.", "Elige agregar la demanda a un expediente existente o crear uno nuevo, y pulsa «Confirmar y continuar»."] },
+      { title: "Cuando nuestro cliente es la parte actora", steps: ["Marca a la parte actora como nuestro cliente.", "Se crea o se usa el expediente y se adjunta el documento; no se abre la contestación."] },
+    ],
+    faq: [
+      { q: "¿Se crea algo antes de confirmar?", a: "No. Hasta que pulsas «Confirmar y continuar» solo existe la demanda en espera, que se borra sola a los 7 días." },
+      { q: "¿Y si la demanda es un escaneo?", a: "Las imágenes no se pueden leer: copia el texto de la demanda y pégalo en el cuadro «O pegar el texto»." },
+      { q: "¿La app puede equivocarse con la cédula?", a: "Sí. Por eso aparece editable en la pantalla de revisión: corrígela antes de confirmar." },
+    ],
+    keywords: "demanda recibida analizar subir pdf word cliente expediente cedula contestar notificacion",
+  },
+  {
     key: "pedidos-acceso",
     title: "Pedidos de acceso",
     group: "Trabajo diario",

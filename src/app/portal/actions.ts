@@ -5,7 +5,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { documentRequestItems, documentRequests, documents, invoices, matters, paymentNotices, portalMessages } from "@/db/schema";
+import { demandAnalyses, documentRequestItems, documentRequests, documents, invoices, matters, paymentNotices, portalMessages } from "@/db/schema";
+import type { DemandAnalysis } from "@/lib/demand-analysis";
+import { answeredCount, mergeClientAnswers, sanitizeClientAnswers } from "@/lib/demand-client-answers";
 import { netTotal } from "@/lib/invoice-queries";
 import { parseMoneyToCents } from "@/lib/money";
 import { cleanMessage, cleanReference, MESSAGES_PER_DAY, NOTICES_PER_DAY } from "@/lib/portal-extra-core";
@@ -129,4 +131,43 @@ export async function portalPaymentNoticeAction(invoiceId: number, _prev: Portal
   revalidatePath("/portal");
   revalidatePath("/pendientes");
   return { ok: "Aviso enviado. Cuando el despacho confirme el pago, la factura se marcará como pagada." };
+}
+
+const DEMAND_ANSWERS_PER_DAY = 30;
+
+/** El cliente responde, hecho por hecho, lo que dice la demanda que recibió. Solo en sus expedientes compartidos y con el cuestionario publicado. */
+export async function portalDemandAnswersAction(analysisId: number, _prev: PortalFormState, formData: FormData): Promise<PortalFormState> {
+  const s = await getPortalSession();
+  if (!s) return { error: "Tu enlace caducó o fue revocado. Pide uno nuevo al despacho." };
+  const [row] = await db
+    .select({ id: demandAnalyses.id, matterId: demandAnalyses.matterId, analysis: demandAnalyses.analysis, clientAnswers: demandAnalyses.clientAnswers })
+    .from(demandAnalyses)
+    .innerJoin(matters, eq(matters.id, demandAnalyses.matterId))
+    .where(and(eq(demandAnalyses.id, analysisId), eq(demandAnalyses.shareWithClient, true), eq(matters.clientId, s.clientId), eq(matters.portalShared, true)))
+    .limit(1);
+  if (!row) return { error: "Esta lista de preguntas ya no está disponible." };
+  if (await consumeQuota(`portal-demanda|${s.linkId}`, DEMAND_ANSWERS_PER_DAY, 24 * 60)) return { error: "Hoy ya enviaste varias veces tus respuestas. Inténtalo mañana o llama al despacho." };
+  const analysis = row.analysis as DemandAnalysis;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("answers") ?? "{}"));
+  } catch {
+    return { error: "No se pudieron leer tus respuestas." };
+  }
+  const incoming = sanitizeClientAnswers(raw, analysis);
+  if (!Object.keys(incoming).length) return { error: "Marca al menos una respuesta antes de enviar." };
+  const merged = mergeClientAnswers(row.clientAnswers, incoming);
+  await db.transaction(async (tx) => {
+    await tx.update(demandAnalyses).set({ clientAnswers: merged, updatedAt: new Date() }).where(eq(demandAnalyses.id, row.id));
+    await tx.insert(portalMessages).values({
+      matterId: row.matterId,
+      clientId: s.clientId,
+      fromSide: "cliente",
+      body: `Respondí ${answeredCount(merged, analysis)} de ${analysis.facts.length} hechos de la demanda en el portal.`,
+    });
+  });
+  revalidatePath("/portal");
+  revalidatePath("/pendientes");
+  revalidatePath(`/expedientes/${row.matterId}/contestar/${row.id}`);
+  return { ok: "Respuestas enviadas. El despacho las verá en cuanto entre a la aplicación. Puedes volver a editarlas." };
 }

@@ -13,7 +13,9 @@ import { ACCESS_DENIED } from "@/lib/access-rules";
 import { requireUser } from "@/lib/auth";
 import { procedureDeadline } from "@/lib/calculators";
 import { stampSessionActor } from "@/lib/data-audit";
-import { PROCESSES, analyzeDemand, answerValues, sanitizeAnswers, type DemandAnalysis } from "@/lib/demand-analysis";
+import { PROCESSES, analyzeDemand, answerValues, sanitizeAnswers, type DemandAnalysis, type FactAnswer } from "@/lib/demand-analysis";
+import { counterclaimValues, sanitizeCounterclaim } from "@/lib/demand-counterclaim";
+import { STANCE_TO_ANSWER, type ClientStance } from "@/lib/demand-client-answers";
 import { extractStoredText } from "@/lib/demand-db";
 import { BLANK, cleanValues, initialValues } from "@/lib/forms/engine";
 import { getTemplate } from "@/lib/forms/templates";
@@ -110,7 +112,13 @@ export async function generateAnswerWritingAction(id: number) {
     // El tipo de proceso tal como lo nombra la demanda («PROCESO: ABREVIADO DE DIVORCIO»), si lo indica.
     ...(processLine(row.text) ? { tipoProceso: processLine(row.text)! } : {}),
     derecho: fromDemand.derecho || base.derecho || "",
+    // Contrademanda (solo si se activó): hechos, pretensiones, estimación y prueba que la abogada dejó guardados.
+    ...counterclaimValues(sanitizeCounterclaim(row.counterclaim)),
   });
+  // Con contrademanda, la petitoria también pide acogerla (si no, el escrito se contradiría a sí mismo).
+  if (Object.keys(counterclaimValues(sanitizeCounterclaim(row.counterclaim))).length) {
+    values.petitoria = [values.petitoria, "Que se acoja la contrademanda y se condene a la parte actora-reconvenida en los términos pedidos."].filter(Boolean).join("\n");
+  }
   const title = `Contestación de demanda${analysis.plaintiffs[0] ? ` de ${analysis.plaintiffs[0]}` : ""}`.slice(0, 200);
   const writingId = await db.transaction(async (tx) => {
     await stampSessionActor(tx);
@@ -203,4 +211,56 @@ export async function reanalyzeDemandAction(id: number): Promise<void> {
     await tx.update(demandAnalyses).set({ analysis, updatedAt: new Date() }).where(eq(demandAnalyses.id, id));
   });
   revalidatePath(`/expedientes/${ctx.row.matterId}/contestar/${id}`);
+}
+
+/** Guarda la contrademanda (reconvención) para incluirla al redactar la contestación. */
+export async function saveCounterclaimAction(id: number, json: string): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await loadAnalysis(id);
+  if (!ctx) return { ok: false, error: ACCESS_DENIED };
+  if (json.length > 80_000) return { ok: false, error: "Demasiado texto." };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return { ok: false, error: "Datos no válidos." };
+  }
+  const counterclaim = sanitizeCounterclaim(raw);
+  await db.transaction(async (tx) => {
+    await stampSessionActor(tx);
+    await tx.update(demandAnalyses).set({ counterclaim, updatedAt: new Date() }).where(eq(demandAnalyses.id, id));
+  });
+  return { ok: true };
+}
+
+/** Publica (o retira) en el portal del cliente la lista de preguntas por hecho. Exige que el expediente ya esté compartido con el cliente. */
+export async function setShareWithClientAction(id: number, on: boolean): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await loadAnalysis(id);
+  if (!ctx) return { ok: false, error: ACCESS_DENIED };
+  if (on && !ctx.matter.portalShared) {
+    return { ok: false, error: "Primero comparte el expediente con el cliente en su portal (pestaña «Portal» del expediente) y crea su enlace en la ficha del cliente." };
+  }
+  await db.transaction(async (tx) => {
+    await stampSessionActor(tx);
+    await tx.update(demandAnalyses).set({ shareWithClient: on, updatedAt: new Date() }).where(eq(demandAnalyses.id, id));
+  });
+  revalidatePath(`/expedientes/${ctx.matter.id}/contestar/${id}`);
+  return { ok: true };
+}
+
+/** Pasa la respuesta del cliente a la respuesta del hecho (sin pisar lo que la abogada ya escribió como explicación). */
+export async function applyClientAnswerAction(id: number, factNumber: number): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await loadAnalysis(id);
+  if (!ctx) return { ok: false, error: ACCESS_DENIED };
+  const given = (ctx.row.clientAnswers as Record<string, { stance?: ClientStance; note?: string }> | null)?.[String(factNumber)];
+  if (!given?.stance || !(given.stance in STANCE_TO_ANSWER)) return { ok: false, error: "El cliente no respondió ese hecho." };
+  const answers = sanitizeAnswers(ctx.row.answers, ctx.analysis);
+  const key = String(factNumber);
+  const mapped: FactAnswer = STANCE_TO_ANSWER[given.stance];
+  answers.facts[key] = { a: mapped, why: answers.facts[key]?.why?.trim() ? answers.facts[key].why : (given.note ?? "").slice(0, 2000) };
+  await db.transaction(async (tx) => {
+    await stampSessionActor(tx);
+    await tx.update(demandAnalyses).set({ answers, updatedAt: new Date() }).where(eq(demandAnalyses.id, id));
+  });
+  revalidatePath(`/expedientes/${ctx.matter.id}/contestar/${id}`);
+  return { ok: true };
 }

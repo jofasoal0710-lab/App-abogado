@@ -156,6 +156,24 @@ const demandaLaboral: FormTemplate = {
   ],
 };
 
+/** Contrademanda (reconvención) dentro de la contestación; solo sale si se llenó alguno de sus campos (CPC art. 38.1). */
+function contrademanda(v: Record<string, string>): Block[] {
+  const hechos = lines(v, "reconvencionHechos");
+  const pretensiones = lines(v, "reconvencionPretensiones");
+  const prueba = lines(v, "reconvencionPrueba");
+  const estimacion = v.reconvencionEstimacion?.trim();
+  if (!hechos.length && !pretensiones.length && !prueba.length && !estimacion) return [];
+  const out: Block[] = [
+    { t: "seccion", text: "CONTRADEMANDA (RECONVENCIÓN)" },
+    { t: "p", text: `Con fundamento en el artículo 38.1 del Código Procesal Civil, en este mismo escrito formulo contrademanda contra ${val(v, "contraparte")}, por ser conexa con la demanda, con base en los siguientes hechos y pretensiones.` },
+  ];
+  if (hechos.length) out.push({ t: "seccion", text: "HECHOS DE LA CONTRADEMANDA" }, listOr(v, "reconvencionHechos"));
+  if (pretensiones.length) out.push({ t: "seccion", text: "PRETENSIONES DE LA CONTRADEMANDA" }, listOr(v, "reconvencionPretensiones"));
+  if (estimacion) out.push({ t: "seccion", text: "ESTIMACIÓN DE LA CONTRADEMANDA" }, { t: "p", text: estimacion });
+  if (prueba.length) out.push({ t: "seccion", text: "PRUEBA DE LA CONTRADEMANDA" }, listOr(v, "reconvencionPrueba"));
+  return out;
+}
+
 const contestacion: FormTemplate = {
   key: "contestacion-demanda",
   kind: "escrito",
@@ -170,6 +188,10 @@ const contestacion: FormTemplate = {
     { name: "pretensiones", label: "Posición sobre las pretensiones y la estimación", type: "list", hint: "Una por línea: «Me opongo a la pretensión 1: …»." },
     { name: "excepciones", label: "Excepciones", type: "list", hint: "Por ejemplo: falta de derecho, prescripción… una por línea, razonadas." },
     { name: "pruebaActora", label: "Sobre la prueba de la parte actora", type: "list", hint: "Objeciones a la prueba ofrecida por la parte actora (opcional)." },
+    { name: "reconvencionHechos", label: "Contrademanda: hechos", type: "list", hint: "Solo si vas a reconvenir (CPC art. 38.1): un hecho por línea, en orden cronológico." },
+    { name: "reconvencionPretensiones", label: "Contrademanda: pretensiones", type: "list", hint: "Una pretensión clara e individualizada por línea." },
+    { name: "reconvencionEstimacion", label: "Contrademanda: estimación", type: "text", hint: "Estimación justificada en moneda nacional." },
+    { name: "reconvencionPrueba", label: "Contrademanda: prueba", type: "list", hint: "Un medio de prueba por línea." },
     { name: "prueba", label: "Prueba", type: "list" },
     F.derecho,
     { name: "petitoria", label: "Petitoria", type: "list", hint: "Lo que pides al juzgado, una petición por línea. Si lo dejas vacío: que se acojan las excepciones y se declare sin lugar la demanda." },
@@ -181,10 +203,11 @@ const contestacion: FormTemplate = {
     ...(lines(v, "pretensiones").length ? [{ t: "seccion", text: "SOBRE LAS PRETENSIONES" } as Block, listOr(v, "pretensiones")] : []),
     ...(lines(v, "excepciones").length ? [{ t: "seccion", text: "EXCEPCIONES" } as Block, listOr(v, "excepciones")] : []),
     ...(lines(v, "pruebaActora").length ? [{ t: "seccion", text: "SOBRE LA PRUEBA DE LA PARTE ACTORA" } as Block, listOr(v, "pruebaActora")] : []),
+    ...contrademanda(v),
     ...pruebaBloques(v, ["prueba"], true),
     ...derechoSeccion(v),
     { t: "seccion", text: "PETITORIA" },
-    lines(v, "petitoria").length ? listOr(v, "petitoria") : { t: "p", text: v.actuacion?.trim() ? "Solicito que se tenga por presentada en tiempo y forma la oposición, que se acoja y que se rechace la pretensión de la parte actora en todos sus extremos." : "Solicito que se acojan las excepciones opuestas y se declare sin lugar la demanda en todos sus extremos, con condena en costas a la parte actora." },
+    lines(v, "petitoria").length ? listOr(v, "petitoria") : { t: "p", text: v.actuacion?.trim() ? "Solicito que se tenga por presentada en tiempo y forma la oposición, que se acoja y que se rechace la pretensión de la parte actora en todos sus extremos." : "Solicito que se acojan las excepciones opuestas y se declare sin lugar la demanda en todos sus extremos, " + (contrademanda(v).length ? "que se acoja la contrademanda y se condene a la parte actora-reconvenida en los términos pedidos, " : "") + "con condena en costas a la parte actora." },
     ...cierre(v),
   ],
 };

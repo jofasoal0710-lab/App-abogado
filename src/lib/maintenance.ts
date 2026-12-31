@@ -1,7 +1,7 @@
 import "server-only";
 import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { docTemplates, documents, intakeFiles, intakeRequests, videoRecordingParts } from "@/db/schema";
+import { demandIntakes, docTemplates, documents, intakeFiles, intakeRequests, videoRecordingParts } from "@/db/schema";
 import { INTAKE_DISCARDED_RETENTION_DAYS } from "./intake";
 import { TRASH_FILE_KEEP_DAYS } from "./trash-core";
 import { purgeTrashedFiles } from "./trash";
@@ -43,6 +43,8 @@ export async function cleanupOrphanUploads(olderThanMinutes = orphanMinutes()): 
     for (const r of await db.select({ k: docTemplates.storageKey }).from(docTemplates).where(inArray(docTemplates.storageKey, chunk))) registered.add(r.k);
     // Y los adjuntos de las solicitudes de nuevos clientes.
     for (const r of await db.select({ k: intakeFiles.storageKey }).from(intakeFiles).where(inArray(intakeFiles.storageKey, chunk))) registered.add(r.k);
+    // Y las demandas recibidas que esperan confirmación (todavía no son un documento del expediente).
+    for (const r of await db.select({ k: demandIntakes.storageKey }).from(demandIntakes).where(inArray(demandIntakes.storageKey, chunk))) if (r.k) registered.add(r.k);
     // Y los documentos borrados hace poco: la papelera los conserva unos días y se pueden restaurar.
     for (const r of (await db.execute<{ k: string }>(sql`select data->>'storage_key' as k from data_audit where table_name = 'documents' and op = 'borrado' and at > now() - make_interval(days => ${TRASH_FILE_KEEP_DAYS}) and data->>'storage_key' in (${sql.join(chunk.map((c) => sql`${c}`), sql`, `)})`)).rows) registered.add(r.k);
     // Y los trozos de una grabación de cita en video que aún se está armando (una cita larga supera la hora).
@@ -76,6 +78,7 @@ export async function runMaintenance(): Promise<{ orphanUploads: OrphanCleanup; 
   await db.execute(sql`delete from backup_runs where at < now() - interval '90 days'`);
   await db.execute(sql`delete from backup_restore_tests where at < now() - interval '365 days'`);
   await purgeDiscardedIntake();
+  await purgeStaleDemandIntakes().catch((err) => console.error("[demandas] no se pudieron limpiar:", err));
   await purgeTrashedFiles().catch((err) => console.error("[papelera] no se pudo limpiar:", err));
   // Copia de seguridad diaria (SEC-001). Un fallo queda en backup_runs y se ve en /seguridad/respaldos.
   let backup: string | null = null;
@@ -98,6 +101,15 @@ export async function runMaintenance(): Promise<{ orphanUploads: OrphanCleanup; 
     console.error("[respaldo] error en la restauración de prueba:", err);
   }
   return { orphanUploads, backup };
+}
+
+/** Demandas recibidas que nadie confirmó en 7 días: se borran con su archivo. */
+export async function purgeStaleDemandIntakes(): Promise<number> {
+  const old = await db.select({ id: demandIntakes.id, k: demandIntakes.storageKey }).from(demandIntakes).where(sql`${demandIntakes.createdAt} < now() - interval '7 days'`).limit(200);
+  if (!old.length) return 0;
+  await db.delete(demandIntakes).where(inArray(demandIntakes.id, old.map((o) => o.id)));
+  for (const o of old) if (o.k) await deleteFile(o.k).catch(() => undefined);
+  return old.length;
 }
 
 /** Solicitudes descartadas hace más de INTAKE_DISCARDED_RETENTION_DAYS: se borran con sus adjuntos. */

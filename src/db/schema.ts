@@ -1325,10 +1325,41 @@ export const demandAnalyses = pgTable(
     createdById: integer("created_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Contrademanda (reconvención) opcional: hechos, pretensiones, prueba y estimación (lib/demand-counterclaim.ts). */
+    counterclaim: jsonb(),
+    /** El cuestionario por hecho se publica en el portal del cliente. */
+    shareWithClient: boolean("share_with_client").notNull().default(false),
+    /** Respuestas del cliente en el portal, por número de hecho: { "3": { stance, note, at } }. */
+    clientAnswers: jsonb("client_answers").notNull().default({}),
   },
   (t) => [index("demand_analyses_matter_idx").on(t.matterId)],
 ).enableRLS();
 export type DemandAnalysisRow = typeof demandAnalyses.$inferSelect;
+
+/**
+ * Demandas recibidas que se subieron sin expediente (lib/demand-intake.ts): esperan en la pantalla de revisión hasta que
+ * alguien confirma qué cliente y qué expediente son. Si no se confirman, se borran solas a los 7 días (con su archivo).
+ */
+export const demandIntakes = pgTable(
+  "demand_intakes",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    createdById: integer("created_by_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    mimeType: text("mime_type"),
+    sizeBytes: integer("size_bytes"),
+    /** Archivo guardado (null si se pegó el texto). */
+    storageKey: text("storage_key"),
+    text: text().notNull(),
+    analysis: jsonb().notNull(),
+    /** Partes con su identificación leída: [{ name, role, idRaw }]. */
+    parties: jsonb().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("demand_intakes_user_idx").on(t.createdById)],
+).enableRLS();
 
 /**
  * Aprendizaje del asistente (lib/assistant-learning.ts). Solo se guarda la pregunta enmascarada

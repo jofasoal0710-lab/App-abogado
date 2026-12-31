@@ -9,7 +9,10 @@ import { portalOverview } from "@/lib/portal-data";
 import { threadsForClient } from "@/lib/portal-extra";
 import { paymentInstructions } from "@/lib/portal-extra-core";
 import { db } from "@/db";
-import { paymentNotices, portalMessages } from "@/db/schema";
+import { demandAnalyses, matters, paymentNotices, portalMessages } from "@/db/schema";
+import type { DemandAnalysis } from "@/lib/demand-analysis";
+import type { ClientAnswers } from "@/lib/demand-client-answers";
+import { DemandQuestions } from "./demand-questions";
 import { and, eq, isNull } from "drizzle-orm";
 import { portalLogoutAction } from "./actions";
 import { MessageForm, PayNoticeForm } from "./portal-forms";
@@ -31,6 +34,12 @@ export default async function PortalPage() {
   // Lo que el despacho respondió se marca como leído al abrir el portal (la primera vez todavía se ve como nuevo).
   const newReplies = new Set(threads.filter((t) => t.side === "despacho" && !t.readAt).map((t) => t.id));
   if (newReplies.size) await db.update(portalMessages).set({ readAt: new Date() }).where(and(eq(portalMessages.clientId, s.clientId), eq(portalMessages.fromSide, "despacho"), isNull(portalMessages.readAt)));
+  // Lista de preguntas por hecho que el despacho publicó para este cliente (solo de expedientes compartidos).
+  const questionnaires = await db
+    .select({ id: demandAnalyses.id, matterId: demandAnalyses.matterId, analysis: demandAnalyses.analysis, clientAnswers: demandAnalyses.clientAnswers, matterTitle: matters.title })
+    .from(demandAnalyses)
+    .innerJoin(matters, eq(matters.id, demandAnalyses.matterId))
+    .where(and(eq(matters.clientId, s.clientId), eq(matters.portalShared, true), eq(demandAnalyses.shareWithClient, true)));
   const pendingDocs = data.matters.reduce((n, m) => n + m.requests.reduce((k, r) => k + r.items.filter((i) => !i.receivedAt).length, 0), 0);
   const nextHearing = data.matters.flatMap((m) => m.hearings).sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime())[0] ?? null;
   const owedCents = data.invoices.reduce((n, i) => n + (i.status === "pagada" ? 0 : i.outstandingCents), 0);
@@ -78,6 +87,19 @@ export default async function PortalPage() {
             </div>
           </section>
         )}
+
+        {questionnaires.map((q) => {
+          const a = q.analysis as DemandAnalysis;
+          return (
+            <section key={q.id} className="card card-pad" aria-labelledby={`dq${q.id}`} data-testid={`preguntas-demanda-${q.id}`}>
+              <h2 id={`dq${q.id}`} className="font-serif text-lg font-semibold">Preguntas sobre la demanda</h2>
+              <p className="mt-1 text-sm text-ink-600">{q.matterTitle}. Para preparar la contestación necesitamos saber qué de lo que dice la demanda es cierto y qué no. Responde con sinceridad: lo que cuentes nos ayuda a defenderte mejor.</p>
+              <div className="mt-4">
+                <DemandQuestions analysisId={q.id} facts={a.facts.map((f) => ({ n: f.n, text: f.text }))} initial={(q.clientAnswers ?? {}) as ClientAnswers} />
+              </div>
+            </section>
+          );
+        })}
 
         {data.matters.map((m) => (
           <section key={m.id} className="card" aria-labelledby={`m${m.id}`}>
