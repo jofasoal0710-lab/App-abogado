@@ -224,10 +224,10 @@ export function Sidebar({
   return (
     <>
       {/* Escritorio: barra lateral fija */}
-      <aside className="no-print hidden shrink-0 flex-col border-ink-200 bg-side pb-4 pt-6 [[data-sidebar=clara]_&]:border-r lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64">{panel}</aside>
+      <aside className="side-panel no-print hidden shrink-0 flex-col border-ink-200 bg-side pb-4 pt-6 [[data-sidebar=clara]_&]:border-r lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64">{panel}</aside>
 
       {/* Móvil: barra superior con ☰, búsqueda y modo */}
-      <div className="no-print sticky top-0 z-30 flex items-center gap-1 border-b border-ink-200 bg-surface px-2 py-1.5 lg:hidden">
+      <div className="no-print sticky top-0 z-30 flex items-center gap-1 border-b border-ink-200/60 top-glass px-2 py-1.5 lg:hidden">
         <button type="button" onClick={() => setOpen(true)} className="btn-ghost" aria-label="Abrir el menú" aria-expanded={open}>
           <Icon name="menu" className="h-6 w-6" />
         </button>

@@ -175,8 +175,9 @@ async function Cifras({ user }: { user: CurrentUser }) {
   const money = { currency: appCurrency(), locale: appLocale() };
   return (
     <div className="grid h-full gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Stat label="Expedientes activos" value={<CountUp value={active.n} />} href="/expedientes" icon="expedientes" hint={opened30.n > 0 ? `${opened30.n} ${opened30.n === 1 ? "abierto" : "abiertos"} en los últimos 30 días` : "Ninguno nuevo en 30 días"} />
+      <Stat color="brand" label="Expedientes activos" value={<CountUp value={active.n} />} href="/expedientes" icon="expedientes" hint={opened30.n > 0 ? `${opened30.n} ${opened30.n === 1 ? "abierto" : "abiertos"} en los últimos 30 días` : "Ninguno nuevo en 30 días"} />
       <Stat
+        color={overdue.n > 0 ? "ciruela" : "violeta"}
         label="Mis plazos esta semana"
         value={<CountUp value={week.n} />}
         href="/agenda?mios=1"
@@ -185,9 +186,10 @@ async function Cifras({ user }: { user: CurrentUser }) {
         hint={overdue.n > 0 ? `${overdue.n} ${overdue.n === 1 ? "vencido" : "vencidos"} sin completar` : "Todo al día"}
         spark={<Spark values={weekSeries} label={`Plazos y eventos por día, próximos 7 días: ${weekSeries.join(", ")}`} />}
       />
-      <Stat label="Horas sin facturar" value={<CountUp value={unbilled.cents} format="money" money={money} />} href="/horas?todos=1" icon="horas" hint={formatDuration(unbilled.minutes)} spark={<Spark kind="line" values={hourSeries} label={`Minutos que registraste cada día, últimas 2 semanas: ${hourSeries.join(", ")}`} />} />
+      <Stat color="pino" label="Horas sin facturar" value={<CountUp value={unbilled.cents} format="money" money={money} />} href="/horas?todos=1" icon="horas" hint={formatDuration(unbilled.minutes)} spark={<Spark kind="line" values={hourSeries} label={`Minutos que registraste cada día, últimas 2 semanas: ${hourSeries.join(", ")}`} />} />
       {seesBilling ? (
         <Stat
+          color={late.length ? "ciruela" : "azul"}
           label="Pendiente de cobro"
           value={<CountUp value={outstanding} format="money" money={money} />}
           href="/facturas?estado=emitida"

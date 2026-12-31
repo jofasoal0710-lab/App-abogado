@@ -29,18 +29,18 @@ export default async function LoginPage({
   const siteKey = turnstileSiteKey();
   const nonce = siteKey ? ((await headers()).get("x-nonce") ?? undefined) : undefined;
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-brand-700 px-4 py-10" style={{ backgroundImage: "radial-gradient(60rem 36rem at 50% -10%, color-mix(in oklab, var(--color-brand-500) 55%, transparent), transparent 70%), radial-gradient(40rem 30rem at 90% 110%, color-mix(in oklab, var(--color-brand-900) 70%, transparent), transparent 70%)" }}>
+    <main className="tile-brand relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10" style={{ backgroundImage: "radial-gradient(60rem 36rem at 50% -10%, color-mix(in oklab, var(--p-400) 45%, transparent), transparent 70%), radial-gradient(120% 130% at 100% 100%, var(--p-700), var(--p-800) 55%, var(--p-900))" }}>
       <LoginScene />
       <TiltEffect />
       <div className="page-enter relative z-10 w-full max-w-sm">
         <div className="mb-8 text-center">
-          <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand-700 shadow-lg shadow-black/25 ring-4 ring-white/15">
+          <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--lima)] text-[#12163a] shadow-lg shadow-black/25 ring-4 ring-white/15">
             <Icon name="balanza" className="h-6 w-6" />
           </span>
           <p className="font-serif text-3xl font-semibold text-white">{config.firmName}</p>
-          <p className="mt-1 text-sm text-white/80">Acceso al sistema de gestión</p>
+          <p className="cursiva mt-1 text-xl text-white/90">Acceso al sistema de gestión</p>
         </div>
-        <div className="card card-pad shadow-xl shadow-brand-900/30">
+        <div className="card card-pad bg-surface shadow-xl shadow-brand-900/30">
           {aviso === "codigos" && (
             <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
               Demasiados códigos incorrectos. Espera 15 minutos y vuelve a entrar.

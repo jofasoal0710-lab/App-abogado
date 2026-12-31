@@ -62,16 +62,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <section className="relative mb-5 overflow-hidden rounded-2xl bg-brand-800 px-6 py-6 text-white sm:px-8" data-tour="saludo">
+      <section className="tile tile-brand mb-5 px-6 py-6 sm:px-8" data-tour="saludo">
         <Icon name="balanza" className="pointer-events-none absolute -right-6 -top-8 h-48 w-48 text-white/[0.06]" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm text-white/70 first-letter:uppercase">{new Date().toLocaleDateString(appLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
             <div className="mt-1 flex items-center gap-3">
-              <h1 className="font-serif text-3xl font-semibold">Hola, {user.name.split(" ")[0]}</h1>
+              <h1 className="font-serif text-4xl font-semibold sm:text-5xl">Hola, {user.name.split(" ")[0]}</h1>
               <HelpButton className="border-white/30 bg-white/10 text-white hover:bg-white/20" />
             </div>
-            <p className="mt-1.5 max-w-xl text-white/80">
+            <p className="cursiva mt-2 max-w-xl text-2xl leading-tight">
               {summary}
               {overdue.n > 0 && (
                 <>
@@ -90,7 +90,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Link href="/agenda/nuevo" className="btn border border-white/30 text-white hover:bg-white/10">
               Nuevo plazo
             </Link>
-            <Link href="/expedientes/nuevo" className="btn bg-white text-brand-800 hover:bg-white/90">
+            <Link href="/expedientes/nuevo" className="btn bg-[var(--lima)] text-[#12163a] hover:brightness-95">
               Nuevo expediente
             </Link>
           </div>

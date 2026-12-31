@@ -1,13 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { EB_Garamond, Source_Sans_3 } from "next/font/google";
+import { EB_Garamond } from "next/font/google";
 import "./globals.css";
 import { currentDensity, currentTheme } from "@/lib/theme-server";
 import { PwaRegister } from "@/components/pwa-register";
 
-// Tipografías alojadas por la propia app (next/font las descarga al compilar): no se pide nada a
-// Google desde el navegador y la política de seguridad de contenido no cambia.
+// Letra de imprenta de los documentos legales (next/font la descarga al compilar, no se pide nada a Google desde
+// el navegador). La letra del resto de la app (Bricolage) y la cursiva se sirven desde /fuentes (ver globals.css).
 const display = EB_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-display", display: "swap" });
-const body = Source_Sans_3({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Gestión del bufete", template: "%s · Gestión del bufete" },
@@ -24,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = await currentTheme();
   const density = await currentDensity();
   return (
-    <html lang="es" className={`${display.variable} ${body.variable}`} data-theme={theme.mode} data-palette={theme.palette} data-sidebar={theme.sidebar} data-density={density}>
+    <html lang="es" className={display.variable} data-theme={theme.mode} data-palette={theme.palette} data-sidebar={theme.sidebar} data-density={density}>
       <body className="min-h-screen font-sans">
         {children}
         <PwaRegister />

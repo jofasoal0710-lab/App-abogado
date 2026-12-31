@@ -76,6 +76,7 @@ export function Stat({
   tone = "default",
   className = "",
   spark,
+  color,
 }: {
   label: string;
   value: React.ReactNode;
@@ -83,29 +84,32 @@ export function Stat({
   href?: string;
   icon?: IconName;
   tone?: "default" | "warn" | "danger";
+  /** Tarjeta de color con degradado y letra blanca (si no se indica, tarjeta de vidrio). */
+  color?: "brand" | "azul" | "pino" | "ciruela" | "violeta";
   className?: string;
   /** Mini gráfica debajo de la cifra (ya con su descripción para lectores de pantalla). */
   spark?: React.ReactNode;
 }) {
-  const color = tone === "danger" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-ink-900";
+  const tile = color;
+  const textColor = tone === "danger" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-ink-900";
   const chip = tone === "danger" ? "bg-red-50 text-red-600" : tone === "warn" ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-600";
   const body = (
-    <div className={`card h-full p-4 sm:p-5 ${href ? "lift hover:border-brand-300" : ""} ${href ? "" : className}`}>
+    <div className={`${tile ? `tile tile-${tile}` : "card"} h-full p-4 sm:p-5 ${href ? (tile ? "lift" : "lift hover:border-brand-300") : ""} ${href ? "" : className}`}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-ink-600">{label}</p>
+        <p className={`text-sm font-medium ${tile ? "text-white/90" : "text-ink-600"}`}>{label}</p>
         {icon && (
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${chip}`}>
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tile ? "bg-white/15 text-white" : chip}`}>
             <Icon name={icon} className="h-5 w-5" />
           </span>
         )}
       </div>
-      <p className={`mt-1 font-serif text-2xl font-semibold tabular-nums sm:text-3xl ${color}`}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
+      <p className={`mt-1 font-serif text-2xl font-semibold tabular-nums sm:text-3xl ${tile ? "text-white" : textColor}`}>{value}</p>
+      {hint && <p className={`mt-1 text-xs ${tile ? "text-white/85" : "text-ink-500"}`}>{hint}</p>}
       {spark && <div className="mt-2">{spark}</div>}
     </div>
   );
   return href ? (
-    <Link href={href} className={`block rounded-xl ${className} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500`}>
+    <Link href={href} className={`block ${tile ? "rounded-3xl" : "rounded-xl"} ${className} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500`}>
       {body}
     </Link>
   ) : (
