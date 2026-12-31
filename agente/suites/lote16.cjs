@@ -61,6 +61,7 @@ async function clean() {
   const intakeUrl = new URL(lu.url()).pathname;
   const intakeId = Number(intakeUrl.split("/").pop());
   check("se leyó el juzgado y el número judicial", /JUZGADO CIVIL DE HEREDIA/i.test(await lu.locator("[data-testid=demanda-leida]").innerText()) && (await lu.locator("[data-testid=demanda-leida]").innerText()).includes(CASE));
+  check("lee la cuantía y respeta el símbolo ₡ del PDF", /1\.500\.000/.test(await lu.locator("[data-testid=demanda-leida]").innerText()) && !/No se encontró/.test((await lu.locator("[data-testid=demanda-leida]").innerText()).split("Cuantía estimada")[1] || ""), (await lu.locator("[data-testid=demanda-leida]").innerText()).split("Cuantía estimada")[1]);
   check("nada se crea antes de confirmar", Number((await one("select count(*)::int c from matters where court_case_number=$1", [CASE])).c) === 0);
   check("reconoce que la demandada ya es cliente por su cédula", await lu.locator("[data-testid=ya-es-cliente]").count() === 1 && /L16 Taller Los Olivos/.test(await lu.locator("[data-testid=ya-es-cliente]").innerText()));
   check("propone como cliente a la parte demandada", await lu.locator("input[name=ours]:checked").count() === 1 && /demandad/i.test(await lu.locator("[data-testid=parte-1] legend").innerText()) && await lu.locator("[data-testid=parte-1] input[name=ours]").isChecked());
@@ -77,6 +78,7 @@ async function clean() {
   check("la demanda quedó adjunta al expediente, con su archivo", d1.length === 1 && d1[0].category === "Demanda recibida" && fs.existsSync(`${H.STORE}/${d1[0].storage_key}`), d1.map((d) => d.name).join(","));
   check("no se creó un cliente duplicado", Number((await one("select count(*)::int c from clients where tax_id='3101445566'")).c) === 1);
   const a1 = await one("select * from demand_analyses where matter_id=$1", [m1.id]);
+  check("el monto del hecho 2 conserva el ₡ en el PDF", /₡\s?800\.000/.test(JSON.stringify(a1.analysis.facts[1])), JSON.stringify(a1.analysis.facts[1]).slice(0, 120));
   check("se abrió el análisis para contestar, con los hechos leídos", a1 && a1.analysis.facts.length === 4 && a1.analysis.claims.length === 3, a1 && a1.analysis.facts.length);
   check("la ficha de espera desapareció pero el archivo se conservó", Number((await one("select count(*)::int c from demand_intakes where id=$1", [intakeId])).c) === 0 && fs.existsSync(`${H.STORE}/${d1[0].storage_key}`));
   check("el análisis se vincula con el documento", a1.document_id === d1[0].id);
