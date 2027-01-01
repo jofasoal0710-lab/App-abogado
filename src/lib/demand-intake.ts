@@ -52,25 +52,31 @@ export function isLikelySameName(a: string, b: string): boolean {
 const ID_PATTERN = String.raw`\b(\d-\d{3,4}-\d{4,6}|\d{9,12})\b`;
 
 /**
- * Busca la identificación de cada parte: el primer número con forma de cédula en los 240 caracteres que siguen a su nombre
- * en el encabezado de la demanda (donde se identifica a las partes). Devuelve null si no hay uno claro.
+ * Busca la identificación de cada parte en el encabezado de la demanda (donde se identifica a las partes).
+ *
+ * Cada nombre puede aparecer varias veces (primero en el rótulo «ACTOR: …», después en el párrafo que dice «cédula número …»).
+ * Se reúnen las apariciones de TODAS las partes y, para cada una, se mira solo el tramo que va hasta la siguiente aparición
+ * de cualquier parte (o 300 caracteres): así no se toma la cédula de la otra parte. Se usa el primer tramo que trae una cédula.
+ * Devuelve null si no hay una clara.
  */
 export function findPartyIds(text: string, parties: { name: string; role: PartyRole }[]): IntakeParty[] {
   const head = text.slice(0, 9000);
-  return parties.map((p) => {
+  const spans: { start: number; end: number; party: number }[] = [];
+  parties.forEach((p, party) => {
     const tokens = p.name.trim().split(/\s+/).filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (!tokens.length) return;
+    const re = new RegExp(tokens.join(String.raw`\s+`), "gi");
+    for (let m = re.exec(head); m; m = re.exec(head)) spans.push({ start: m.index, end: m.index + m[0].length, party });
+  });
+  spans.sort((x, y) => x.start - y.start);
+  return parties.map((p, party) => {
     let idRaw: string | null = null;
-    if (tokens.length) {
-      const re = new RegExp(tokens.join(String.raw`\s+`), "i");
-      const m = re.exec(head);
-      if (m) {
-        const after = head.slice(m.index + m[0].length, m.index + m[0].length + 240);
-        // Se corta donde empieza otra parte para no tomar su cédula.
-        const cut = after.search(/\b(?:contra|demandad[oa]|actor[a]?|en\s+contra)\b/i);
-        const scope = cut > 12 ? after.slice(0, cut) : after;
-        const found = new RegExp(ID_PATTERN).exec(scope);
-        if (found) idRaw = found[1];
-      }
+    for (let i = 0; i < spans.length && !idRaw; i++) {
+      if (spans[i].party !== party) continue;
+      const next = spans.slice(i + 1).find((n) => n.start >= spans[i].end);
+      const stop = Math.min(spans[i].end + 300, next ? next.start : Infinity);
+      const found = new RegExp(ID_PATTERN).exec(head.slice(spans[i].end, stop));
+      if (found) idRaw = found[1];
     }
     return { name: p.name, role: p.role, idRaw };
   });

@@ -44,8 +44,18 @@ const F = {
 const derechoSeccion = (v: Values): Block[] =>
   v.derecho?.trim() ? [{ t: "seccion", text: "FUNDAMENTO DE DERECHO" }, { t: "p", text: v.derecho.trim() }] : [];
 
+/**
+ * ¿El cliente es una persona jurídica? Por su cédula (3-xxx-xxxxxx: jurídica) o, si no hay, por el nombre de la sociedad.
+ * Una empresa no es «mayor», ni «vecina», ni tiene «cédula de identidad»: actúa por medio de su representante.
+ */
+export const esPersonaJuridica = (v: Values): boolean =>
+  /^3[-\s]?\d{3}[-\s]?\d{6}$/.test((v.cedula ?? "").trim()) ||
+  /(\bS\.?\s?A\.?(?=[\s,.]|$)|\bS\.?\s?R\.?\s?L\.?(?=[\s,.]|$)|\bSOCIEDAD\b|\bLIMITADA\b|\bASOCIACI[ÓO]N\b|\bFUNDACI[ÓO]N\b|\bCOOPERATIVA\b|\bCORPORACI[ÓO]N\b)/i.test(v.cliente ?? "");
+
 const calidades = (v: Values) =>
-  `${val(v, "cliente")}, mayor, ${estadoCivilPorSexo(val(v, "estadoCivil"), v)}, ${val(v, "profesion")}, ${porSexo(v, "vecino", "vecina")} de ${val(v, "domicilio")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}`;
+  esPersonaJuridica(v)
+    ? `${BLANK}, mayor, ${BLANK}, ${BLANK}, vecino(a) de ${BLANK}, portador(a) de la cédula de identidad número ${BLANK}, apoderado(a) ${BLANK} de ${val(v, "cliente")}, cédula jurídica número ${val(v, "cedula")}`
+    : `${val(v, "cliente")}, mayor, ${estadoCivilPorSexo(val(v, "estadoCivil"), v)}, ${val(v, "profesion")}, ${porSexo(v, "vecino", "vecina")} de ${val(v, "domicilio")}, ${porSexo(v, "portador", "portadora")} de la cédula de identidad número ${val(v, "cedula")}`;
 
 const encabezado = (v: Values, proceso: string): Block[] => [
   { t: "encabezado", text: `SEÑOR(A) JUEZ(A) DEL ${val(v, "juzgado").toUpperCase()}` },
@@ -198,7 +208,7 @@ const contestacion: FormTemplate = {
     F.notificaciones, F.abogado, F.carne, F.lugar, F.fecha],
   render: (v) => [
     ...encabezado(v, v.tipoProceso?.trim() || "Ordinario"),
-    { t: "p", text: `Quien suscribe, ${calidades(v)}, en mi condición de parte demandada en el proceso que en mi contra sigue ${val(v, "contraparte")}, ${v.actuacion?.trim() ? `formulo ${v.actuacion.trim()}` : "contesto la demanda"} en los siguientes términos:` },
+    { t: "p", text: `Quien suscribe, ${calidades(v)}, ${esPersonaJuridica(v) ? "parte demandada en el proceso que en su contra sigue" : "en mi condición de parte demandada en el proceso que en mi contra sigue"} ${val(v, "contraparte")}, ${v.actuacion?.trim() ? `formulo ${v.actuacion.trim()}` : "contesto la demanda"} en los siguientes términos:` },
     { t: "seccion", text: "SOBRE LOS HECHOS" }, (() => { const b = listOr(v, "hechos"); return b.t === "ordinales" ? { ...b, prefix: "AL HECHO" } : b; })(),
     ...(lines(v, "pretensiones").length ? [{ t: "seccion", text: "SOBRE LAS PRETENSIONES" } as Block, listOr(v, "pretensiones")] : []),
     ...(lines(v, "excepciones").length ? [{ t: "seccion", text: "EXCEPCIONES" } as Block, listOr(v, "excepciones")] : []),

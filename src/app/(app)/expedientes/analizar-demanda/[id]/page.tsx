@@ -118,7 +118,7 @@ export default async function ReviewIntakePage({ params }: { params: Promise<{ i
             </label>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="block sm:col-span-2"><span className="label">Título</span><input className="input" name="title" defaultValue={title} /></label>
+            <label className="block sm:col-span-2"><span className="label">Título</span><input type="hidden" name="titleAuto" value={title} /><input className="input" name="title" defaultValue={title} /></label>
             <label className="block">
               <span className="label">Materia</span>
               <select className="input" name="area" defaultValue={process.area}>{Object.entries(areaLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

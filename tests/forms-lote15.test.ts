@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agruparPrueba, estadoCivilPorSexo, porSexo, toPlainText } from "../src/lib/forms/engine";
-import { CAUSALES_DIVORCIO, TEMPLATES as FORM_TEMPLATES, getTemplate, hechosGuiadosDivorcio } from "../src/lib/forms/templates";
+import { CAUSALES_DIVORCIO, TEMPLATES as FORM_TEMPLATES, esPersonaJuridica, getTemplate, hechosGuiadosDivorcio } from "../src/lib/forms/templates";
 
 const base = { cliente: "Ana Patricia Carrillo Miranda", cedula: "6-0186-0192", estadoCivil: "separado/a", profesion: "costurera", domicilio: "Cañas", juzgado: "Juzgado de Familia de Cañas", contraparte: "Luis Ramón Sibaja Campos", matrimonio: "en Cañas, el 17 de enero de 1979", causal: CAUSALES_DIVORCIO[7].value, abogado: "Keila", pretensiones: "Divorcio." };
 
@@ -75,5 +75,27 @@ describe("divorcio guiado", () => {
     const tpl = getTemplate("demanda-divorcio")!;
     expect(toPlainText(tpl.render({ ...base, hechos: "Hubo violencia." }))).toMatch(/TERCERO: Hubo violencia\./);
     expect(tpl.fields.find((f) => f.name === "contraparte")?.required).toBeFalsy();
+  });
+});
+
+describe("contestación cuando el cliente es una sociedad", () => {
+  const sociedad = { cliente: "AGROPECUARIA LA CEIBA DEL NORTE SOCIEDAD ANÓNIMA", cedula: "3-101-845612", contraparte: "DIEGO ALONSO VARGAS CHAVES", juzgado: "Juzgado de Trabajo de Alajuela", expediente: "26-000456-0166-LA", notificaciones: "a@b.cr", abogado: "Lucía Fernández", carne: "1", lugar: "Alajuela", fecha: "2026-12-31" };
+  it("no dice «mayor» ni «cédula de identidad» de la empresa: cita la cédula jurídica y deja en blanco al apoderado", () => {
+    const txt = toPlainText(getTemplate("contestacion-demanda")!.render(sociedad));
+    expect(txt).toMatch(/apoderado\(a\) ________ de AGROPECUARIA LA CEIBA DEL NORTE SOCIEDAD ANÓNIMA, cédula jurídica número 3-101-845612/);
+    expect(txt).not.toMatch(/AGROPECUARIA LA CEIBA DEL NORTE SOCIEDAD ANÓNIMA, mayor/);
+    expect(txt).toMatch(/parte demandada en el proceso que en su contra sigue DIEGO ALONSO VARGAS CHAVES/);
+    expect(txt).not.toMatch(/en mi condición de parte demandada/);
+  });
+  it("una persona física sigue igual", () => {
+    const txt = toPlainText(getTemplate("contestacion-demanda")!.render({ ...sociedad, cliente: "Ana Patricia Carrillo Miranda", cedula: "6-0186-0192", sexo: "f", estadoCivil: "soltero/a", profesion: "costurera", domicilio: "Cañas" }));
+    expect(txt).toMatch(/Ana Patricia Carrillo Miranda, mayor, soltera, costurera, vecina de Cañas, portadora de la cédula de identidad número 6-0186-0192, en mi condición de parte demandada/);
+  });
+  it("reconoce sociedades por el nombre cuando la cédula no está", () => {
+    expect(esPersonaJuridica({ cliente: "Inversiones Río Frío S.A." })).toBe(true);
+    expect(esPersonaJuridica({ cliente: "Comercial Los Pinos Limitada" })).toBe(true);
+    expect(esPersonaJuridica({ cliente: "Ana Sánchez Salas" })).toBe(false);
+    expect(esPersonaJuridica({ cliente: "Ana", cedula: "3-101-123456" })).toBe(true);
+    expect(esPersonaJuridica({ cliente: "Ana", cedula: "2-0654-0321" })).toBe(false);
   });
 });

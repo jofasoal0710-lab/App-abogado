@@ -61,3 +61,30 @@ describe("título propuesto", () => {
     expect(proposeMatterTitle(a, null, []).length).toBeGreaterThan(3);
   });
 });
+
+/** Demanda con encabezado en rótulos («ACTOR: … / DEMANDADA: …») y las cédulas en el párrafo siguiente. */
+const TEXTO_ROTULOS = `EXPEDIENTE N.º 26-000456-0166-LA
+PROCESO ORDINARIO LABORAL
+ACTOR: DIEGO ALONSO VARGAS CHAVES
+DEMANDADA: AGROPECUARIA LA CEIBA DEL NORTE SOCIEDAD ANÓNIMA
+SEÑORES JUZGADO DE TRABAJO DEL SEGUNDO CIRCUITO JUDICIAL DE ALAJUELA (SAN RAMÓN)
+Yo, DIEGO ALONSO VARGAS CHAVES, mayor, soltero, peón agrícola, vecino de Zarcero de Alajuela, cédula de identidad número 2-0654-0321, formulo PROCESO ORDINARIO LABORAL contra AGROPECUARIA LA CEIBA DEL NORTE SOCIEDAD ANÓNIMA, cédula jurídica número 3-101-845612, representada por su apoderado generalísimo sin límite de suma, el señor ROLANDO EMILIO ZÚÑIGA ARAYA, mayor, casado, agricultor, cédula de identidad número 2-0412-0877, vecino de Naranjo de Alajuela, con base en los siguientes hechos:
+HECHOS
+PRIMERO: Comencé a laborar para la demandada el 15 de febrero de 2019 como peón agrícola.
+PRETENSIONES
+1.- Que se declare que fui despedido sin justa causa.`;
+
+describe("partes con encabezado en rótulos", () => {
+  it("no le da a una parte la cédula de la otra ni la de su representante", () => {
+    const a = analyzeDemand(TEXTO_ROTULOS);
+    const ids = findPartyIds(TEXTO_ROTULOS, partiesOf(a));
+    expect(ids.find((p) => p.role === "actor")?.idRaw).toBe("2-0654-0321");
+    expect(ids.find((p) => p.role === "demandado")?.idRaw).toBe("3-101-845612");
+  });
+  it("si una parte no trae cédula, no toma la de la siguiente", () => {
+    const t = "ACTOR: Ana Pérez Soto\nDEMANDADO: Luis Ruiz Mora, cédula de identidad número 1-2222-3333, vecino de Heredia.";
+    const ids = findPartyIds(t, [{ name: "Ana Pérez Soto", role: "actor" }, { name: "Luis Ruiz Mora", role: "demandado" }]);
+    expect(ids[0].idRaw).toBeNull();
+    expect(ids[1].idRaw).toBe("1-2222-3333");
+  });
+});

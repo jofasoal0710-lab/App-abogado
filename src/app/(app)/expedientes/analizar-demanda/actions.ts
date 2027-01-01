@@ -14,7 +14,7 @@ import { config } from "@/lib/config";
 import { stampSessionActor } from "@/lib/data-audit";
 import { analyzeDemand, type DemandAnalysis } from "@/lib/demand-analysis";
 import { extractStoredText } from "@/lib/demand-db";
-import { findPartyIds, parseIdentification, partiesOf, type IntakeParty } from "@/lib/demand-intake";
+import { findPartyIds, parseIdentification, partiesOf, proposeMatterTitle, type IntakeParty } from "@/lib/demand-intake";
 import { indexSoon } from "@/lib/document-index";
 import { formatBytes, mimeForFilename, sanitizeFilename } from "@/lib/file-types";
 import { nextMatterNumber } from "@/lib/matter-number";
@@ -142,7 +142,9 @@ export async function confirmIntakeAction(id: number, _prev: ActionState, formDa
     if (!m) return { error: ACCESS_DENIED };
     matterId = m.id;
   } else {
-    const title = str(formData, "title");
+    // Si no tocó el título propuesto, se recalcula con la parte que marcó (la propuesta inicial supone que el cliente es el demandado).
+    const typed = str(formData, "title");
+    const title = typed === str(formData, "titleAuto") ? proposeMatterTitle(analysis, ours, others) : typed;
     if (title.length < 3) return { error: "El título del expediente es obligatorio (mínimo 3 caracteres)." };
     const areaRaw = str(formData, "area");
     const area: Area = (AREAS as readonly string[]).includes(areaRaw) ? (areaRaw as Area) : "otros";
